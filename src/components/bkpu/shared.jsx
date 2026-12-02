@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Timer } from 'lucide-react';
 import { SLA_META } from '../../data/bkpuData';

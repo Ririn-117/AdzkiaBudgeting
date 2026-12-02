@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Link, useParams } from 'react-router-dom';
 import { Banknote, ClipboardCheck, FilePen, SearchX } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';

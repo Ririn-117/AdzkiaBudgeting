@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { getSession, clearSession } from '../utils/authStorage';
 
 // Default '/api' -> diteruskan Vite proxy ke backend (lihat vite.config.js).

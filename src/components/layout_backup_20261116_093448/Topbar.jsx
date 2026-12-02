@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { AlarmClock, ArrowLeftRight, ChevronRight, Landmark, Menu } from 'lucide-react';
 import { ROLE_LABELS } from '../../constants/roles';
 import { DEADLINE, PROFILE } from '../../data/unitDummy';

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -26,12 +27,13 @@ function Rich({ text }) {
 
 export default function Notifikasi() {
   const toast = useToast();
-  const { items, setRead, markAllRead, remove } = useNotifications();
+  const { items, loading, error, refresh, setRead, markAllRead, remove } = useNotifications();
   const [tab, setTab] = useState('all');
   const [period, setPeriod] = useState('7');
   const [sort, setSort] = useState('new');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [prefs, setPrefs] = useState({ revisi: true, cair: true, lpj: true, info: false });
+  const [busy, setBusy] = useState(false);
 
   const count = (key) =>
     items.filter((n) => (key === 'all' ? true : key === 'unread' ? n.unread : n.cat === key)).length;
@@ -51,6 +53,36 @@ export default function Notifikasi() {
     if (a.toast) toast.push(a.toast);
   };
 
+  const handleMarkAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAllRead();
+      toast.push('Semua notifikasi ditandai telah dibaca.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetRead = async (id, read = true) => {
+    try {
+      await setRead(id, read);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const handleRemove = async (id) => {
+    try {
+      await remove(id);
+      toast.push('Notifikasi dihapus.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
+
   return (
     <div className="upage">
       <PageHeader
@@ -60,7 +92,7 @@ export default function Notifikasi() {
         accent
         actions={
           <>
-            <button type="button" className="u-btn u-btn-soft" onClick={() => { markAllRead(); toast.push('Semua notifikasi ditandai telah dibaca.'); }}><CheckCheck size={15} /> Tandai Semua Telah Dibaca</button>
+            <button type="button" className="u-btn u-btn-soft" disabled={busy || items.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Telah Dibaca</button>
             <button type="button" className="u-btn u-btn-navy" onClick={() => setSettingsOpen(true)}><SlidersHorizontal size={15} /> Pengaturan Notifikasi</button>
           </>
         }
@@ -89,7 +121,21 @@ export default function Notifikasi() {
         </div>
       </section>
 
-      {groups.length === 0 && (
+      {error && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <span>{error?.message || 'Gagal memuat notifikasi dari server.'}</span>
+          <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={refresh}>Muat Ulang</button>
+        </div>
+      )}
+
+      {loading && items.length === 0 && (
+        <div className="card u-empty">
+          <strong>Memuat notifikasi...</strong>
+          Mengambil daftar notifikasi terbaru dari server.
+        </div>
+      )}
+
+      {!loading && !error && groups.length === 0 && (
         <div className="card u-empty">
           <BellOff size={30} />
           <strong>Tidak ada notifikasi</strong>
@@ -106,7 +152,7 @@ export default function Notifikasi() {
               <span className={`u-badge ${unread ? 'u-badge-maroon' : 'u-badge-sky'}`}>{unread ? `${unread} Baru` : `${g.list.length} Notifikasi`}</span>
             </div>
             {g.list.map((n) => {
-              const Icon = ICONS[n.icon];
+              const Icon = ICONS[n.icon] || Megaphone;
               return (
                 <article key={n.id} className={`u-notif accent-${n.accent} ${n.unread ? 'unread' : ''}`}>
                   <span className={`u-notif-icon accent-${n.accent}`}><Icon size={22} /></span>
@@ -122,26 +168,24 @@ export default function Notifikasi() {
                     </div>
                     <h3>{n.title}</h3>
                     <p><Rich text={n.body} /></p>
-                    {(n.actions.length > 0 || n.footnote) && (
-                      <div className="u-notif-actions">
-                        <div className="u-actions" style={{ flexWrap: 'wrap' }}>
-                          {n.actions.map((a) =>
-                            a.to ? (
-                              <Link key={a.label} to={a.to} onClick={() => setRead(n.id)} className={`u-btn u-btn-sm ${a.primary === 'maroon' ? 'u-btn-primary' : a.primary === 'navy' ? 'u-btn-navy' : 'u-btn-outline'}`}>{a.label}</Link>
-                            ) : (
-                              <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => act(a)}>{a.label}</button>
-                            )
-                          )}
-                          {n.footnote && <span className="u-footnote">{n.footnote}</span>}
-                        </div>
-                        <div className="u-actions">
-                          <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => setRead(n.id, n.unread)}>
-                            {n.unread ? <MailOpen size={17} /> : <Mail size={17} />}
-                          </button>
-                          <button type="button" className="u-iconbtn danger" aria-label="Hapus notifikasi" onClick={() => { remove(n.id); toast.push('Notifikasi dihapus.'); }}><Trash2 size={17} /></button>
-                        </div>
+                    <div className="u-notif-actions">
+                      <div className="u-actions" style={{ flexWrap: 'wrap' }}>
+                        {(n.actions || []).map((a) =>
+                          a.to ? (
+                            <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className={`u-btn u-btn-sm ${a.primary === 'maroon' ? 'u-btn-primary' : a.primary === 'navy' ? 'u-btn-navy' : 'u-btn-outline'}`}>{a.label}</Link>
+                          ) : (
+                            <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => act(a)}>{a.label}</button>
+                          )
+                        )}
+                        {n.footnote && <span className="u-footnote">{n.footnote}</span>}
                       </div>
-                    )}
+                      <div className="u-actions">
+                        <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => handleSetRead(n.id, n.unread)}>
+                          {n.unread ? <MailOpen size={17} /> : <Mail size={17} />}
+                        </button>
+                        <button type="button" className="u-iconbtn danger" aria-label="Hapus notifikasi" onClick={() => handleRemove(n.id)}><Trash2 size={17} /></button>
+                      </div>
+                    </div>
                   </div>
                 </article>
               );

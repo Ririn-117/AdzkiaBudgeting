@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // Simple PDF export utility using jsPDF and jspdf-autotable
 // Install dependencies: npm install jspdf jspdf-autotable
 

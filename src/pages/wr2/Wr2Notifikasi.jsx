@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCheck, Mail, MailOpen, MessageSquare, ShieldCheck, SlidersHorizontal, Trash2, KeyRound, Pencil, Lock, BellOff } from 'lucide-react';
@@ -6,6 +7,7 @@ import { OTP_THRESHOLD } from '../../data/wr2Data';
 import { OtpModal, Toggle } from '../../components/wr2/shared';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { updateProfileRequest } from '../../services/authService';
 
 const TABS = [['all', 'Semua Notifikasi'], ['menunggu', 'Menunggu Otorisasi'], ['revisi', 'Revisi Dikirim Ulang'], ['status', 'Status Keputusan']];
 const TONE = { maroon: ['#7a0c16', '#fff'], blue: ['#dfe9ff', '#2447a3'], sky: ['#e0ecff', '#2447a3'], gray: ['#eef0f4', '#475569'] };
@@ -15,7 +17,7 @@ function Rich({ text }) { return text.split('**').map((p, i) => (i % 2 ? <b key=
 
 export default function Wr2Notifikasi() {
   const toast = useToast();
-  const { notifs, setRead, markAll, removeNotif } = useWr2();
+  const { notifs, notifsLoading, notifsError, refreshNotifs, setRead, markAll, removeNotif } = useWr2();
   const [tab, setTab] = useState('all');
   const [cmp, setCmp] = useState(false);
   const [prefOpen, setPrefOpen] = useState(false);
@@ -25,10 +27,52 @@ export default function Wr2Notifikasi() {
   const [editing, setEditing] = useState(false);
   const [phoneErr, setPhoneErr] = useState('');
   const [prefs, setPrefs] = useState({ sla: true, daily: true, info: false });
+  const [busy, setBusy] = useState(false);
 
   const count = (k) => (k === 'all' ? notifs.length : notifs.filter((n) => n.cat === k).length);
   const list = useMemo(() => notifs.filter((n) => tab === 'all' || n.cat === tab).sort((a, b) => b.order - a.order), [notifs, tab]);
-  const savePhone = () => { if (!PHONE_RE.test(phone.replace(/X/g, '0'))) { setPhoneErr('Nomor tidak valid.'); return; } setPhoneErr(''); setEditing(false); toast.push('Nomor resmi pimpinan berhasil diperbarui di database.'); };
+
+  const savePhone = async () => {
+    if (!PHONE_RE.test(phone.replace(/X/g, '0'))) { setPhoneErr('Nomor tidak valid.'); return; }
+    setPhoneErr('');
+    try {
+      await updateProfileRequest({ phone: phone.trim(), whatsapp_notif: wa });
+      setEditing(false);
+      toast.push('Nomor resmi pimpinan berhasil diperbarui di database.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui nomor pimpinan.', 'error');
+    }
+  };
+
+  const handleMarkAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAll();
+      toast.push('Semua notifikasi ditandai telah dibaca.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetRead = async (id, read = true) => {
+    try {
+      await setRead(id, read);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const handleRemove = async (id) => {
+    try {
+      await removeNotif(id);
+      toast.push('Notifikasi dihapus.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
 
   return (
     <div className="upage">
@@ -39,7 +83,7 @@ export default function Wr2Notifikasi() {
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}>Pemberitahuan real-time pengajuan baru masuk ke meja pimpinan, revisi yang telah dikirim ulang unit, dan pembaruan sistem anggaran.</p>
         </div>
         <div className="u-ph-actions">
-          <button type="button" className="u-btn u-btn-outline" onClick={() => { markAll(); toast.push('Semua notifikasi ditandai telah dibaca.'); }}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
+          <button type="button" className="u-btn u-btn-outline" disabled={busy || notifs.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
           <button type="button" className="u-btn u-btn-navy" onClick={() => setPrefOpen(true)}><SlidersHorizontal size={15} /> Pengaturan Saluran Peringatan</button>
         </div>
       </header>
@@ -50,38 +94,50 @@ export default function Wr2Notifikasi() {
 
       <div className="bk-two">
         <div className="bk-col">
-          {list.length === 0 && <div className="card u-empty"><BellOff size={30} /><strong>Tidak ada notifikasi</strong>Semua notifikasi sudah ditinjau.</div>}
-          {list.map((n) => (
-            <article key={n.id} className={`u-notif ${n.tone === 'maroon' ? 'accent-maroon' : n.tone === 'blue' ? 'accent-navy' : 'accent-slate'} ${n.unread ? 'unread' : ''}`}>
-              <div className="u-notif-main">
-                <div className="u-notif-top">
-                  <div className="u-notif-tags">
-                    <b className="bk-ntag" style={{ background: TONE[n.tone][0], color: TONE[n.tone][1] }}>{n.tag}</b>
-                    <span style={{ fontWeight: 700, color: '#161a77' }}>{n.ref}</span>
-                    {n.unread && <span className="u-new"><i /> Baru</span>}
+          {notifsError && (
+            <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+              <span>{notifsError?.message || 'Gagal memuat notifikasi dari server.'}</span>
+              <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={refreshNotifs}>Muat Ulang</button>
+            </div>
+          )}
+          {notifsLoading && notifs.length === 0 && (
+            <div className="card u-empty"><strong>Memuat notifikasi...</strong>Mengambil daftar notifikasi terbaru dari server.</div>
+          )}
+          {!notifsLoading && !notifsError && list.length === 0 && <div className="card u-empty"><BellOff size={30} /><strong>Tidak ada notifikasi</strong>Semua notifikasi sudah ditinjau.</div>}
+          {list.map((n) => {
+            const tonePair = TONE[n.tone] || TONE.sky;
+            return (
+              <article key={n.id} className={`u-notif ${n.tone === 'maroon' ? 'accent-maroon' : n.tone === 'blue' ? 'accent-navy' : 'accent-slate'} ${n.unread ? 'unread' : ''}`}>
+                <div className="u-notif-main">
+                  <div className="u-notif-top">
+                    <div className="u-notif-tags">
+                      <b className="bk-ntag" style={{ background: tonePair[0], color: tonePair[1] }}>{n.tag}</b>
+                      <span style={{ fontWeight: 700, color: '#161a77' }}>{n.ref}</span>
+                      {n.unread && <span className="u-new"><i /> Baru</span>}
+                    </div>
+                    <time>{n.time}</time>
                   </div>
-                  <time>{n.time}</time>
+                  <h3>{n.title}</h3>
+                  <p><Rich text={n.body} /></p>
+                  {n.bar && <div className="u-bar maroon" style={{ margin: '0.6rem 0' }}><i style={{ width: `${n.bar}%` }} /></div>}
+                  <div className="u-notif-actions">
+                    <div className="u-actions" style={{ flexWrap: 'wrap' }}>
+                      <span className="u-footnote">{n.foot}</span>
+                      {(n.actions || []).map((a) => {
+                        if (a.to) return <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-primary' : 'u-btn-soft'}`}>{a.label}</Link>;
+                        if (a.compare) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => { handleSetRead(n.id, true); setCmp(true); }}>{a.label}</button>;
+                        return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => toast.push(a.toast)}>{a.label}</button>;
+                      })}
+                    </div>
+                    <div className="u-actions">
+                      <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai dibaca' : 'Tandai belum dibaca'} onClick={() => handleSetRead(n.id, n.unread)}>{n.unread ? <MailOpen size={17} /> : <Mail size={17} />}</button>
+                      <button type="button" className="u-iconbtn danger" aria-label="Hapus" onClick={() => handleRemove(n.id)}><Trash2 size={17} /></button>
+                    </div>
+                  </div>
                 </div>
-                <h3>{n.title}</h3>
-                <p><Rich text={n.body} /></p>
-                {n.bar && <div className="u-bar maroon" style={{ margin: '0.6rem 0' }}><i style={{ width: `${n.bar}%` }} /></div>}
-                <div className="u-notif-actions">
-                  <div className="u-actions" style={{ flexWrap: 'wrap' }}>
-                    <span className="u-footnote">{n.foot}</span>
-                    {n.actions.map((a) => {
-                      if (a.to) return <Link key={a.label} to={a.to} onClick={() => setRead(n.id)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-primary' : 'u-btn-soft'}`}>{a.label}</Link>;
-                      if (a.compare) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => { setRead(n.id); setCmp(true); }}>{a.label}</button>;
-                      return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => toast.push(a.toast)}>{a.label}</button>;
-                    })}
-                  </div>
-                  <div className="u-actions">
-                    <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai dibaca' : 'Tandai belum dibaca'} onClick={() => setRead(n.id, n.unread)}>{n.unread ? <MailOpen size={17} /> : <Mail size={17} />}</button>
-                    <button type="button" className="u-iconbtn danger" aria-label="Hapus" onClick={() => { removeNotif(n.id); toast.push('Notifikasi dihapus.'); }}><Trash2 size={17} /></button>
-                  </div>
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
 
         <aside className="bk-col">

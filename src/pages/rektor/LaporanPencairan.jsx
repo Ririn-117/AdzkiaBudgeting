@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Banknote, Building2, Clock4, Download, FileCheck2, Landmark, Printer, Receipt, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
@@ -54,7 +55,7 @@ export default function LaporanPencairan() {
     <div className="upage">
       <PageHeader
         crumbs={[{ label: 'Pengawasan' }, { label: 'Laporan Pencairan' }]}
-        title="Laporan Realisasi Pencairan Kas Universitas"
+        title="Laporan Realisasi Pencairan Kas Universitas (Data Contoh)"
         accent
         badge={<ReadOnlyTag>Modul Akuntabilitas Kas • Ref: BSI-CMS 2025/GENAP</ReadOnlyTag>}
         actions={

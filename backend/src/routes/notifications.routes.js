@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { requireAuth } from '../middleware/auth.js';

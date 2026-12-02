@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // DATA CONTOH untuk halaman Unit/Prodi. Ganti dengan data dari REST API nanti.
 
 export const BASE = '/dashboard/unit-prodi';

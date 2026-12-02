@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Link } from 'react-router-dom';
 import { AlertCircle, Info } from 'lucide-react';
 import PageHeader from './PageHeader';

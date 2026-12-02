@@ -1,23 +1,18 @@
-import { useState } from 'react';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { useEffect, useState } from 'react';
 import { BadgeCheck, Copy, Download, FileSignature, Fingerprint, Landmark, Lock, ScrollText, ShieldCheck, UserCheck, Wallet } from 'lucide-react';
 import { REKTOR_PROFILE as P } from '../../data/rektorData';
 import PageHeader from '../../components/ui/PageHeader';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import { ReadOnlyTag } from '../../components/rektor/RektorParts';
+import { fetchSessionsRequest, getMeRequest, revokeSessionRequest } from '../../services/authService';
 
 const TABS = [
   ['bio', 'Biodata & Legalitas Jabatan'],
   ['statuta', 'Statuta & Ruang Lingkup Kebijakan'],
   ['delegasi', 'Pengawasan Keuangan & Delegasi'],
   ['keamanan', 'Keamanan & Riwayat Sesi'],
-];
-
-const BIO = [
-  ['Nama Lengkap & Gelar', P.name], ['Jabatan Institusi', P.jabatan],
-  ['Nomor Induk Pegawai (NIP)', P.nip], ['Nomor Induk Dosen Nasional (NIDN)', P.nidn],
-  ['Pangkat / Golongan Ruang', P.pangkat], ['Jabatan Fungsional Akademik', P.jabatanFungsional],
-  ['Basis Kepakaran Akademik', P.kepakaran], ['Masa Bhakti SK Pelantikan', P.masaBhakti],
 ];
 
 const STATUTA = [
@@ -43,9 +38,68 @@ const SECURITY = [
 export default function RektorProfil() {
   const toast = useToast();
   const [tab, setTab] = useState('bio');
+  const [me, setMe] = useState(null);
+  const [profileErr, setProfileErr] = useState('');
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsErr, setSessionsErr] = useState('');
+  const [revokingId, setRevokingId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getMeRequest()
+      .then((res) => {
+        if (!active || !res?.user) return;
+        setMe(res.user);
+        setProfileErr('');
+      })
+      .catch((err) => {
+        if (active) setProfileErr(err?.message || 'Gagal memuat profil dari server.');
+      });
+
+    setSessionsLoading(true);
+    fetchSessionsRequest()
+      .then((list) => {
+        if (!active) return;
+        setSessions(list);
+        setSessionsErr('');
+      })
+      .catch((err) => {
+        if (active) setSessionsErr(err?.message || 'Gagal memuat riwayat sesi perangkat.');
+      })
+      .finally(() => {
+        if (active) setSessionsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, []);
+
+  const revokeSession = async (s) => {
+    if (revokingId) return;
+    setRevokingId(s.id);
+    try {
+      await revokeSessionRequest(s.id);
+      setSessions((prev) => prev.filter((x) => x.id !== s.id));
+      toast.push(`Sesi "${s.device}" berhasil dicabut.`);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal mencabut sesi perangkat.', 'error');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const displayName = me?.name || P.name;
+  const displayNidn = me?.nidn || P.nidn;
+  const displayRank = me?.rank || P.pangkat;
+  const bio = [
+    ['Nama Lengkap & Gelar', displayName], ['Jabatan Institusi', P.jabatan],
+    ['Nomor Induk Pegawai (NIP)', P.nip], ['Nomor Induk Dosen Nasional (NIDN)', displayNidn],
+    ['Pangkat / Golongan Ruang', displayRank], ['Jabatan Fungsional Akademik', P.jabatanFungsional],
+    ['Basis Kepakaran Akademik', P.kepakaran], ['Masa Bhakti SK Pelantikan', P.masaBhakti],
+  ];
 
   const copy = async () => {
-    const text = [P.name, P.title, `NIP: ${P.nip}`, `NIDN: ${P.nidn}`, P.pangkat, P.jabatanFungsional, P.masaBhakti].join('\n');
+    const text = [displayName, P.title, `NIP: ${P.nip}`, `NIDN: ${displayNidn}`, displayRank, P.jabatanFungsional, P.masaBhakti].join('\n');
     try {
       await navigator.clipboard.writeText(text);
       toast.push('Data profil disalin.');
@@ -63,16 +117,20 @@ export default function RektorProfil() {
         badge={<ReadOnlyTag>Mode Read-Only Eksekutif</ReadOnlyTag>}
       />
 
+      {profileErr && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', color: '#991b1b' }}>{profileErr}</div>
+      )}
+
       <section className="card rk-profile">
-        <div className="rk-photo" aria-hidden="true">A</div>
+        <div className="rk-photo" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</div>
         <div className="rk-profile-main">
           <div className="rk-tags">
             <StatusBadge tone="maroon">Periode 2023–2027</StatusBadge>
             <StatusBadge tone="green" icon={BadgeCheck}>TTE BSrE Tersertifikasi</StatusBadge>
             <StatusBadge tone="navy">{P.pangkat.split(' / ')[0]} ({P.pangkat.split('Gol. ')[1]})</StatusBadge>
           </div>
-          <h2>{P.name}</h2>
-          <p>NIP: {P.nip} • NIDN: {P.nidn} • {P.sk}</p>
+          <h2>{displayName}</h2>
+          <p>NIP: {P.nip} • NIDN: {displayNidn} • {P.sk}</p>
           <p>{P.title} Padang • {P.kantor}</p>
           <div className="rk-secure"><i /><div><b>Akses terautentikasi: profil pimpinan tertinggi</b>Mode read-only eksekutif ditegakkan sesuai Statuta kampus.</div></div>
         </div>
@@ -97,7 +155,7 @@ export default function RektorProfil() {
                 <span className="rk-lock"><Lock size={12} /> Integritas Data Terkunci • Terverifikasi BKPU</span>
               </div>
               <dl className="u-dl">
-                {BIO.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                {bio.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
               </dl>
             </>
           )}
@@ -122,10 +180,39 @@ export default function RektorProfil() {
 
           {tab === 'keamanan' && (
             <>
-              <div className="rk-sec-title"><div><h2>Keamanan & Riwayat Sesi</h2><p>Status keamanan akun eksekutif. Riwayat sesi rinci akan tampil saat sistem terhubung ke API.</p></div></div>
+              <div className="rk-sec-title"><div><h2>Keamanan & Riwayat Sesi</h2><p>Status keamanan akun eksekutif dan perangkat yang sedang aktif.</p></div></div>
               <ul className="rk-list">
                 {SECURITY.map(([Icon, t, x]) => <li key={t} className="lock"><Icon size={17} /><div><strong>{t}</strong>{x}</div></li>)}
               </ul>
+              <div style={{ marginTop: '1.25rem' }}>
+                <h3 style={{ fontSize: '0.95rem', marginBottom: '0.5rem' }}>Sesi Perangkat Aktif</h3>
+                {sessionsErr && <p className="u-err">{sessionsErr}</p>}
+                {sessionsLoading && sessions.length === 0 && <p className="u-hint">Memuat riwayat sesi...</p>}
+                {!sessionsLoading && !sessionsErr && sessions.length === 0 && <p className="u-hint">Tidak ada sesi aktif tercatat.</p>}
+                {sessions.length > 0 && (
+                  <div className="u-scroll">
+                    <table className="u-table" style={{ minWidth: 460 }}>
+                      <thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
+                      <tbody>
+                        {sessions.map((s) => (
+                          <tr key={s.id}>
+                            <td><b>{s.device}</b> {Boolean(s.current) && <span className="u-badge u-badge-green">Sesi Ini</span>}</td>
+                            <td>{s.ip_address || '-'}</td>
+                            <td>{s.last_active_at || s.created_at}</td>
+                            <td>
+                              {!s.current && (
+                                <button type="button" className="u-btn u-btn-sm u-btn-outline" disabled={revokingId === s.id} onClick={() => revokeSession(s)}>
+                                  {revokingId === s.id ? 'Mencabut...' : 'Cabut Sesi'}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

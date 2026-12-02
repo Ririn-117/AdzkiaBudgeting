@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 

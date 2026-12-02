@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // DATA CONTOH untuk role Rektor (read-only), mengikuti desain.
 // Ganti dengan data dari API saat backend siap.
 

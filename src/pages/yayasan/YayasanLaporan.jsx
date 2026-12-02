@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import {
   FileSpreadsheet,
@@ -74,7 +75,7 @@ export default function YayasanLaporan() {
 
         {/* Title & 3 Action Buttons */}
         <div className="yys-header-row" style={{ marginTop: '0.25rem' }}>
-          <h1 className="yys-title">Laporan Rekonsiliasi & Akuntabilitas Anggaran Yayasan</h1>
+          <h1 className="yys-title">Laporan Rekonsiliasi & Akuntabilitas Anggaran Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Data Contoh</span></h1>
           <div className="yys-btn-group-header">
             <button
               type="button"

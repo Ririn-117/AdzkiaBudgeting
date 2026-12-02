@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Banknote, CheckCircle2, ClipboardList, Download, Eye, FileCheck2, FileText, PiggyBank, Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';

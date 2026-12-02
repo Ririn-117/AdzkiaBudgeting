@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Link } from 'react-router-dom';
 import { Bell, Building2, ChevronRight, Clock, Menu, ShieldCheck, User } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';

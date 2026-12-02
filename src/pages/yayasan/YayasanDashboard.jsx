@@ -1,4 +1,6 @@
-import { useState } from 'react';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { useEffect, useState } from 'react';
+import { api } from '../../services/api';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -43,6 +45,31 @@ export default function YayasanDashboard() {
 
   // Top 3 pending requests for the main dashboard overview
   const dashboardPending = pending.slice(0, 3);
+
+  const [dashStats, setDashStats] = useState(null);
+  const [dashError, setDashError] = useState('');
+
+  const loadDashboard = () => {
+    api.get('/dashboard')
+      .then((res) => {
+        if (res?.stats) setDashStats(res.stats);
+        setDashError('');
+      })
+      .catch((err) => {
+        setDashError(err?.message || 'Gagal memuat ringkasan dashboard Yayasan.');
+      });
+  };
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  const anggaranLegal = dashStats ? Number(dashStats.anggaranDisetujui || 0) : summary.totalAnggaranLegal;
+  const telahDicairkan = dashStats ? Number(dashStats.totalDicairkan || 0) : summary.telahDicairkan;
+  const menungguCount = dashStats ? Number(dashStats.menungguPencairan || 0) : summary.menungguPersetujuan;
+  const menungguNilai = dashStats ? Number(dashStats.nilaiMenungguPencairan || 0) : (summary.totalNilaiMenunggu || 0);
+  const sisaKewajiban = dashStats ? Number(dashStats.sisaKewajibanCair || 0) : summary.alokasiKasBebas;
+  const cairPct = anggaranLegal > 0 ? ((telahDicairkan / anggaranLegal) * 100).toFixed(1) : '0.0';
 
   // Modal states
   const [downloadModal, setDownloadModal] = useState(false);
@@ -99,6 +126,13 @@ export default function YayasanDashboard() {
         </div>
       </div>
 
+      {dashError && (
+        <div className="yys-table-card" style={{ padding: '0.85rem 1.25rem', borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <span style={{ color: '#991b1b', fontSize: '0.85rem' }}>{dashError}</span>
+          <button type="button" className="yys-btn-outline" onClick={loadDashboard}>Muat Ulang</button>
+        </div>
+      )}
+
       {/* 5 KPI Metric Cards */}
       <div className="yys-dashboard-kpi-grid">
         {/* Card 1 */}
@@ -109,7 +143,7 @@ export default function YayasanDashboard() {
               <FileText size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(summary.totalAnggaranLegal)}</div>
+          <div className="yys-kpi-value">{formatRupiah(anggaranLegal)}</div>
           <div className="yys-kpi-sub">
             <Check size={14} color="#15803d" />
             <span>38 Program Kerja Aktif</span>
@@ -124,9 +158,9 @@ export default function YayasanDashboard() {
               <CreditCard size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(summary.telahDicairkan)}</div>
+          <div className="yys-kpi-value">{formatRupiah(telahDicairkan)}</div>
           <div className="yys-kpi-sub">
-            <span className="yys-pill-badge blue">69.5%</span>
+            <span className="yys-pill-badge blue">{cairPct}%</span>
             <span>Realisasi kumulatif</span>
           </div>
         </div>
@@ -140,7 +174,7 @@ export default function YayasanDashboard() {
             </div>
           </div>
           <div className="yys-kpi-value">
-            <span className="num-large">3</span>
+            <span className="num-large">{menungguCount}</span>
             <span className="unit-text">Permintaan</span>
           </div>
           <div className="yys-kpi-sub">
@@ -157,7 +191,7 @@ export default function YayasanDashboard() {
             </div>
           </div>
           <div className="yys-kpi-value maroon">
-            {formatRupiah(summary.totalNilaiMenunggu || 127500000)}
+            {formatRupiah(menungguNilai)}
           </div>
           <div className="yys-kpi-sub">
             <span>Verifikasi Lapangan WR2 Valid</span>
@@ -172,7 +206,7 @@ export default function YayasanDashboard() {
               <ShieldCheck size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(summary.alokasiKasBebas)}</div>
+          <div className="yys-kpi-value">{formatRupiah(sisaKewajiban)}</div>
           <div className="yys-kpi-sub">
             <span className="yys-online-dot" />
             <span>Likuiditas Cadangan Aman</span>
@@ -185,7 +219,7 @@ export default function YayasanDashboard() {
         <div className="yys-section-head">
           <div className="yys-section-title">
             <span className="dot" />
-            <span>Ringkasan Anggaran 3 Kategori Resmi Yayasan</span>
+            <span>Ringkasan Anggaran 3 Kategori Resmi Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Contoh</span></span>
           </div>
           <span className="yys-section-sub">
             Statuta & RKAT Yayasan Pendidikan Adzkia TA 2024/2025

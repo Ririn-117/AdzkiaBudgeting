@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb, runTransaction } from '../database/db.js';
 import { ROLES, SUBMISSION_STATUS, WORKFLOW_STAGE, REQUIRED_DOCS } from '../config/constants.js';

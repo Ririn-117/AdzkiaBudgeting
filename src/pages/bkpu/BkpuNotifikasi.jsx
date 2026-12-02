@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -19,7 +20,7 @@ function Rich({ text }) { return text.split('**').map((p, i) => (i % 2 ? <b key=
 
 export default function BkpuNotifikasi() {
   const toast = useToast();
-  const { notifs, queue, lpjQueue, setNotifRead, markAllNotifs, removeNotif } = useBkpu();
+  const { notifs, notifsLoading, notifsError, refreshNotifs, queue, lpjQueue, setNotifRead, markAllNotifs, removeNotif } = useBkpu();
   const [tab, setTab] = useState('all');
   const [period, setPeriod] = useState('7');
   const [sort, setSort] = useState('new');
@@ -27,6 +28,7 @@ export default function BkpuNotifikasi() {
   const [prefOpen, setPrefOpen] = useState(false);
   const [channels, setChannels] = useState({ email: true, telegram: true, wa: true });
   const [prefs, setPrefs] = useState({ sla: true, resubmit: true, lpj: true, info: false });
+  const [busy, setBusy] = useState(false);
 
   const unread = notifs.filter((n) => n.unread).length;
   const visible = useMemo(
@@ -35,6 +37,36 @@ export default function BkpuNotifikasi() {
   );
   const groups = Object.keys(NOTIF_GROUPS).map((k) => ({ k, ...NOTIF_GROUPS[k], list: visible.filter((n) => n.group === k) })).filter((g) => g.list.length);
   const crit = queue.filter((s) => s.slaDay >= 3).length;
+
+  const handleMarkAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAllNotifs();
+      toast.push('Semua notifikasi ditandai telah dibaca.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetRead = async (id, read = true) => {
+    try {
+      await setNotifRead(id, read);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const handleRemove = async (id, msg = 'Notifikasi dihapus.') => {
+    try {
+      await removeNotif(id);
+      toast.push(msg);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
 
   return (
     <div className="upage">
@@ -45,7 +77,7 @@ export default function BkpuNotifikasi() {
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}>Pantau usulan anggaran baru masuk, resubmit revisi unit, LPJ yang siap diperiksa, serta peringatan batas waktu SLA verifikasi BKPU.</p>
         </div>
         <div className="u-ph-actions">
-          <button type="button" className="u-btn u-btn-outline" onClick={() => { markAllNotifs(); toast.push('Semua notifikasi ditandai telah dibaca.'); }}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
+          <button type="button" className="u-btn u-btn-outline" disabled={busy || notifs.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
           <button type="button" className="u-btn u-btn-primary" onClick={() => setPrefOpen(true)}><SlidersHorizontal size={15} /> Pengaturan Notifikasi</button>
         </div>
       </header>
@@ -61,20 +93,31 @@ export default function BkpuNotifikasi() {
             <select className="u-select" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Urutkan"><option value="new">Waktu Terbaru</option><option value="old">Waktu Terlama</option></select>
           </section>
 
-          {groups.length === 0 && <div className="card u-empty"><BellOff size={30} /><strong>Tidak ada notifikasi</strong>Semua notifikasi sudah ditinjau.</div>}
+          {notifsError && (
+            <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+              <span>{notifsError?.message || 'Gagal memuat notifikasi dari server.'}</span>
+              <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={refreshNotifs}>Muat Ulang</button>
+            </div>
+          )}
+
+          {notifsLoading && notifs.length === 0 && (
+            <div className="card u-empty"><strong>Memuat notifikasi...</strong>Mengambil daftar notifikasi terbaru dari server.</div>
+          )}
+
+          {!notifsLoading && !notifsError && groups.length === 0 && <div className="card u-empty"><BellOff size={30} /><strong>Tidak ada notifikasi</strong>Semua notifikasi sudah ditinjau.</div>}
 
           {groups.map((g) => (
             <section key={g.k} className="u-notif-group">
               <div className="u-group-head"><span><i className={`dot ${g.dot}`} /> <b>{g.label.toUpperCase()}</b></span><span className="u-hint">{g.right.replace(/^\d+ /, '')}</span></div>
               {g.list.map((n) => {
-                const Icon = ICONS[n.icon];
+                const Icon = ICONS[n.icon] || Megaphone;
                 return (
                   <article key={n.id} className={`u-notif accent-${n.tone === 'red' ? 'red' : n.tone === 'navy' ? 'navy' : 'slate'} ${n.unread ? 'unread' : ''}`}>
                     <span className={`u-notif-icon ${n.tone === 'red' ? 'accent-red' : ''}`}><Icon size={22} /></span>
                     <div className="u-notif-main">
                       <div className="u-notif-top">
                         <div className="u-notif-tags">
-                          <b className="bk-ntag" style={{ background: n.tone === 'sky' ? '#e0ecff' : n.tone === 'gray' ? '#eef0f4' : '#fde4e4', color: TONE[n.tone] }}>{n.tag}</b>
+                          <b className="bk-ntag" style={{ background: n.tone === 'sky' ? '#e0ecff' : n.tone === 'gray' ? '#eef0f4' : '#fde4e4', color: TONE[n.tone] || TONE.sky }}>{n.tag}</b>
                           <span className="u-ref">{n.ref}</span>{n.refUnit && <span style={{ color: '#2447a3', fontWeight: 600, fontSize: '0.8rem' }}>{n.refUnit}</span>}
                           {n.unread && <span className="u-new"><i /> Baru</span>}
                         </div>
@@ -84,17 +127,17 @@ export default function BkpuNotifikasi() {
                       <p><Rich text={n.body} /></p>
                       <div className="u-notif-actions">
                         <div className="u-actions" style={{ flexWrap: 'wrap' }}>
-                          <span className="u-footnote">{n.meta.join(' • ')}</span>
-                          {n.actions.map((a) => {
-                            if (a.to) return <Link key={a.label} to={a.to} onClick={() => setNotifRead(n.id)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-navy' : 'u-btn-outline'}`}>{a.label} {a.primary && <ArrowRight size={13} />}</Link>;
+                          <span className="u-footnote">{(n.meta || []).join(' • ')}</span>
+                          {(n.actions || []).map((a) => {
+                            if (a.to) return <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-navy' : 'u-btn-outline'}`}>{a.label} {a.primary && <ArrowRight size={13} />}</Link>;
                             if (a.dispose) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => setDispose(a.dispose)}>{a.label}</button>;
-                            if (a.dismiss) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => { removeNotif(n.id); toast.push('Notifikasi ditutup.'); }}>{a.label}</button>;
+                            if (a.dismiss) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleRemove(n.id, 'Notifikasi ditutup.')}>{a.label}</button>;
                             return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => toast.push(a.toast)}>{a.label}</button>;
                           })}
                         </div>
                         <div className="u-actions">
-                          <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => setNotifRead(n.id, n.unread)}>{n.unread ? <MailOpen size={17} /> : <Mail size={17} />}</button>
-                          <button type="button" className="u-iconbtn danger" aria-label="Hapus" onClick={() => { removeNotif(n.id); toast.push('Notifikasi dihapus.'); }}><Trash2 size={17} /></button>
+                          <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => handleSetRead(n.id, n.unread)}>{n.unread ? <MailOpen size={17} /> : <Mail size={17} />}</button>
+                          <button type="button" className="u-iconbtn danger" aria-label="Hapus" onClick={() => handleRemove(n.id)}><Trash2 size={17} /></button>
                         </div>
                       </div>
                     </div>

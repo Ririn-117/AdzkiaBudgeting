@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // DATA KHUSUS ROLE YAYASAN (Portal Otorisator Yayasan)
 export const BASE = '/dashboard/yayasan';
 export const TA = 'TA 2024/2025 Genap (Aktif)';

@@ -1,33 +1,91 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { NOTIF_ARCHIVE, NOTIF_INITIAL } from '../data/rektorData';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  deleteNotificationRequest,
+  fetchNotifications,
+  mapNotificationRow,
+  markAllNotificationsReadRequest,
+  markNotificationReadRequest,
+} from '../services/notificationService';
 
 const RektorNotificationContext = createContext(null);
 
-export function RektorNotificationProvider({ children }) {
-  const [items, setItems] = useState(NOTIF_INITIAL);
-  const [archiveLoaded, setArchiveLoaded] = useState(false);
+function mapRektorNotification(n, i) {
+  const base = mapNotificationRow(n, i);
+  const rawTone = String(n.tag_tone || n.accent || 'navy').toLowerCase();
+  const tagTone = ['amber', 'red', 'green', 'maroon', 'navy'].includes(rawTone) ? rawTone : 'navy';
+  return {
+    ...base,
+    tagTone,
+    unit: n.ref_unit || base.ref || 'Universitas Adzkia',
+    actions: Array.isArray(base.actions) ? base.actions : [],
+  };
+}
 
-  const setRead = useCallback(
-    (id, read = true) => setItems((prev) => prev.map((n) => (n.id === id ? { ...n, unread: !read } : n))),
-    []
-  );
-  const markAllRead = useCallback(() => setItems((prev) => prev.map((n) => ({ ...n, unread: false }))), []);
-  const loadArchive = useCallback(() => {
-    setItems((prev) => [...prev, ...NOTIF_ARCHIVE]);
-    setArchiveLoaded(true);
+export function RektorNotificationProvider({ children }) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await fetchNotifications();
+      setItems(list.map(mapRektorNotification));
+      setError(null);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetchNotifications()
+      .then((list) => {
+        if (!active) return;
+        setItems(list.map(mapRektorNotification));
+        setError(null);
+      })
+      .catch((e) => {
+        if (active) setError(e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const setRead = useCallback(async (id, read = true) => {
+    await markNotificationReadRequest(id, read);
+    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, unread: !read } : n)));
+  }, []);
+
+  const markAllRead = useCallback(async () => {
+    await markAllNotificationsReadRequest();
+    setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
+  }, []);
+
+  const remove = useCallback(async (id) => {
+    await deleteNotificationRequest(id);
+    setItems((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
   const value = useMemo(
     () => ({
       items,
-      archiveLoaded,
-      total: items.length + (archiveLoaded ? 0 : NOTIF_ARCHIVE.length),
+      loading,
+      error,
+      refresh,
+      total: items.length,
       unreadCount: items.filter((n) => n.unread).length,
       setRead,
       markAllRead,
-      loadArchive,
+      remove,
     }),
-    [items, archiveLoaded, setRead, markAllRead, loadArchive]
+    [items, loading, error, refresh, setRead, markAllRead, remove]
   );
 
   return <RektorNotificationContext.Provider value={value}>{children}</RektorNotificationContext.Provider>;

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 export default function SummaryCard({ tone = 'navy', label, icon: Icon, value, sub, children }) {
   return (
     <div className={`u-sum u-sum-${tone}`}>

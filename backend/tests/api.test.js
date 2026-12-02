@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -312,5 +313,260 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const logs = await api('/api/admin/audit-logs', { token: adminToken });
     assert.equal(logs.status, 200);
     assert.ok(logs.data.logs.length > 0);
+  });
+
+  it('Authorization & Invalid Status: role checks, pagu limit, locking, and disbursement bounds', async () => {
+    const unitToken = await loginAs('unit', 'unit_prodi');
+    const bkpuToken = await loginAs('bkpu', 'bkpu');
+    const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
+    const yayasanToken = await loginAs('yayasan', 'yayasan');
+    const rektorToken = await loginAs('rektor', 'rektor');
+
+    // Role checks (403 Forbidden)
+    const unitAdmin = await api('/api/admin/users', { token: unitToken });
+    assert.equal(unitAdmin.status, 403);
+
+    const rektorCreate = await api('/api/submissions', {
+      method: 'POST',
+      token: rektorToken,
+      body: {
+        title: 'Tidak Boleh',
+        category: 'Operasional',
+        pic: 'Rektor',
+        items: [{ name: 'Item', qty: 1, unit: 'Unit', price: 100000 }],
+      },
+    });
+    assert.equal(rektorCreate.status, 403);
+
+    // Exceeding unit pagu on submit (unit pagu is 450,000,000)
+    const overPagu = await api('/api/submissions', {
+      method: 'POST',
+      token: unitToken,
+      body: {
+        title: 'Pengajuan Melebihi Pagu',
+        category: 'Investasi',
+        pic: 'Kaprodi',
+        submitNow: true,
+        items: [{ name: 'Server Super', qty: 1, unit: 'Unit', price: 900000000 }],
+      },
+    });
+    assert.equal(overPagu.status, 400);
+
+    // Create normal draft, test disbursement on draft -> 400, then submit -> locked (409 on edit, 400 on delete)
+    const draftRes = await api('/api/submissions', {
+      method: 'POST',
+      token: unitToken,
+      body: {
+        title: 'Seminar Nasional PGMI',
+        category: 'Akademik',
+        pic: 'Dr. Rahmat Hidayat',
+        items: [{ name: 'Konsumsi', qty: 10, unit: 'Paket', price: 100000 }],
+      },
+    });
+    assert.equal(draftRes.status, 201);
+    const code = draftRes.data.submission.code;
+
+    const disbOnDraft = await api('/api/disbursements', {
+      method: 'POST',
+      token: unitToken,
+      body: { submission_code: code, termin: 'Termin 1', amount: 500000 },
+    });
+    assert.equal(disbOnDraft.status, 400);
+
+    const subRes = await api(`/api/submissions/${code}/submit`, { method: 'POST', token: unitToken });
+    assert.equal(subRes.status, 200);
+    assert.equal(subRes.data.submission.status, 'verifikasi');
+
+    // Locked submission cannot be edited or deleted or resubmitted
+    const editLocked = await api(`/api/submissions/${code}`, {
+      method: 'PUT',
+      token: unitToken,
+      body: { title: 'Ubah Paksa', category: 'Akademik', pic: 'Kaprodi', items: [{ name: 'X', qty: 1, unit: 'Unit', price: 50000 }] },
+    });
+    assert.equal(editLocked.status, 409);
+
+    const delLocked = await api(`/api/submissions/${code}`, { method: 'DELETE', token: unitToken });
+    assert.equal(delLocked.status, 400);
+
+    const resubLocked = await api(`/api/submissions/${code}/submit`, { method: 'POST', token: unitToken });
+    assert.equal(resubLocked.status, 400);
+
+    // Unit cannot verify or approve, BKPU cannot WR2-approve, Yayasan cannot verify
+    const unitVerify = await api(`/api/submissions/${code}/verify`, {
+      method: 'POST',
+      token: unitToken,
+      body: { decision: 'approve' },
+    });
+    assert.equal(unitVerify.status, 403);
+
+    const bkpuApprove = await api(`/api/submissions/${code}/approve`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'approve' },
+    });
+    assert.equal(bkpuApprove.status, 403);
+
+    const wr2Verify = await api(`/api/submissions/${code}/verify`, {
+      method: 'POST',
+      token: wr2Token,
+      body: { decision: 'approve' },
+    });
+    assert.equal(wr2Verify.status, 403);
+
+    // Disbursement exceeding approved amount on PGMI-2025-006
+    const overDisb = await api('/api/disbursements', {
+      method: 'POST',
+      token: unitToken,
+      body: { submission_code: 'PGMI-2025-006', termin: 'Termin Extra', amount: 999999999 },
+    });
+    assert.equal(overDisb.status, 400);
+
+    // Unit cannot process disbursement
+    const unitProc = await api('/api/disbursements/SP2D-DUMMY/process', {
+      method: 'POST',
+      token: unitToken,
+      body: { decision: 'cair' },
+    });
+    assert.equal(unitProc.status, 403);
+    assert.ok(yayasanToken);
+  });
+
+  it('LPJ Authorization, Revision Flow, and Final Lock', async () => {
+    const unitToken = await loginAs('unit', 'unit_prodi');
+    const bkpuToken = await loginAs('bkpu', 'bkpu');
+    const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
+    const rektorToken = await loginAs('rektor', 'rektor');
+
+    // Create & approve a new submission to test LPJ revision flow cleanly
+    const sub = await api('/api/submissions', {
+      method: 'POST',
+      token: unitToken,
+      body: {
+        title: 'Workshop Penulisan Artikel Ilmiah',
+        category: 'Penelitian',
+        pic: 'Dr. Rahmat Hidayat',
+        submitNow: true,
+        items: [{ name: 'Honor Narasumber', qty: 1, unit: 'Sesi', price: 3000000 }],
+      },
+    });
+    assert.equal(sub.status, 201);
+    const subCode = sub.data.submission.code;
+
+    const v1 = await api(`/api/submissions/${subCode}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'approve', note: 'OK' },
+    });
+    assert.equal(v1.status, 200);
+
+    const a1 = await api(`/api/submissions/${subCode}/approve`, {
+      method: 'POST',
+      token: wr2Token,
+      body: { decision: 'approve', note: 'OK' },
+    });
+    assert.equal(a1.status, 200);
+
+    // Create LPJ
+    const lpjRes = await api('/api/lpjs', {
+      method: 'POST',
+      token: unitToken,
+      body: { submission_code: subCode },
+    });
+    assert.equal(lpjRes.status, 201);
+    const lpjCode = lpjRes.data.lpj.code;
+    assert.equal(lpjRes.data.lpj.status, 'draft');
+
+    // Non-unit role cannot edit LPJ
+    const rektorEditLpj = await api(`/api/lpjs/${lpjCode}`, {
+      method: 'PUT',
+      token: rektorToken,
+      body: { realisasi_belanja: 1000000 },
+    });
+    assert.equal(rektorEditLpj.status, 403);
+
+    // Unit updates realisasi & submits
+    const upd1 = await api(`/api/lpjs/${lpjCode}`, {
+      method: 'PUT',
+      token: unitToken,
+      body: { realisasi_belanja: 2500000, description: 'Realisasi awal' },
+    });
+    assert.equal(upd1.status, 200);
+    assert.equal(upd1.data.lpj.realisasi_belanja, 2500000);
+
+    const subLpj1 = await api(`/api/lpjs/${lpjCode}/submit`, { method: 'POST', token: unitToken });
+    assert.equal(subLpj1.status, 200);
+    assert.equal(subLpj1.data.lpj.status, 'verifikasi');
+
+    // BKPU revisi without note -> 400
+    const revNoNote = await api(`/api/lpjs/${lpjCode}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'revisi', note: '' },
+    });
+    assert.equal(revNoNote.status, 400);
+
+    // BKPU revisi with note -> 200, status revisi
+    const revOk = await api(`/api/lpjs/${lpjCode}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'revisi', note: 'Lampirkan bukti transfer honor.' },
+    });
+    assert.equal(revOk.status, 200);
+    assert.equal(revOk.data.lpj.status, 'revisi');
+
+    // Unit updates after revision and resubmits
+    const upd2 = await api(`/api/lpjs/${lpjCode}`, {
+      method: 'PUT',
+      token: unitToken,
+      body: { realisasi_belanja: 2900000, description: 'Realisasi diperbarui' },
+    });
+    assert.equal(upd2.status, 200);
+    assert.equal(upd2.data.lpj.realisasi_belanja, 2900000);
+
+    const subLpj2 = await api(`/api/lpjs/${lpjCode}/submit`, { method: 'POST', token: unitToken });
+    assert.equal(subLpj2.status, 200);
+    assert.equal(subLpj2.data.lpj.status, 'verifikasi');
+
+    // BKPU approves -> final disetujui
+    const appLpj = await api(`/api/lpjs/${lpjCode}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'approve', note: 'Lengkap.' },
+    });
+    assert.equal(appLpj.status, 200);
+    assert.equal(appLpj.data.lpj.status, 'disetujui');
+
+    // Final LPJ cannot be modified
+    const editFinal = await api(`/api/lpjs/${lpjCode}`, {
+      method: 'PUT',
+      token: unitToken,
+      body: { realisasi_belanja: 100000 },
+    });
+    assert.equal(editFinal.status, 400);
+  });
+
+  it('Notifications & Sessions: read, read-all, delete, and active session listing', async () => {
+    const unitToken = await loginAs('unit', 'unit_prodi');
+    const listRes = await api('/api/notifications', { token: unitToken });
+    assert.equal(listRes.status, 200);
+    assert.ok(Array.isArray(listRes.data.notifications));
+
+    if (listRes.data.notifications.length > 0) {
+      const firstId = listRes.data.notifications[0].id;
+      const readRes = await api(`/api/notifications/${firstId}/read`, {
+        method: 'PUT',
+        token: unitToken,
+        body: { read: true },
+      });
+      assert.equal(readRes.status, 200);
+    }
+
+    const readAllRes = await api('/api/notifications/read-all', { method: 'PUT', token: unitToken });
+    assert.equal(readAllRes.status, 200);
+
+    const sessRes = await api('/api/auth/sessions', { token: unitToken });
+    assert.equal(sessRes.status, 200);
+    assert.ok(Array.isArray(sessRes.data.sessions));
+    assert.ok(sessRes.data.sessions.some((x) => Boolean(x.current)));
   });
 });

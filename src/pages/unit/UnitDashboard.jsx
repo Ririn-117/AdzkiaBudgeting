@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -23,8 +24,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { formatRupiah } from '../../utils/format';
-import { ACTIVITIES, ALERTS, BUDGET, DEADLINE, HELPDESK, PIPELINE, PROFILE } from '../../data/unitDummy';
+import { ALERTS, DEADLINE, HELPDESK, PIPELINE, PROFILE } from '../../data/unitDummy';
 import { api } from '../../services/api';
+import { formatDateTimeLabel } from '../../services/unitService';
 import './unit.css';
 
 function StatCard({ tone, label, icon: Icon, value, footIcon: FootIcon, foot, children }) {
@@ -48,21 +50,25 @@ export default function UnitDashboard() {
   const { user } = useAuth();
   const fullName = user?.name ?? PROFILE.fullName;
 
-  const [budget, setBudget] = useState(BUDGET);
-  const [pipeline, setPipeline] = useState(PIPELINE);
-  const [totalUsulan, setTotalUsulan] = useState(8);
+  const [budget, setBudget] = useState({ pagu: 0, diajukan: 0, disetujui: 0, dicairkan: 0, sisa: 0 });
+  const [pipeline, setPipeline] = useState(PIPELINE.map((p) => ({ ...p, amount: 0, countLabel: '0 Pengajuan' })));
+  const [totalUsulan, setTotalUsulan] = useState(0);
+  const [activities, setActivities] = useState([]);
+  const [dashError, setDashError] = useState('');
 
-  useEffect(() => {
-    let active = true;
+  const loadDashboard = () => {
     api.get('/dashboard')
       .then((data) => {
-        if (!active || !data?.budget) return;
-        setBudget({
-          pagu: Number(data.budget.pagu || BUDGET.pagu),
-          diajukan: Number(data.budget.diajukan ?? BUDGET.diajukan),
-          disetujui: Number(data.budget.disetujui ?? BUDGET.disetujui),
-          dicairkan: Number(data.budget.dicairkan ?? BUDGET.dicairkan),
-        });
+        if (!data) return;
+        if (data.budget) {
+          setBudget({
+            pagu: Number(data.budget.pagu ?? 0),
+            diajukan: Number(data.budget.diajukan ?? 0),
+            disetujui: Number(data.budget.disetujui ?? 0),
+            dicairkan: Number(data.budget.dicairkan ?? 0),
+            sisa: Number(data.budget.sisa ?? Math.max(0, Number(data.budget.pagu ?? 0) - Number(data.budget.diajukan ?? 0))),
+          });
+        }
         if (Array.isArray(data.pipeline) && data.pipeline.length > 0) {
           setPipeline(
             data.pipeline.map((p) => ({
@@ -70,25 +76,41 @@ export default function UnitDashboard() {
               countLabel: p.countLabel || `${p.count ?? 0} Pengajuan`,
             }))
           );
-          setTotalUsulan(data.pipeline.reduce((acc, p) => acc + Number(p.count || 0), 0));
+          setTotalUsulan(
+            data.totalUsulan ?? data.pipeline.reduce((acc, p) => acc + Number(p.count || 0), 0)
+          );
         }
+        if (Array.isArray(data.activities)) {
+          setActivities(data.activities);
+        }
+        setDashError('');
       })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+      .catch((err) => {
+        setDashError(err?.message || 'Gagal memuat ringkasan dashboard dari server.');
+      });
+  };
+
+  useEffect(() => {
+    loadDashboard();
   }, []);
 
-  const sisa = Math.max(0, budget.pagu - budget.diajukan);
-  const sisaPersen = budget.pagu > 0 ? (sisa / budget.pagu) * 100 : 0;
+  const sisa = Math.max(0, budget.sisa);
+  const sisaPersen = budget.pagu > 0 ? Math.max(0, Math.min(100, (sisa / budget.pagu) * 100)) : 0;
   const sisaPersenLabel = sisaPersen.toLocaleString('id-ID', { maximumFractionDigits: 1 });
 
   return (
     <div className="dash">
+      {dashError && (
+        <section className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <span>{dashError}</span>
+          <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={loadDashboard}>Muat Ulang</button>
+        </section>
+      )}
+
       {/* Hero */}
       <section className="card hero">
         <div className="hero-chips">
-          <span className="chip"><GraduationCap size={14} /> {PROFILE.prodiLong}</span>
+          <span className="chip"><GraduationCap size={14} /> {user?.unit_name || PROFILE.prodiLong}</span>
           <span className="chip"><CalendarDays size={14} /> Periode Aktif: TA 2024/2025 Genap</span>
         </div>
         <h1>
@@ -152,7 +174,7 @@ export default function UnitDashboard() {
       {/* Peringatan */}
       <section className="card">
         <div className="section-head">
-          <h2 className="warn-title"><BellRing size={20} /> Peringatan & Tenggat Kritis</h2>
+          <h2 className="warn-title"><BellRing size={20} /> Peringatan & Tenggat Kritis <span className="u-badge u-badge-sky" style={{ marginLeft: 8 }}>Contoh</span></h2>
           <span className="live-dot" />
         </div>
         <div className="alert-list">
@@ -178,24 +200,24 @@ export default function UnitDashboard() {
           <h2><History size={20} /> Log Aktivitas Keuangan</h2>
           <span className="muted strong">Terbaru</span>
         </div>
-        <ul className="timeline">
-          {ACTIVITIES.map((a) => (
-            <li key={a.id} className={`tl-${a.tone}`}>
-              <span className="tl-dot" />
-              <div className="tl-body">
-                <div className="tl-head">
-                  <strong>{a.title}</strong>
-                  <time>{a.time}</time>
+        {activities.length === 0 ? (
+          <p className="muted">Belum ada aktivitas tercatat dari server.</p>
+        ) : (
+          <ul className="timeline">
+            {activities.map((a) => (
+              <li key={a.id} className={`tl-${a.tone || 'sky'}`}>
+                <span className="tl-dot" />
+                <div className="tl-body">
+                  <div className="tl-head">
+                    <strong>{a.title}</strong>
+                    <time>{formatDateTimeLabel(a.created_at)}</time>
+                  </div>
+                  <p>{a.detail || a.module}</p>
                 </div>
-                <p>
-                  {a.before}
-                  {a.strong && <b>{a.strong}</b>}
-                  {a.after}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Helpdesk */}

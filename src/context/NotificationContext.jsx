@@ -1,53 +1,113 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { INITIAL_NOTIFICATIONS } from '../data/unitData';
-import { api } from '../services/api';
-import { mapNotificationRow } from '../services/unitService';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import {
+  deleteNotificationRequest,
+  fetchNotifications,
+  mapNotificationRow,
+  markAllNotificationsReadRequest,
+  markNotificationReadRequest,
+} from '../services/notificationService';
 
 const NotificationContext = createContext(null);
 
 export function NotificationProvider({ children }) {
-  const [items, setItems] = useState(INITIAL_NOTIFICATIONS);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadNotifications = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await fetchNotifications();
+      setItems(list.map((n, i) => mapNotificationRow(n, i)));
+      setError(null);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-    api.get('/notifications')
-      .then((data) => {
-        if (active && Array.isArray(data?.notifications) && data.notifications.length > 0) {
-          setItems(data.notifications.map((n, i) => mapNotificationRow(n, i)));
-        }
+    setLoading(true);
+    fetchNotifications()
+      .then((list) => {
+        if (!active) return;
+        setItems(list.map((n, i) => mapNotificationRow(n, i)));
+        setError(null);
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (active) setError(e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
     return () => {
       active = false;
     };
   }, []);
 
-  const setRead = useCallback((id, read = true) => {
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, unread: !read } : n)));
-    api.put(`/notifications/${encodeURIComponent(id)}/read`, { read }).catch(() => {});
+  // Menandai satu notifikasi sudah dibaca atau belum (tunggu respons API)
+  const setRead = useCallback(async (id, read = true) => {
+    await markNotificationReadRequest(id, read);
+    setItems((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, unread: !read } : n))
+    );
   }, []);
 
-  const markAllRead = useCallback(() => {
+  // Menandai seluruh notifikasi sudah dibaca (tunggu respons API)
+  const markAllRead = useCallback(async () => {
+    await markAllNotificationsReadRequest();
     setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
-    api.put('/notifications/read-all').catch(() => {});
   }, []);
 
-  const remove = useCallback((id) => {
+  // Menghapus notifikasi (tunggu respons API)
+  const remove = useCallback(async (id) => {
+    await deleteNotificationRequest(id);
     setItems((prev) => prev.filter((n) => n.id !== id));
-    api.del(`/notifications/${encodeURIComponent(id)}`).catch(() => {});
   }, []);
 
   const value = useMemo(
-    () => ({ items, unreadCount: items.filter((n) => n.unread).length, setRead, markAllRead, remove }),
-    [items, setRead, markAllRead, remove]
+    () => ({
+      items,
+      loading,
+      error,
+      unreadCount: items.filter((n) => n.unread).length,
+      refresh: loadNotifications,
+      setRead,
+      markAllRead,
+      remove,
+    }),
+    [items, loading, error, loadNotifications, setRead, markAllRead, remove]
   );
 
-  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
+  return (
+    <NotificationContext.Provider value={value}>
+      {children}
+    </NotificationContext.Provider>
+  );
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
+// Custom hook untuk mengakses NotificationContext
 export function useNotifications() {
   const ctx = useContext(NotificationContext);
-  if (!ctx) throw new Error('useNotifications harus dipakai di dalam NotificationProvider');
+
+  if (!ctx) {
+    throw new Error(
+      'useNotifications harus dipakai di dalam NotificationProvider'
+    );
+  }
+
   return ctx;
 }

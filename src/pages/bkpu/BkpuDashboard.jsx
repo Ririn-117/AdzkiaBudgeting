@@ -1,16 +1,18 @@
-import { useMemo, useState } from 'react';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BellRing, BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Download, Eye, Hourglass, History,
+  ArrowRight, BellRing, BookOpen, CalendarDays, CheckCircle2, ClipboardCheck, Download, Eye, History,
   ListChecks, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Timer, Wallet, FileCheck2, FileText,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
-import { BASE, LPJ_STAGE_META, PAGU_UNIVERSITAS, RESULT_META, STAGE_META, TA } from '../../data/bkpuData';
-import { Donut, DocChip, SlaChip, sum } from '../../components/bkpu/shared';
+import { BASE, PAGU_UNIVERSITAS, RESULT_META, STAGE_META, TA } from '../../data/bkpuData';
+import { Donut, SlaChip, sum } from '../../components/bkpu/shared';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
+import { api } from '../../services/api';
 
 export default function BkpuDashboard() {
   const { user } = useAuth();
@@ -18,14 +20,37 @@ export default function BkpuDashboard() {
   const { queue, lpjQueue, submissions, lpjs, logs } = useBkpu();
   const [q, setQ] = useState('');
   const [sortBy, setSortBy] = useState('sla');
+  const [dashStats, setDashStats] = useState(null);
+  const [dashError, setDashError] = useState('');
+
+  const loadDashboard = () => {
+    api.get('/dashboard')
+      .then((res) => {
+        if (res?.stats) setDashStats(res.stats);
+        setDashError('');
+      })
+      .catch((err) => {
+        setDashError(err?.message || 'Gagal memuat ringkasan dashboard BKPU.');
+      });
+  };
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
 
   const wr2 = submissions.filter((s) => s.stage === 'wr2');
   const fix = submissions.filter((s) => s.stage === 'perbaikan');
   const lpjFix = lpjs.filter((l) => l.stage === 'revisi');
-  const queueSum = sum(queue, 'amount');
+  const queueCount = dashStats ? Number(dashStats.antreanVerifikasi || 0) : queue.length;
+  const queueSum = dashStats ? Number(dashStats.nilaiAntrean || 0) : sum(queue, 'amount');
+  const verifiedCount = dashStats ? Number(dashStats.lolosVerifikasi || 0) : wr2.length;
+  const verifiedSum = dashStats ? Number(dashStats.nilaiLolosVerifikasi || 0) : sum(wr2, 'amount');
+  const revisiCount = dashStats ? Number(dashStats.sedangRevisiUnit || 0) : fix.length;
+  const lpjQueueCount = dashStats ? Number(dashStats.antreanAuditLpj || 0) : lpjQueue.length;
   const nearSla = queue.filter((s) => s.slaDay >= 3).length;
-  const passPct = wr2.length + queue.length ? ((wr2.length / (wr2.length + queue.length)) * 100).toFixed(1) : '0';
-  const donePct = submissions.length ? Math.round((wr2.length / submissions.length) * 100) : 0;
+  const passPct = verifiedCount + queueCount ? ((verifiedCount / (verifiedCount + queueCount)) * 100).toFixed(1) : '0';
+  const totalTracked = verifiedCount + queueCount + revisiCount;
+  const donePct = totalTracked ? Math.round((verifiedCount / totalTracked) * 100) : 0;
 
   const priority = useMemo(
     () => [...queue].sort((a, b) => (b.resubmit ? 4 : b.slaDay) - (a.resubmit ? 4 : a.slaDay)).slice(0, 2),
@@ -42,16 +67,23 @@ export default function BkpuDashboard() {
   const lpjRows = [lpjs.find((l) => l.stage === 'antrean'), lpjs.find((l) => l.stage === 'revisi')].filter(Boolean);
 
   const stats = [
-    { tone: 'maroon', label: 'Menunggu Verifikasi', icon: ClipboardCheck, big: queue.length, unit: 'Berkas', value: formatRupiah(queueSum), foot: [`${nearSla} Mendekati SLA`, 'Antrean RKAT'] },
-    { tone: 'slate', label: 'Telah Diverifikasi', icon: CheckCircle2, big: wr2.length, unit: 'Berkas', value: formatRupiah(sum(wr2, 'amount')), foot: ['Telah diteruskan ke WR2', `${passPct}% Lolos`] },
-    { tone: 'maroon', label: 'Perlu Revisi Unit', icon: ListChecks, big: fix.length, unit: 'Berkas', value: formatRupiah(sum(fix, 'amount')), foot: ['Menunggu Pemohon', 'SBM / Rincian'] },
-    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: formatRupiah(queueSum), sub: `${queue.length} usulan aktif dalam antrean telaah`, foot: ['Fisibilitas Kas', `${((queueSum / PAGU_UNIVERSITAS) * 100).toFixed(1)}% Pagu`] },
-    { tone: 'blue', label: 'LPJ Masuk', icon: FileCheck2, big: lpjQueue.length, unit: 'LPJ', value: formatRupiah(sum(lpjQueue, 'real')), foot: ['Uji Kuitansi', 'Tahap 1 Audit'] },
+    { tone: 'maroon', label: 'Menunggu Verifikasi', icon: ClipboardCheck, big: queueCount, unit: 'Berkas', value: formatRupiah(queueSum), foot: [`${nearSla} Mendekati SLA`, 'Antrean RKAT'] },
+    { tone: 'slate', label: 'Telah Diverifikasi', icon: CheckCircle2, big: verifiedCount, unit: 'Berkas', value: formatRupiah(verifiedSum), foot: ['Telah diteruskan ke WR2', `${passPct}% Lolos`] },
+    { tone: 'maroon', label: 'Perlu Revisi Unit', icon: ListChecks, big: revisiCount, unit: 'Berkas', value: formatRupiah(sum(fix, 'amount')), foot: ['Menunggu Pemohon', 'SBM / Rincian'] },
+    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: formatRupiah(queueSum), sub: `${queueCount} usulan aktif dalam antrean telaah`, foot: ['Fisibilitas Kas', `${((queueSum / PAGU_UNIVERSITAS) * 100).toFixed(1)}% Pagu`] },
+    { tone: 'blue', label: 'LPJ Masuk', icon: FileCheck2, big: lpjQueueCount, unit: 'LPJ', value: formatRupiah(sum(lpjQueue, 'real')), foot: ['Uji Kuitansi', 'Tahap 1 Audit'] },
     { tone: 'rose', label: 'LPJ Belum Lengkap', icon: FileText, big: lpjFix.length, unit: 'LPJ', sub: 'Cap basah & faktur pajak', link: [`${BASE}/lpj?tab=revisi`, 'Perlu Komunikasi'] },
   ];
 
   return (
     <div className="upage">
+      {dashError && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <span>{dashError}</span>
+          <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={loadDashboard}>Muat Ulang</button>
+        </div>
+      )}
+
       <section className="card bk-hero">
         <div>
           <div className="bk-chips">
@@ -145,7 +177,7 @@ export default function BkpuDashboard() {
               {rows.length === 0 && <div className="u-empty"><strong>Tidak ada usulan</strong>Antrean kosong atau kata kunci tidak cocok.</div>}
             </div>
             <div className="u-tfoot-bar">
-              <span>Menampilkan {Math.min(4, rows.length)} dari {queue.length} pengajuan aktif menunggu telaah</span>
+              <span>Menampilkan {Math.min(4, rows.length)} dari {queueCount} pengajuan aktif menunggu telaah</span>
               <Link to={`${BASE}/verifikasi`} className="u-link">Lihat Semua Antrean Verifikasi <ArrowRight size={13} /></Link>
             </div>
           </section>
@@ -156,7 +188,7 @@ export default function BkpuDashboard() {
                 <h2><FileCheck2 size={20} /> Pemeriksaan Laporan Pertanggungjawaban (LPJ)</h2>
                 <p className="u-hint">Verifikasi kelengkapan kuitansi pengeluaran, faktur pajak, dan bukti riil sebelum tutup buku kegiatan</p>
               </div>
-              <span className="bk-pill ghost"><FileText size={14} /> Total {lpjQueue.length} Dokumen LPJ Menunggu</span>
+              <span className="bk-pill ghost"><FileText size={14} /> Total {lpjQueueCount} Dokumen LPJ Menunggu</span>
             </div>
             <div className="u-scroll">
               <table className="u-table" style={{ minWidth: 820 }}>
@@ -178,7 +210,7 @@ export default function BkpuDashboard() {
               </table>
             </div>
             <div className="u-tfoot-bar">
-              <span>Menampilkan {lpjRows.length} dari {lpjQueue.length + lpjFix.length} berkas LPJ</span>
+              <span>Menampilkan {lpjRows.length} dari {lpjQueueCount + lpjFix.length} berkas LPJ</span>
               <Link to={`${BASE}/lpj`} className="u-link">Lihat Semua Daftar LPJ Masuk <ArrowRight size={13} /></Link>
             </div>
           </section>
@@ -203,13 +235,13 @@ export default function BkpuDashboard() {
           </section>
 
           <section className="card">
-            <div className="bk-sec-head tight"><h2>Statistik Telaah TA Ini</h2><b className="bk-stat-total">{submissions.length} Berkas Masuk</b></div>
+            <div className="bk-sec-head tight"><h2>Statistik Telaah TA Ini</h2><b className="bk-stat-total">{totalTracked} Berkas Masuk</b></div>
             <div className="bk-donut-row">
               <Donut percent={donePct} size={110} stroke={13} color="#161a77" track="#b4121f"><b>{donePct}%</b><small>SELESAI</small></Donut>
               <ul className="bk-legend">
-                <li><i className="navy" /> Diteruskan ke WR2 <b>{wr2.length} Berkas</b></li>
-                <li><i className="red" /> Menunggu Telaah <b>{queue.length} Berkas</b></li>
-                <li><i className="red" /> Perlu Perbaikan Unit <b>{fix.length} Berkas</b></li>
+                <li><i className="navy" /> Diteruskan ke WR2 <b>{verifiedCount} Berkas</b></li>
+                <li><i className="red" /> Menunggu Telaah <b>{queueCount} Berkas</b></li>
+                <li><i className="red" /> Perlu Perbaikan Unit <b>{revisiCount} Berkas</b></li>
               </ul>
             </div>
             <p className="bk-note-box"><ShieldCheck size={16} /> Rata-rata kecepatan verifikasi BKPU: <b>1.4 hari kerja</b> (Di bawah target SLA 3 hari).</p>

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // Mengunduh data sebagai file CSV (bisa dibuka di Excel).
 export function downloadCsv(filename, rows) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

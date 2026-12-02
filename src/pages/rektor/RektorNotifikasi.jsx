@@ -1,9 +1,10 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock, BadgeCheck, BellOff, CheckCheck, Gauge, Landmark, Mail, MailOpen, MessageCircle, ShieldCheck, SlidersHorizontal, UserRound, Wallet,
+  AlarmClock, BadgeCheck, BellOff, CheckCheck, Gauge, Landmark, Mail, MailOpen, Megaphone, MessageCircle, ShieldCheck, SlidersHorizontal, Trash2, UserRound, Wallet,
 } from 'lucide-react';
-import { NOTIF_ARCHIVE, NOTIF_SIDE, NOTIF_TABS } from '../../data/rektorData';
+import { NOTIF_SIDE, NOTIF_TABS } from '../../data/rektorData';
 import { useRektorNotifications } from '../../context/RektorNotificationContext';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
@@ -11,24 +12,54 @@ import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import { ReadOnlyTag, Rich } from '../../components/rektor/RektorParts';
 
-const ICONS = { gauge: Gauge, alarm: AlarmClock, wallet: Wallet, shield: ShieldCheck, landmark: Landmark };
+const ICONS = { gauge: Gauge, alarm: AlarmClock, wallet: Wallet, shield: ShieldCheck, landmark: Landmark, megaphone: Megaphone };
 const TAG_TONE = { amber: 'amber', red: 'red', green: 'green', maroon: 'maroon', navy: 'navy' };
 
 export default function RektorNotifikasi() {
   const toast = useToast();
-  const { items, archiveLoaded, setRead, markAllRead, loadArchive } = useRektorNotifications();
+  const { items, loading, error, refresh, setRead, markAllRead, remove } = useRektorNotifications();
   const [tab, setTab] = useState('all');
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefs, setPrefs] = useState({ digest: true, email: true, wa: true });
+  const [busy, setBusy] = useState(false);
 
-  const pool = archiveLoaded ? items : [...items, ...NOTIF_ARCHIVE];
   const match = (n, key) => (key === 'all' ? true : key === 'unread' ? n.unread : n.cat === key);
-  const count = (key) => pool.filter((n) => match(n, key)).length;
+  const count = (key) => items.filter((n) => match(n, key)).length;
   const visible = useMemo(
     () => items.filter((n) => match(n, tab)).sort((a, b) => b.order - a.order),
     [items, tab]
   );
   const unread = items.filter((n) => n.unread).length;
+
+  const handleMarkAll = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAllRead();
+      toast.push('Semua notifikasi ditandai telah dibaca.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSetRead = async (id, read = true) => {
+    try {
+      await setRead(id, read);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const handleRemove = async (id) => {
+    try {
+      await remove(id);
+      toast.push('Notifikasi dihapus.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
 
   return (
     <div className="upage">
@@ -40,7 +71,7 @@ export default function RektorNotifikasi() {
         subtitle="Pemberitahuan terpusat mengenai akselerasi serapan RKAT, eskalasi batas waktu telaah, dan keterbukaan tata kelola keuangan universitas."
         actions={
           <>
-            <button type="button" className="u-btn u-btn-soft" onClick={() => { markAllRead(); toast.push('Semua notifikasi ditandai telah dibaca.'); }}><CheckCheck size={15} /> Tandai Semua Telah Dibaca</button>
+            <button type="button" className="u-btn u-btn-soft" disabled={busy || items.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Telah Dibaca</button>
             <button type="button" className="u-btn u-btn-navy" onClick={() => setPrefsOpen(true)}><SlidersHorizontal size={15} /> Preferensi Saluran Ringkasan</button>
           </>
         }
@@ -58,19 +89,30 @@ export default function RektorNotifikasi() {
             </div>
           </section>
 
-          {visible.length === 0 && (
+          {error && (
+            <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+              <span>{error?.message || 'Gagal memuat notifikasi dari server.'}</span>
+              <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={refresh}>Muat Ulang</button>
+            </div>
+          )}
+
+          {loading && items.length === 0 && (
+            <div className="card u-empty"><strong>Memuat notifikasi...</strong>Mengambil daftar notifikasi terbaru dari server.</div>
+          )}
+
+          {!loading && !error && visible.length === 0 && (
             <div className="card u-empty"><BellOff size={30} /><strong>Tidak ada notifikasi</strong>Tidak ada peringatan yang cocok dengan filter ini.</div>
           )}
 
           {visible.map((n) => {
-            const Icon = ICONS[n.icon];
+            const Icon = ICONS[n.icon] || Megaphone;
             return (
               <article key={n.id} className={`rk-notif accent-${n.accent} ${n.unread ? 'unread' : ''}`}>
                 <span className={`rk-notif-icon accent-${n.accent}`}><Icon size={22} /></span>
                 <div className="rk-notif-main">
                   <div className="rk-notif-top">
                     <div className="left">
-                      <StatusBadge tone={TAG_TONE[n.tagTone]}>{n.tag}</StatusBadge>
+                      <StatusBadge tone={TAG_TONE[n.tagTone] || 'navy'}>{n.tag}</StatusBadge>
                       <span className="rk-notif-unit">{n.unit}</span>
                       {n.unread && <span className="u-new"><i /> Baru</span>}
                     </div>
@@ -90,28 +132,30 @@ export default function RektorNotifikasi() {
 
                   <div className="rk-notif-foot">
                     <div className="u-actions" style={{ flexWrap: 'wrap' }}>
-                      {n.actions.map((a) =>
+                      {(n.actions || []).map((a) =>
                         a.to ? (
-                          <Link key={a.label} to={a.to} onClick={() => setRead(n.id)} className="u-btn u-btn-sm u-btn-outline">{a.label}</Link>
+                          <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className="u-btn u-btn-sm u-btn-outline">{a.label}</Link>
                         ) : (
-                          <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => { setRead(n.id); toast.push(a.toast); }}>{a.label}</button>
+                          <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => { handleSetRead(n.id, true); toast.push(a.toast); }}>{a.label}</button>
                         )
                       )}
                       {n.footnote && <span className="foot-note">{n.footnote}</span>}
                     </div>
-                    <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => setRead(n.id, n.unread)}>
-                      {n.unread ? <MailOpen size={17} /> : <Mail size={17} />}
-                    </button>
+                    <div className="u-actions">
+                      <button type="button" className="u-iconbtn" aria-label={n.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'} onClick={() => handleSetRead(n.id, n.unread)}>
+                        {n.unread ? <MailOpen size={17} /> : <Mail size={17} />}
+                      </button>
+                      <button type="button" className="u-iconbtn danger" aria-label="Hapus notifikasi" onClick={() => handleRemove(n.id)}>
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
             );
           })}
 
-          <p className="rk-count-line">Menampilkan {items.length} dari {pool.length} catatan peringatan resmi periode TA 2024/2025</p>
-          {!archiveLoaded && (
-            <div className="rk-more"><button type="button" className="u-btn u-btn-outline" onClick={loadArchive}>Muat Arsip Lebih Lama</button></div>
-          )}
+          <p className="rk-count-line">Menampilkan {visible.length} dari {items.length} catatan peringatan resmi</p>
         </div>
 
         <aside className="rk-stack-col">

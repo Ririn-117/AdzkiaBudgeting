@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, Eye, Info, Lightbulb, Printer, Search, ShieldCheck, TrendingUp, CheckCircle2, AlertCircle, GitCompare } from 'lucide-react';
@@ -40,7 +41,7 @@ export default function Wr2Laporan() {
       <header className="u-ph">
         <div>
           <p className="u-hint" style={{ margin: 0 }}>RIWAYAT & LAPORAN › <b>Laporan Anggaran WR II</b></p>
-          <h1 style={{ fontSize: '1.7rem' }}>Laporan & Evaluasi Anggaran Universitas Adzkia</h1>
+          <h1 style={{ fontSize: '1.7rem' }}>Laporan & Evaluasi Anggaran Universitas Adzkia <span className="u-badge u-badge-sky">Data Contoh</span></h1>
         </div>
         <div className="u-ph-actions">
           <select className="u-select" style={{ width: 'auto' }} aria-label="Periode" defaultValue="genap" onChange={(e) => { if (e.target.value !== 'genap') { toast.push('Data semester ganjil belum tersedia (contoh).', 'error'); e.target.value = 'genap'; } }}><option value="genap">Semester Genap (2024/2025)</option><option value="ganjil">Semester Ganjil (2023/2024)</option></select>

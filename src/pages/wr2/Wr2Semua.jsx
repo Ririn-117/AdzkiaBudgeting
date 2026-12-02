@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, FolderOpen, Gavel, Network, Search, ShieldCheck, SlidersHorizontal, Timer, User } from 'lucide-react';

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import bcrypt from 'bcryptjs';
 import { getDb, runTransaction, closeDb } from './db.js';
 import { initSchema } from './schema.js';

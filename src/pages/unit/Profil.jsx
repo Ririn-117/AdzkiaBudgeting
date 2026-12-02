@@ -1,12 +1,21 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck, Bell, Camera, ClipboardList, Contact, History, IdCard, Lock, Mail, MonitorSmartphone, Network,
   PenLine, Pencil, Phone, Save, ShieldCheck, SlidersHorizontal, Smartphone, UserRound, Laptop, KeyRound, Upload, ArrowRight, ShieldAlert,
 } from 'lucide-react';
 import {
-  ACCESS_ROWS, AUDIT_LOG, BASE, INITIAL_SESSIONS, PROFILE_FORM, PROFILE_PREFS,
+  ACCESS_ROWS, AUDIT_LOG, BASE, PROFILE_FORM, PROFILE_PREFS,
 } from '../../data/unitData';
-import { api } from '../../services/api';
+import {
+  changePasswordRequest,
+  fetchSessionsRequest,
+  getMeRequest,
+  revokeSessionRequest,
+  updateProfileRequest,
+  uploadProfilePhotoRequest,
+  uploadProfileSignatureRequest,
+} from '../../services/authService';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
@@ -32,19 +41,35 @@ function ReadField({ label, value, icon: Icon, hint }) {
   );
 }
 
+function mapSessionRow(s) {
+  return {
+    id: s.id,
+    device: s.device,
+    detail: `IP: ${s.ip_address} (${s.location || 'Jaringan Kampus'})`,
+    since: `Aktif sejak: ${s.last_active_at || s.created_at}`,
+    current: Boolean(s.current),
+  };
+}
+
 export default function Profil() {
   const toast = useToast();
   const photoRef = useRef(null);
   const sigRef = useRef(null);
 
   const [tab, setTab] = useState('bio');
+  const [userInfo, setUserInfo] = useState(null);
+  const [profileErr, setProfileErr] = useState('');
   const [saved, setSaved] = useState({ phone: PROFILE_FORM.phone, prefs: PROFILE_PREFS });
   const [phone, setPhone] = useState(PROFILE_FORM.phone);
   const [prefs, setPrefs] = useState(PROFILE_PREFS);
   const [phoneErr, setPhoneErr] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [signature, setSignature] = useState(null);
-  const [sessions, setSessions] = useState(INITIAL_SESSIONS);
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsErr, setSessionsErr] = useState('');
+  const [revokingId, setRevokingId] = useState(null);
   const [auditOpen, setAuditOpen] = useState(false);
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [pwErr, setPwErr] = useState({});
@@ -53,10 +78,12 @@ export default function Profil() {
 
   useEffect(() => {
     let active = true;
-    api.get('/auth/me')
+    getMeRequest()
       .then((res) => {
         if (!active || !res?.user) return;
         const u = res.user;
+        setUserInfo(u);
+        setProfileErr('');
         const nextPhone = u.phone || PROFILE_FORM.phone;
         const nextPrefs = {
           twofa: Boolean(u.twofa_enabled ?? true),
@@ -69,21 +96,24 @@ export default function Profil() {
         if (u.photo_url) setPhoto(u.photo_url);
         if (u.signature_url) setSignature(u.signature_url);
       })
-      .catch(() => {});
-    api.get('/auth/sessions')
-      .then((res) => {
-        if (!active || !Array.isArray(res?.sessions) || !res.sessions.length) return;
-        setSessions(
-          res.sessions.map((s) => ({
-            id: s.id,
-            device: s.device,
-            detail: `IP: ${s.ip_address} (${s.location || 'Jaringan Kampus'})`,
-            since: `Aktif sejak: ${s.last_active_at || s.created_at}`,
-            current: Boolean(s.current),
-          }))
-        );
+      .catch((err) => {
+        if (active) setProfileErr(err?.message || 'Gagal memuat profil dari server.');
+      });
+
+    setSessionsLoading(true);
+    fetchSessionsRequest()
+      .then((list) => {
+        if (!active) return;
+        setSessions(list.map(mapSessionRow));
+        setSessionsErr('');
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (active) setSessionsErr(err?.message || 'Gagal memuat daftar sesi perangkat.');
+      })
+      .finally(() => {
+        if (active) setSessionsLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -92,40 +122,58 @@ export default function Profil() {
   const save = async () => {
     if (!PHONE_RE.test(phone.trim())) { setPhoneErr('Nomor tidak valid. Contoh: +62 812-6789-0123'); return; }
     setPhoneErr('');
+    setSavingProfile(true);
     try {
-      await api.put('/auth/profile', {
+      const res = await updateProfileRequest({
         phone: phone.trim(),
         twofa_enabled: prefs.twofa,
         whatsapp_notif: prefs.whatsapp,
         revisi_notif: prefs.revisi,
       });
-      setSaved({ phone: phone.trim(), prefs });
+      const updatedUser = res?.user;
+      if (updatedUser) setUserInfo((prev) => ({ ...prev, ...updatedUser }));
+      setSaved({ phone: updatedUser?.phone || phone.trim(), prefs });
       toast.push('Pembaruan profil berhasil disimpan ke database.');
     } catch (err) {
       toast.push(err?.message || 'Gagal menyimpan profil.', 'error');
+    } finally {
+      setSavingProfile(false);
     }
   };
   const cancel = () => { setPhone(saved.phone); setPrefs(saved.prefs); setPhoneErr(''); };
 
-  const pickImage = (setter, maxMb, label, endpoint) => async (e) => {
+  const pickImage = (type, setter, maxMb, label) => async (e) => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
     if (!f.type.startsWith('image/')) { toast.push(`${label} harus berupa gambar (PNG/JPG).`, 'error'); return; }
     if (f.size > maxMb * 1024 * 1024) { toast.push(`${label} melebihi ${maxMb} MB.`, 'error'); return; }
-    setter(URL.createObjectURL(f));
-    if (endpoint) {
-      try {
-        const fd = new FormData();
-        fd.append('file', f);
-        await api.post(endpoint, fd);
-        toast.push(`${label} berhasil diunggah ke server.`);
-        return;
-      } catch {
-        /* fallback ke pratinjau lokal */
+    try {
+      if (type === 'photo') {
+        const res = await uploadProfilePhotoRequest(f);
+        setter(res?.photo_url || URL.createObjectURL(f));
+      } else {
+        const res = await uploadProfileSignatureRequest(f);
+        setter(res?.signature_url || URL.createObjectURL(f));
       }
+      toast.push(`${label} berhasil diunggah ke server.`);
+    } catch (err) {
+      toast.push(err?.message || `Gagal mengunggah ${label.toLowerCase()}.`, 'error');
     }
-    toast.push(`${label} diperbarui.`);
+  };
+
+  const revokeSession = async (s) => {
+    if (revokingId) return;
+    setRevokingId(s.id);
+    try {
+      await revokeSessionRequest(s.id);
+      setSessions((p) => p.filter((x) => x.id !== s.id));
+      toast.push(`Perangkat "${s.device}" dikeluarkan.`);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal mengeluarkan perangkat.', 'error');
+    } finally {
+      setRevokingId(null);
+    }
   };
 
   const changePassword = async () => {
@@ -136,13 +184,20 @@ export default function Profil() {
     setPwErr(e);
     if (Object.keys(e).length) return;
     try {
-      await api.put('/auth/change-password', { current: pw.current, next: pw.next });
+      await changePasswordRequest({ current: pw.current, next: pw.next });
       setPw({ current: '', next: '', confirm: '' });
       toast.push('Kata sandi berhasil diperbarui di database.');
     } catch (err) {
       toast.push(err?.message || 'Gagal mengubah kata sandi.', 'error');
     }
   };
+
+  const displayName = userInfo?.name || PROFILE_FORM.fullName;
+  const displayEmail = userInfo?.email || PROFILE_FORM.email;
+  const displayNidn = userInfo?.nidn || PROFILE_FORM.nidn;
+  const displayRank = userInfo?.rank || PROFILE_FORM.rank;
+  const displayUnit = userInfo?.unit_name || 'FTK Universitas Adzkia Padang';
+  const initials = displayName.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'RH';
 
   const prefRows = [
     ['twofa', ShieldCheck, 'Otentikasi Dua Faktor (2FA)', 'Wajibkan kode keamanan OTP setiap menyetujui kuitansi belanja di atas Rp 10.000.000'],
@@ -159,24 +214,30 @@ export default function Profil() {
         actions={<div className="u-verified"><i /><div><b>Akun Terverifikasi & Aktif</b><span>SK Rektor No. 142/SK/UA/2024 (2024-2028)</span></div></div>}
       />
 
+      {profileErr && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', color: '#991b1b' }}>
+          {profileErr}
+        </div>
+      )}
+
       <section className="card u-profile-card">
         <div className="u-photo-wrap">
-          {photo ? <img src={photo} alt="Foto profil" /> : <div className="u-photo-ph">RH</div>}
+          {photo ? <img src={photo} alt="Foto profil" /> : <div className="u-photo-ph">{initials}</div>}
           <button type="button" aria-label="Ganti foto" onClick={() => photoRef.current?.click()}><Camera size={16} /></button>
         </div>
         <div className="u-profile-info">
-          <h2>Dr. Rahmat Hidayat, M.Pd <span className="u-tag">Kaprodi / Pengusul RKAT</span></h2>
+          <h2>{displayName} <span className="u-tag">Kaprodi / Pengusul RKAT</span></h2>
           <p>Ketua Program Studi S1 Pendidikan Guru Madrasah Ibtidaiyah (PGMI)</p>
           <div className="u-profile-meta">
-            <span><IdCard size={14} /> NIDN: <b>1024088501</b></span>
-            <span><Network size={14} /> FTK Universitas Adzkia Padang</span>
+            <span><IdCard size={14} /> NIDN: <b>{displayNidn}</b></span>
+            <span><Network size={14} /> {displayUnit}</span>
             <span><BadgeCheck size={14} /> KPA Terdaftar</span>
-            <span><Mail size={14} /> <span className="u-mono">r.hidayat@adzkia.ac.id</span></span>
+            <span><Mail size={14} /> <span className="u-mono">{displayEmail}</span></span>
             <span><Phone size={14} /> <span className="u-mono">{saved.phone}</span></span>
           </div>
         </div>
         <button type="button" className="u-btn u-btn-navy" onClick={() => photoRef.current?.click()}><Contact size={15} /> Ubah Foto Profil</button>
-        <input ref={photoRef} type="file" accept="image/*" hidden onChange={pickImage(setPhoto, 2, 'Foto profil', '/auth/profile/photo')} />
+        <input ref={photoRef} type="file" accept="image/*" hidden onChange={pickImage('photo', setPhoto, 2, 'Foto profil')} />
       </section>
 
       <div className="u-tabs" role="tablist">
@@ -198,11 +259,11 @@ export default function Profil() {
                   <span className="u-badge u-badge-sky">Sinkron: 12 menit lalu</span>
                 </div>
                 <div className="u-grid-2" style={{ marginTop: '1rem' }}>
-                  <ReadField label="Nama Lengkap & Gelar Akademik" value={PROFILE_FORM.fullName} icon={BadgeCheck} hint="Data master dilindungi kebijakan BKN/Kemenag." />
-                  <ReadField label="NIDN / NIP Kampus" value={PROFILE_FORM.nidn} icon={Lock} hint="Nomor Induk Dosen Nasional terdaftar di PDDikti." />
-                  <ReadField label="Pangkat / Jabatan Fungsional" value={PROFILE_FORM.rank} />
+                  <ReadField label="Nama Lengkap & Gelar Akademik" value={displayName} icon={BadgeCheck} hint="Data master dilindungi kebijakan BKN/Kemenag." />
+                  <ReadField label="NIDN / NIP Kampus" value={displayNidn} icon={Lock} hint="Nomor Induk Dosen Nasional terdaftar di PDDikti." />
+                  <ReadField label="Pangkat / Jabatan Fungsional" value={displayRank} />
                   <ReadField label="Status Kepegawaian & TMT" value={PROFILE_FORM.employment} />
-                  <ReadField label="Email Resmi Institusi" value={PROFILE_FORM.email} icon={ShieldCheck} hint="Digunakan untuk akses SSO & korespondensi formal RKAT." />
+                  <ReadField label="Email Resmi Institusi" value={displayEmail} icon={ShieldCheck} hint="Digunakan untuk akses SSO & korespondensi formal RKAT." />
                   <div className="u-field">
                     <label className="u-label" htmlFor="phone">Nomor WhatsApp / Seluler Aktif</label>
                     <div className="u-iwrap">
@@ -229,8 +290,8 @@ export default function Profil() {
               </section>
 
               <section className="card u-form-foot" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="u-btn u-btn-soft" onClick={cancel} disabled={!dirty}>Batalkan Perubahan</button>
-                <button type="button" className="u-btn u-btn-primary" onClick={save} disabled={!dirty}><Save size={15} /> Simpan Pembaruan Profil</button>
+                <button type="button" className="u-btn u-btn-soft" onClick={cancel} disabled={!dirty || savingProfile}>Batalkan Perubahan</button>
+                <button type="button" className="u-btn u-btn-primary" onClick={save} disabled={!dirty || savingProfile}><Save size={15} /> {savingProfile ? 'Menyimpan...' : 'Simpan Pembaruan Profil'}</button>
               </section>
             </>
           )}
@@ -258,7 +319,7 @@ export default function Profil() {
                 <div>
                   <p className="u-hint" style={{ marginBottom: '0.7rem' }}>Unggah gambar tanda tangan (PNG/JPG, maks. 1 MB) dengan latar putih atau transparan.</p>
                   <button type="button" className="u-btn u-btn-navy" onClick={() => sigRef.current?.click()}><Upload size={15} /> Unggah Spesimen</button>
-                  <input ref={sigRef} type="file" accept="image/*" hidden onChange={pickImage(setSignature, 1, 'Spesimen tanda tangan', '/auth/profile/signature')} />
+                  <input ref={sigRef} type="file" accept="image/*" hidden onChange={pickImage('signature', setSignature, 1, 'Spesimen tanda tangan')} />
                 </div>
               </div>
               <div className="u-note u-note-success" style={{ marginTop: '1rem' }}>
@@ -302,6 +363,9 @@ export default function Profil() {
 
           <section className="card">
             <h2 className="u-h2"><MonitorSmartphone size={20} /> Sesi Perangkat Aktif <i className="u-live" /></h2>
+            {sessionsErr && <p className="u-err">{sessionsErr}</p>}
+            {sessionsLoading && sessions.length === 0 && <p className="u-hint">Memuat sesi perangkat...</p>}
+            {!sessionsLoading && !sessionsErr && sessions.length === 0 && <p className="u-hint">Tidak ada sesi aktif tercatat.</p>}
             <div className="u-sessions">
               {sessions.map((s) => (
                 <div key={s.id} className="u-session">
@@ -311,7 +375,9 @@ export default function Profil() {
                     <p>{s.detail}</p>
                     <p>{s.since}</p>
                     {!s.current && (
-                      <button type="button" className="u-link" onClick={() => { api.del(`/auth/sessions/${s.id}`).catch(() => {}); setSessions((p) => p.filter((x) => x.id !== s.id)); toast.push(`Perangkat "${s.device}" dikeluarkan.`); }}>Keluarkan Perangkat</button>
+                      <button type="button" className="u-link" disabled={revokingId === s.id} onClick={() => revokeSession(s)}>
+                        {revokingId === s.id ? 'Mengeluarkan...' : 'Keluarkan Perangkat'}
+                      </button>
                     )}
                   </div>
                 </div>

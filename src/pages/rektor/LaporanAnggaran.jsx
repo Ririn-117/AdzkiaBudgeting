@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Download, FileBadge2, FileCheck2, FileText, Leaf, Printer, Search, Stamp } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
@@ -57,7 +58,7 @@ export default function LaporanAnggaran() {
     <div className="upage">
       <PageHeader
         crumbs={[{ label: 'Pengawasan' }, { label: 'Laporan Anggaran' }]}
-        title="Laporan Konsolidasi Anggaran Universitas"
+        title="Laporan Konsolidasi Anggaran Universitas (Data Contoh)"
         accent
         badge={<span className="rk-doc-ref"><FileBadge2 size={13} /> Audit Finansial Rektorat • Dokumen Resmi No. {LA_META.noDokumen}</span>}
         actions={

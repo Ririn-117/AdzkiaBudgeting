@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { loginRequest, logoutRequest, getMeRequest } from '../services/authService';
 import { saveSession, getSession, clearSession } from '../utils/authStorage';

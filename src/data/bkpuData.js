@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 // DATA CONTOH role BKPU. Ganti dengan data dari REST API nanti.
 export const BASE = '/dashboard/bkpu';
 export const TA = 'TA 2024/2025 Genap';

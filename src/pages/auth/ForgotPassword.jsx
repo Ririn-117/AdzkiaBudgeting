@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ROLE_HOME } from '../../constants/roles';

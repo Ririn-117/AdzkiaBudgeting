@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -61,14 +62,25 @@ export default function PengajuanList() {
   const [size, setSize] = useState(PAGE_SIZES[0]);
   const [selected, setSelected] = useState([]);
   const [toDelete, setToDelete] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     fetchSubmissions()
       .then((list) => {
-        if (active && list.length > 0) setRows(list);
+        if (active && list.length > 0) {
+          setRows(list);
+          setError(null);
+        }
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (active) setError(e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };

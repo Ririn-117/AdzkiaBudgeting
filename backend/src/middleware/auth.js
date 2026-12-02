@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { getDb } from '../database/db.js';

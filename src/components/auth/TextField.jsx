@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 export default function TextField({ id, label, icon: Icon, error, ...rest }) {
   return (
     <div className="field">

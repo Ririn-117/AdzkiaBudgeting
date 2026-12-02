@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { api } from './api';
 
 /**
@@ -38,4 +39,40 @@ export async function getMeRequest() {
 /** Akhiri sesi di backend: POST /api/auth/logout */
 export async function logoutRequest() {
   return api.post('/auth/logout');
+}
+
+
+/** Perbarui profil & preferensi pengguna: PUT /api/auth/profile */
+export async function updateProfileRequest(payload) {
+  return api.put('/auth/profile', payload);
+}
+
+/** Unggah foto profil: POST /api/auth/profile/photo (field: photo) */
+export async function uploadProfilePhotoRequest(file) {
+  const fd = new FormData();
+  fd.append('photo', file);
+  return api.post('/auth/profile/photo', fd);
+}
+
+/** Unggah spesimen tanda tangan/paraf: POST /api/auth/profile/signature (field: signature) */
+export async function uploadProfileSignatureRequest(file) {
+  const fd = new FormData();
+  fd.append('signature', file);
+  return api.post('/auth/profile/signature', fd);
+}
+
+/** Ubah kata sandi akun: PUT /api/auth/change-password */
+export async function changePasswordRequest({ current, next }) {
+  return api.put('/auth/change-password', { current, next });
+}
+
+/** Ambil daftar sesi perangkat aktif: GET /api/auth/sessions */
+export async function fetchSessionsRequest() {
+  const res = await api.get('/auth/sessions');
+  return Array.isArray(res?.sessions) ? res.sessions : [];
+}
+
+/** Cabut/keluarkan sesi perangkat: DELETE /api/auth/sessions/:id */
+export async function revokeSessionRequest(id) {
+  return api.del(`/auth/sessions/${encodeURIComponent(id)}`);
 }

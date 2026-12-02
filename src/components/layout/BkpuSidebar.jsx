@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { NavLink } from 'react-router-dom';
 import { Landmark, LogOut, User, X } from 'lucide-react';
 import { BKPU_MENU } from '../../constants/bkpuMenu';

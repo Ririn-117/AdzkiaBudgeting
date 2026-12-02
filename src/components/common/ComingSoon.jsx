@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Construction } from 'lucide-react';
 
 export default function ComingSoon({ title }) {

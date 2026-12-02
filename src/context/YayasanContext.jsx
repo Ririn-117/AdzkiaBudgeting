@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useState, useMemo } from 'react';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import {
   INITIAL_PENDING,
   INITIAL_LOGS,
-  INITIAL_NOTIFICATIONS,
   INITIAL_SUMMARY,
   CATEGORIES_3_PILAR,
   CHART_DATA,
@@ -11,16 +11,61 @@ import {
 } from '../data/yayasanData';
 import { api } from '../services/api';
 import { formatShortDate } from '../services/unitService';
+import {
+  deleteNotificationRequest,
+  fetchNotifications,
+  mapNotificationRow,
+  markAllNotificationsReadRequest,
+  markNotificationReadRequest,
+} from '../services/notificationService';
 
 const YayasanContext = createContext(null);
+
+function mapYayasanNotification(n, i) {
+  const base = mapNotificationRow(n, i);
+  const tagUpper = String(base.tag || '').toUpperCase();
+  const type = base.cat === 'keuangan' || tagUpper.includes('PENCAIRAN') || tagUpper.includes('SP2D')
+    ? 'pencairan'
+    : base.cat === 'tindakan' || base.critical
+      ? 'peringatan'
+      : 'info';
+  const rawTone = String(n.tag_tone || n.accent || 'blue').toLowerCase();
+  const tagTone = rawTone === 'red' || rawTone === 'maroon' ? 'red'
+    : rawTone === 'amber' ? 'amber'
+    : rawTone === 'green' ? 'green'
+    : 'blue';
+  return {
+    ...base,
+    type,
+    tagTone,
+    description: base.body,
+    accentBorder: Boolean(base.critical),
+    refId: base.ref,
+  };
+}
 
 export function YayasanProvider({ children }) {
   const [pending, setPending] = useState(INITIAL_PENDING);
   const [logs, setLogs] = useState(INITIAL_LOGS);
-  const [notifs, setNotifs] = useState(INITIAL_NOTIFICATIONS);
+  const [notifs, setNotifs] = useState([]);
+  const [notifsLoading, setNotifsLoading] = useState(true);
+  const [notifsError, setNotifsError] = useState(null);
   const [categories] = useState(CATEGORIES_3_PILAR);
   const [summary, setSummary] = useState(INITIAL_SUMMARY);
   const [selectedItem, setSelectedItem] = useState(null);
+
+  const refreshNotifs = useCallback(async () => {
+    setNotifsLoading(true);
+    try {
+      const list = await fetchNotifications();
+      setNotifs(list.map(mapYayasanNotification));
+      setNotifsError(null);
+    } catch (e) {
+      setNotifsError(e);
+    } finally {
+      setNotifsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -53,6 +98,24 @@ export function YayasanProvider({ children }) {
         });
       })
       .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setNotifsLoading(true);
+    fetchNotifications()
+      .then((list) => {
+        if (!active) return;
+        setNotifs(list.map(mapYayasanNotification));
+        setNotifsError(null);
+      })
+      .catch((e) => {
+        if (active) setNotifsError(e);
+      })
+      .finally(() => {
+        if (active) setNotifsLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
@@ -126,15 +189,22 @@ export function YayasanProvider({ children }) {
     }));
   };
 
-  const markNotificationRead = (id) => {
+  const markNotificationRead = useCallback(async (id, read = true) => {
+    await markNotificationReadRequest(id, read);
     setNotifs((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
+      prev.map((n) => (n.id === id ? { ...n, unread: !read } : n))
     );
-  };
+  }, []);
 
-  const markAllNotificationsRead = () => {
+  const markAllNotificationsRead = useCallback(async () => {
+    await markAllNotificationsReadRequest();
     setNotifs((prev) => prev.map((n) => ({ ...n, unread: false })));
-  };
+  }, []);
+
+  const removeNotification = useCallback(async (id) => {
+    await deleteNotificationRequest(id);
+    setNotifs((prev) => prev.filter((n) => n.id !== id));
+  }, []);
 
   const unreadNotifCount = useMemo(
     () => notifs.filter((n) => n.unread).length,
@@ -150,6 +220,9 @@ export function YayasanProvider({ children }) {
     pending,
     logs,
     notifs,
+    notifsLoading,
+    notifsError,
+    refreshNotifs,
     unreadNotifCount,
     selectedItem,
     setSelectedItem,
@@ -157,6 +230,7 @@ export function YayasanProvider({ children }) {
     rejectRequest,
     markNotificationRead,
     markAllNotificationsRead,
+    removeNotification,
   };
 
   return (

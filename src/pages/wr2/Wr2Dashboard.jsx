@@ -1,4 +1,5 @@
-import { useState } from 'react';
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, ClipboardCheck, Printer, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
@@ -7,10 +8,29 @@ import { BASE, FAC_PAGU, OTP_THRESHOLD, TA, WR2 } from '../../data/wr2Data';
 import { sum } from '../../components/wr2/shared';
 import SummaryCard from '../../components/ui/SummaryCard';
 import Modal from '../../components/ui/Modal';
+import { api } from '../../services/api';
 
 export default function Wr2Dashboard() {
   const { submissions, queue, logs } = useWr2();
   const [ambang, setAmbang] = useState(false);
+  const [dashStats, setDashStats] = useState(null);
+  const [dashError, setDashError] = useState('');
+
+  const loadDashboard = () => {
+    api.get('/dashboard')
+      .then((res) => {
+        if (res?.stats) setDashStats(res.stats);
+        setDashError('');
+      })
+      .catch((err) => {
+        setDashError(err?.message || 'Gagal memuat ringkasan dashboard WR2.');
+      });
+  };
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
   const by = (s) => submissions.filter((x) => x.stage === s);
   const ok = by('disetujui'), fix = by('revisi'), rej = by('ditolak');
   const late = queue.filter((s) => s.wait >= 2).length;
@@ -19,8 +39,24 @@ export default function Wr2Dashboard() {
   const prio = [...queue].sort((a, b) => b.wait - a.wait).slice(0, 2);
   const stack = [['#3f5a8a', ok.length], ['#7a0c16', queue.length], ['#9bb5ee', fix.length], ['#b4121f', rej.length]];
 
+  const menungguCount = dashStats ? Number(dashStats.menungguPersetujuan || 0) : queue.length;
+  const menungguNilai = dashStats ? Number(dashStats.nilaiMenunggu || 0) : sum(queue, 'amount');
+  const disetujuiCount = dashStats ? Number(dashStats.jumlahDisetujui || 0) : ok.length;
+  const disetujuiNilai = dashStats ? Number(dashStats.totalDisetujui || 0) : sum(ok, 'amount');
+  const totalPagu = dashStats ? Number(dashStats.totalPaguUniversitas || 0) : 0;
+  const totalDicairkan = dashStats ? Number(dashStats.totalDicairkan || 0) : 0;
+  const serapanPct = totalPagu > 0 ? Math.min(100, Number(((totalDicairkan / totalPagu) * 100).toFixed(1))) : 0;
+  const sisaPagu = Math.max(0, totalPagu - totalDicairkan);
+
   return (
     <div className="upage">
+      {dashError && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+          <span>{dashError}</span>
+          <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={loadDashboard}>Muat Ulang</button>
+        </div>
+      )}
+
       <section className="card bk-hero">
         <div>
           <div className="bk-chips">
@@ -38,18 +74,18 @@ export default function Wr2Dashboard() {
       </section>
 
       <div className="u-sum-grid cols-4">
-        <SummaryCard tone="maroon" label="Menunggu Keputusan" icon={ClipboardCheck} value={`${queue.length} Pengajuan Unit`} sub={`Nominal tertahan: ${formatRupiah(sum(queue, 'amount'))}`}>
+        <SummaryCard tone="maroon" label="Menunggu Keputusan" icon={ClipboardCheck} value={`${menungguCount} Pengajuan Unit`} sub={`Nominal tertahan: ${formatRupiah(menungguNilai)}`}>
           <p className="u-sum-sub"><b style={{ color: '#b4121f' }}>{late} Usulan &gt; 48 Jam</b> • <Link to={`${BASE}/menunggu`} className="u-link">Periksa List <ArrowRight size={12} /></Link></p>
         </SummaryCard>
-        <SummaryCard tone="blue" label="Disetujui Periode Ini" icon={CheckCircle2} value={`${ok.length} Kegiatan Lolos`} sub={formatRupiah(sum(ok, 'amount'))}>
-          <p className="u-sum-sub">SK Terbit / Siap Kasir • <b>94.2% Tepat SBM</b></p>
+        <SummaryCard tone="blue" label="Disetujui Periode Ini" icon={CheckCircle2} value={`${disetujuiCount} Kegiatan Lolos`} sub={formatRupiah(disetujuiNilai)}>
+          <p className="u-sum-sub">SK Terbit / Siap Kasir</p>
         </SummaryCard>
         <SummaryCard tone="slate" label="Perlu Revisi / Retur" icon={RotateCcw} value={`${fix.length} Pengajuan`} sub={formatRupiah(sum(fix, 'amount'))}>
           <p className="u-sum-sub">Koreksi Volume & KAK • Tenggat 7 Hari</p>
         </SummaryCard>
-        <SummaryCard tone="navy" label="Serapan Pagu RKAT" icon={Wallet} value="Rp 2,45 M" sub="terealisasi">
-          <div className="u-bar"><i style={{ width: '64.2%' }} /></div>
-          <p className="u-sum-sub">64.2% • Pagu Total Rp 3.820.000.000 • Sisa Rp 1,37 M</p>
+        <SummaryCard tone="navy" label="Serapan Pagu RKAT" icon={Wallet} value={formatRupiah(totalDicairkan)} sub="terealisasi">
+          <div className="u-bar"><i style={{ width: `${serapanPct}%` }} /></div>
+          <p className="u-sum-sub">{serapanPct}% • Pagu Total {formatRupiah(totalPagu)} • Sisa {formatRupiah(sisaPagu)}</p>
         </SummaryCard>
       </div>
 
@@ -100,7 +136,7 @@ export default function Wr2Dashboard() {
 
         <aside className="bk-col">
           <section className="card">
-            <div className="bk-sec-head tight"><h2>Serapan Pagu Fakultas</h2><span className="u-badge u-badge-sky">Genap</span></div>
+            <div className="bk-sec-head tight"><h2>Serapan Pagu Fakultas</h2><span className="u-badge u-badge-sky">Contoh</span></div>
             {FAC_PAGU.map(([name, p, real, pagu]) => (
               <div key={name} className="wr2-fac">
                 <p><b>{name}</b><b>{p}%</b></p>

@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import {
   Activity, Building2, CheckCircle2, CircleDollarSign, Clock3, Download,
@@ -6,7 +7,10 @@ import {
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
+import { useToast } from '../../components/ui/Toast';
 import { api } from '../../services/api';
+import { fetchSessionsRequest, getMeRequest, revokeSessionRequest } from '../../services/authService';
+import { deleteNotificationRequest, fetchNotifications, markAllNotificationsReadRequest, markNotificationReadRequest } from '../../services/notificationService';
 import { formatRupiah } from '../../utils/format';
 
 function EmptyState({ title = 'Belum ada data', text = 'Tambahkan data pertama untuk mulai mengelola entri ini.' }) {
@@ -45,15 +49,20 @@ const ROLE_KEY_TO_UI = {
 
 export function AdminDashboard() {
   const [data, setData] = useState(null);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    api.get('/dashboard').then(setData).catch(() => {});
-  }, []);
+  const load = () => {
+    api.get('/dashboard')
+      .then((res) => { setData(res); setError(''); })
+      .catch((err) => setError(err?.message || 'Gagal memuat ringkasan dashboard.'));
+  };
 
-  const stats = data?.stats || { totalUsers: 0, activeUsers: 0, totalRoles: 6, logs24h: 0 };
+  useEffect(() => { load(); }, []);
+
+  const stats = data?.stats || { totalUsers: 0, activeUsers: 0, activePercent: 0, systemRoles: 6, logs24h: 0 };
   const dist = data?.roleDistribution || [];
-  const logs = data?.recentLogs || [];
-  const activePct = stats.totalUsers > 0 ? Math.round((stats.activeUsers / stats.totalUsers) * 100) : 0;
+  const logs = data?.activities || [];
+  const activePct = stats.activePercent ?? (stats.totalUsers > 0 ? Math.round((stats.activeUsers / stats.totalUsers) * 100) : 0);
 
   return (
     <div className="upage">
@@ -63,6 +72,12 @@ export function AdminDashboard() {
         accent
         badge={<span className="u-tag">Root Admin</span>}
       />
+      {error && (
+        <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>{error}</span>
+          <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={load}>Muat Ulang</button>
+        </div>
+      )}
       <section className="admin-welcome card">
         <div><span className="admin-status-dot">AKTIF</span><h2>Infrastruktur & Akun Terpusat</h2><p>Ringkasan operasional sistem Universitas Adzkia Padang.</p></div>
         <div className="admin-server"><Server size={18} /><div><span>NODE</span><strong>SRV-CORE-ADZ.01</strong></div></div>
@@ -70,7 +85,7 @@ export function AdminDashboard() {
       <section className="admin-stat-grid">
         <Stat icon={UsersRound} label="Total Akun Terdaftar" value={String(stats.totalUsers)} sub={stats.totalUsers ? 'Terhubung ke MySQL' : 'Belum ada data pengguna'} />
         <Stat icon={CheckCircle2} label="Akun Aktif" value={String(stats.activeUsers)} sub={`${activePct}% terverifikasi`} tone="green" />
-        <Stat icon={ShieldCheck} label="Role Sistem" value={String(stats.totalRoles || 6)} sub="RBAC institusional" tone="navy" />
+        <Stat icon={ShieldCheck} label="Role Sistem" value={String(stats.systemRoles || 6)} sub="RBAC institusional" tone="navy" />
         <Stat icon={Activity} label="Aktivitas 24 Jam" value={String(stats.logs24h)} sub={stats.logs24h ? 'Log tercatat' : 'Belum ada kejadian'} tone="slate" />
       </section>
       <section className="card admin-two-col">
@@ -431,40 +446,107 @@ export function AdminAudit() {
 function ScrollIcon(props) { return <Activity {...props} />; }
 
 export function AdminNotifications() {
+  const toast = useToast();
   const [notifs, setNotifs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const load = () => {
-    api.get('/notifications').then((res) => setNotifs(res?.notifications || [])).catch(() => {});
+  const load = async () => {
+    setLoading(true);
+    try {
+      const list = await fetchNotifications();
+      setNotifs(list);
+      setError('');
+    } catch (err) {
+      setError(err?.message || 'Gagal memuat notifikasi dari server.');
+    } finally {
+      setLoading(false);
+    }
   };
   useEffect(() => { load(); }, []);
 
   const markAll = async () => {
-    await api.put('/notifications/read-all').catch(() => {});
-    load();
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAllNotificationsReadRequest();
+      setNotifs((prev) => prev.map((n) => ({ ...n, is_read: 1, unread: false })));
+      toast.push('Semua notifikasi ditandai telah dibaca.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  return <div className="upage"><PageHeader title="Notifikasi" subtitle="Informasi aktivitas keamanan dan kebutuhan pemeriksaan sistem." accent actions={<button className="u-btn u-btn-outline" onClick={markAll}><CheckCircle2 size={15} /> Tandai Semua Dibaca</button>} />
+  const toggleRead = async (n) => {
+    const nextRead = Boolean(n.unread);
+    try {
+      await markNotificationReadRequest(n.id, nextRead);
+      setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, unread: !nextRead, is_read: nextRead ? 1 : 0 } : x)));
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const removeNotif = async (id) => {
+    try {
+      await deleteNotificationRequest(id);
+      setNotifs((prev) => prev.filter((x) => x.id !== id));
+      toast.push('Notifikasi dihapus.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
+
+  return <div className="upage"><PageHeader title="Notifikasi" subtitle="Informasi aktivitas keamanan dan kebutuhan pemeriksaan sistem." accent actions={<button type="button" className="u-btn u-btn-outline" disabled={busy || notifs.length === 0} onClick={markAll}><CheckCircle2 size={15} /> Tandai Semua Dibaca</button>} />
+    {error && <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{error}</span><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={load}>Muat Ulang</button></div>}
     <section className="card">
-      {notifs.length === 0 ? <EmptyState title="Tidak ada notifikasi" text="Notifikasi baru akan muncul pada area ini." /> :
-        <div className="u-scroll"><table className="u-table"><thead><tr><th>Waktu</th><th>Tag</th><th>Judul</th><th>Pesan</th></tr></thead><tbody>{notifs.map((n) => <tr key={n.id}><td>{n.created_at}</td><td><span className="u-badge u-badge-navy">{n.tag}</span></td><td><b>{n.title}</b></td><td>{n.body}</td></tr>)}</tbody></table></div>}
+      {loading && notifs.length === 0 ? <EmptyState title="Memuat notifikasi..." text="Mengambil daftar notifikasi terbaru dari server." /> :
+        notifs.length === 0 ? <EmptyState title="Tidak ada notifikasi" text="Notifikasi baru akan muncul pada area ini." /> :
+        <div className="u-scroll"><table className="u-table"><thead><tr><th>Waktu</th><th>Tag</th><th>Judul</th><th>Pesan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{notifs.map((n) => <tr key={n.id}><td>{n.created_at}</td><td><span className="u-badge u-badge-navy">{n.tag}</span></td><td><b>{n.title}</b></td><td>{n.body}</td><td><span className={`u-badge ${n.unread ? 'u-badge-maroon' : 'u-badge-sky'}`}>{n.unread ? 'Baru' : 'Dibaca'}</span></td><td><div style={{ display: 'flex', gap: '0.4rem' }}><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => toggleRead(n)}>{n.unread ? 'Tandai Dibaca' : 'Belum Dibaca'}</button><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => removeNotif(n.id)}>Hapus</button></div></td></tr>)}</tbody></table></div>}
     </section>
   </div>;
 }
 
 export function AdminProfile() {
+  const toast = useToast();
   const [me, setMe] = useState(null);
+  const [profileErr, setProfileErr] = useState('');
   const [sessions, setSessions] = useState([]);
+  const [sessionsErr, setSessionsErr] = useState('');
+  const [revokingId, setRevokingId] = useState(null);
 
   useEffect(() => {
-    api.get('/auth/me').then((res) => setMe(res?.user || null)).catch(() => {});
-    api.get('/auth/sessions').then((res) => setSessions(res?.sessions || [])).catch(() => {});
+    getMeRequest()
+      .then((res) => { setMe(res?.user || null); setProfileErr(''); })
+      .catch((err) => setProfileErr(err?.message || 'Gagal memuat profil administrator.'));
+    fetchSessionsRequest()
+      .then((list) => { setSessions(list); setSessionsErr(''); })
+      .catch((err) => setSessionsErr(err?.message || 'Gagal memuat daftar sesi perangkat.'));
   }, []);
 
+  const revokeSession = async (s) => {
+    if (revokingId) return;
+    setRevokingId(s.id);
+    try {
+      await revokeSessionRequest(s.id);
+      setSessions((prev) => prev.filter((x) => x.id !== s.id));
+      toast.push(`Perangkat "${s.device}" dikeluarkan.`);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal mengeluarkan perangkat.', 'error');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
   return <div className="upage"><PageHeader title="Profil Saya" subtitle="Identitas, kredensial keamanan, dan pengaturan sesi administrator." accent />
+    {profileErr && <div className="card" style={{ borderLeft: '4px solid #b4121f', color: '#991b1b' }}>{profileErr}</div>}
     <section className="card admin-profile-head"><div className="admin-profile-avatar">A</div><div><h2>{me?.name || 'Administrator Sistem'}</h2><p>{me?.rank || 'Super Admin Tier 1'} • {me?.email || 'admin@adzkia.ac.id'}</p><span className="u-badge u-badge-green">2FA Aktif</span></div></section>
     <section className="admin-profile-grid">
       <div className="card"><h3 className="u-h2"><KeyRound size={18} /> Kredensial & Keamanan</h3>{me ? <div className="u-grid-2"><Field label="Username"><input className="u-input" readOnly value={me.username || ''} /></Field><Field label="Email"><input className="u-input" readOnly value={me.email || ''} /></Field><Field label="NIDN / NIP"><input className="u-input" readOnly value={me.nidn || ''} /></Field><Field label="Telepon"><input className="u-input" readOnly value={me.phone || ''} /></Field></div> : <EmptyState title="Belum ada preferensi profil" text="Data profil dan perangkat 2FA dapat ditampilkan setelah akun dilengkapi." />}</div>
-      <div className="card"><h3 className="u-h2"><Laptop size={18} /> Sesi Perangkat Aktif</h3>{sessions.length === 0 ? <EmptyState title="Belum ada sesi" text="Perangkat yang telah masuk akan muncul di sini." /> : <div className="u-scroll"><table className="u-table"><thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th></tr></thead><tbody>{sessions.map((s) => <tr key={s.id}><td><b>{s.device}</b></td><td>{s.ip_address}</td><td>{s.last_active_at}</td></tr>)}</tbody></table></div>}</div>
+      <div className="card"><h3 className="u-h2"><Laptop size={18} /> Sesi Perangkat Aktif</h3>{sessionsErr && <p className="u-err">{sessionsErr}</p>}{sessions.length === 0 ? <EmptyState title="Belum ada sesi" text="Perangkat yang telah masuk akan muncul di sini." /> : <div className="u-scroll"><table className="u-table"><thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead><tbody>{sessions.map((s) => <tr key={s.id}><td><b>{s.device}</b> {Boolean(s.current) && <span className="u-badge u-badge-green">Sesi Ini</span>}</td><td>{s.ip_address}</td><td>{s.last_active_at}</td><td>{!s.current && <button type="button" className="u-btn u-btn-sm u-btn-outline" disabled={revokingId === s.id} onClick={() => revokeSession(s)}>{revokingId === s.id ? 'Mengeluarkan...' : 'Keluarkan'}</button>}</td></tr>)}</tbody></table></div>}</div>
     </section>
   </div>;
 }

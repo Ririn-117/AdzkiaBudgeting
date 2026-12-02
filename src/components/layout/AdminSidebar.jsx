@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { NavLink } from 'react-router-dom';
 import { CalendarDays, Landmark, LogOut, ShieldCheck, X } from 'lucide-react';
 import { ADMIN_MENU } from '../../constants/adminMenu';

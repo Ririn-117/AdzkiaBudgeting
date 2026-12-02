@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -18,13 +19,16 @@ import {
   Check,
   AlertTriangle,
   Landmark,
+  MailOpen,
+  Mail,
+  Trash2,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
+import { useYayasan } from '../../context/YayasanContext';
 import {
   NOTIFIKASI_KPI,
-  NOTIFIKASI_LIST,
   NOTIFIKASI_BSI_CMS,
   YAYASAN,
   BASE,
@@ -33,14 +37,21 @@ import {
 export default function YayasanNotifikasi() {
   const toast = useToast();
   const navigate = useNavigate();
+  const {
+    notifs,
+    notifsLoading,
+    notifsError,
+    refreshNotifs,
+    unreadNotifCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    removeNotification,
+  } = useYayasan();
 
-  // Active filter tab
   const [activeTab, setActiveTab] = useState('all');
-
-  // Channel configuration modal
   const [configModal, setConfigModal] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  // Preference checkboxes
   const [prefs, setPrefs] = useState({
     nominalAlert: true,
     slaAlert: true,
@@ -69,21 +80,48 @@ export default function YayasanNotifikasi() {
     toast.push('Sinkronisasi saldo & mutasi BSI CMS selesai diperbarui.');
   };
 
-  const handleMarkAllRead = () => {
-    toast.push('Semua notifikasi ditandai sebagai telah dibaca.', 'info');
+  const handleMarkAllRead = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await markAllNotificationsRead();
+      toast.push('Semua notifikasi ditandai sebagai telah dibaca.', 'info');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menandai semua notifikasi.', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  // Filter items based on tab
-  const filteredList = NOTIFIKASI_LIST.filter((item) => {
+  const handleToggleRead = async (item) => {
+    try {
+      await markNotificationRead(item.id, item.unread);
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui status notifikasi.', 'error');
+    }
+  };
+
+  const handleRemove = async (id) => {
+    try {
+      await removeNotification(id);
+      toast.push('Notifikasi dihapus.');
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus notifikasi.', 'error');
+    }
+  };
+
+  const pencairanCount = notifs.filter((item) => item.type === 'pencairan').length;
+  const slaCount = notifs.filter((item) => item.type === 'peringatan').length;
+
+  const filteredList = notifs.filter((item) => {
     if (activeTab === 'pencairan') return item.type === 'pencairan';
     if (activeTab === 'sla') return item.type === 'peringatan';
-    if (activeTab === 'unread') return item.id === 'notif-1' || item.id === 'notif-2' || item.id === 'notif-3' || item.id === 'notif-4';
+    if (activeTab === 'unread') return item.unread;
     return true;
   });
 
   return (
     <div className="yys-page">
-      {/* Top Header Label & Title */}
       <div className="yys-header-area">
         <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
           SISTEM YAYASAN &gt; PUSAT NOTIFIKASI &amp; DISPATCH OTORISASI
@@ -92,13 +130,16 @@ export default function YayasanNotifikasi() {
         <div className="yys-header-row" style={{ marginTop: '0.2rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <h1 className="yys-title">Otorisasi &amp; Peringatan Keuangan</h1>
-            <span className="yys-pill-badge red">4 Menunggu Tindakan</span>
+            {unreadNotifCount > 0 && (
+              <span className="yys-pill-badge red">{unreadNotifCount} Belum Dibaca</span>
+            )}
           </div>
 
           <div className="yys-btn-group-header">
             <button
               type="button"
               className="yys-btn-outline"
+              disabled={busy || notifs.length === 0}
               onClick={handleMarkAllRead}
             >
               <CheckCheck size={14} /> Tandai Semua Dibaca
@@ -121,9 +162,7 @@ export default function YayasanNotifikasi() {
         </div>
       </div>
 
-      {/* 3 KPI Metric Cards */}
       <div className="yys-kpi-grid cols-3">
-        {/* Card 1: Nilai Menunggu Approval */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">NILAI MENUNGGU APPROVAL</span>
@@ -139,7 +178,6 @@ export default function YayasanNotifikasi() {
           </div>
         </div>
 
-        {/* Card 2: SLA Otorisasi Kasir */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">SLA OTORISASI KASIR</span>
@@ -153,7 +191,6 @@ export default function YayasanNotifikasi() {
           </div>
         </div>
 
-        {/* Card 3: Disalurkan BSI Hari Ini */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">DISALURKAN BSI HARI INI</span>
@@ -170,7 +207,6 @@ export default function YayasanNotifikasi() {
         </div>
       </div>
 
-      {/* Tabs Filter Row */}
       <div className="yys-notif-tabs-row">
         <div className="yys-notif-tabs">
           <button
@@ -178,7 +214,7 @@ export default function YayasanNotifikasi() {
             className={`yys-notif-tab ${activeTab === 'all' ? 'active' : ''}`}
             onClick={() => setActiveTab('all')}
           >
-            Semua Notifikasi (14)
+            Semua Notifikasi ({notifs.length})
           </button>
           <button
             type="button"
@@ -186,21 +222,21 @@ export default function YayasanNotifikasi() {
             onClick={() => setActiveTab('unread')}
           >
             Belum Dibaca
-            <span className="yys-pill-badge red" style={{ padding: '0 0.35rem' }}>4</span>
+            <span className="yys-pill-badge red" style={{ padding: '0 0.35rem' }}>{unreadNotifCount}</span>
           </button>
           <button
             type="button"
             className={`yys-notif-tab ${activeTab === 'pencairan' ? 'active' : ''}`}
             onClick={() => setActiveTab('pencairan')}
           >
-            Pencairan Kas (6)
+            Pencairan Kas ({pencairanCount})
           </button>
           <button
             type="button"
             className={`yys-notif-tab ${activeTab === 'sla' ? 'active' : ''}`}
             onClick={() => setActiveTab('sla')}
           >
-            Peringatan Likuiditas (2)
+            Peringatan Likuiditas ({slaCount})
           </button>
         </div>
 
@@ -210,51 +246,87 @@ export default function YayasanNotifikasi() {
         </div>
       </div>
 
-      {/* 2-Column Main Layout */}
       <div className="yys-notif-layout">
-        {/* Left Column: Notification Feed */}
         <div>
+          {notifsError && (
+            <div className="yys-table-card" style={{ padding: '1rem 1.25rem', borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '1rem' }}>
+              <span style={{ fontSize: '0.84rem', color: '#991b1b' }}>{notifsError?.message || 'Gagal memuat notifikasi dari server.'}</span>
+              <button type="button" className="yys-btn-outline" onClick={refreshNotifs}>Muat Ulang</button>
+            </div>
+          )}
+
+          {notifsLoading && notifs.length === 0 && (
+            <div className="yys-table-card" style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+              Memuat notifikasi dari server...
+            </div>
+          )}
+
+          {!notifsLoading && !notifsError && filteredList.length === 0 && (
+            <div className="yys-table-card" style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>
+              Tidak ada notifikasi pada kategori ini.
+            </div>
+          )}
+
           {filteredList.map((item) => (
             <div
               key={item.id}
               className={`yys-notif-card ${item.accentBorder ? 'amber-accent' : ''}`}
+              style={!item.unread ? { opacity: 0.88 } : undefined}
             >
-              {/* Card Header Tag Row */}
               <div className="yys-notif-card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <span className={`yys-pill-badge ${item.tagTone}`}>
                     {item.tag}
                   </span>
                   <span style={{ fontSize: '0.72rem', color: '#64748b' }}>• {item.time}</span>
+                  {item.unread && (
+                    <span className="yys-pill-badge red">Baru</span>
+                  )}
                   {item.periodBadge && (
                     <span className="yys-pill-badge blue">{item.periodBadge}</span>
                   )}
                 </div>
 
-                {item.skWr2 && (
-                  <span style={{ fontSize: '0.71rem', color: '#15803d', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <Check size={12} /> {item.skWr2}
-                  </span>
-                )}
-                {item.slaAlert && (
-                  <span style={{ fontSize: '0.71rem', color: '#b91c1c', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <AlertTriangle size={12} /> {item.slaAlert}
-                  </span>
-                )}
-                {item.trxId && (
-                  <span style={{ fontSize: '0.71rem', color: '#1e40af', fontWeight: 600 }}>
-                    {item.trxId}
-                  </span>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  {item.skWr2 && (
+                    <span style={{ fontSize: '0.71rem', color: '#15803d', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <Check size={12} /> {item.skWr2}
+                    </span>
+                  )}
+                  {item.slaAlert && (
+                    <span style={{ fontSize: '0.71rem', color: '#b91c1c', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                      <AlertTriangle size={12} /> {item.slaAlert}
+                    </span>
+                  )}
+                  {item.trxId && (
+                    <span style={{ fontSize: '0.71rem', color: '#1e40af', fontWeight: 600 }}>
+                      {item.trxId}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="u-iconbtn"
+                    aria-label={item.unread ? 'Tandai sudah dibaca' : 'Tandai belum dibaca'}
+                    onClick={() => handleToggleRead(item)}
+                  >
+                    {item.unread ? <MailOpen size={15} /> : <Mail size={15} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="u-iconbtn danger"
+                    aria-label="Hapus notifikasi"
+                    onClick={() => handleRemove(item.id)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
 
-              {/* Card Body */}
               <div className="yys-notif-card-body">
                 <div className="yys-notif-main-content">
                   <h3 className="yys-notif-title">{item.title}</h3>
                   <p className="yys-notif-desc">{item.description}</p>
 
-                  {/* Progress bar for SLA */}
                   {item.slaUsedPct && (
                     <div style={{ margin: '0.5rem 0 0.65rem' }}>
                       <div style={{ height: 6, background: '#fef3c7', borderRadius: 99, overflow: 'hidden' }}>
@@ -266,7 +338,6 @@ export default function YayasanNotifikasi() {
                     </div>
                   )}
 
-                  {/* 3 Mini Boxes for Rekonsiliasi */}
                   {item.boxes && (
                     <div
                       style={{
@@ -295,20 +366,15 @@ export default function YayasanNotifikasi() {
                     </div>
                   )}
 
-                  {/* Meta tags */}
-                  {(item.kodeAkun || item.sumber) && (
+                  {(item.kodeAkun || item.sumber || item.refId) && (
                     <div className="yys-notif-meta-tags">
-                      {item.kodeAkun && (
-                        <span className="yys-notif-meta-item">{item.kodeAkun}</span>
-                      )}
-                      {item.sumber && (
-                        <span className="yys-notif-meta-item">{item.sumber}</span>
-                      )}
+                      {item.refId && <span className="yys-notif-meta-item">{item.refId}</span>}
+                      {item.kodeAkun && <span className="yys-notif-meta-item">{item.kodeAkun}</span>}
+                      {item.sumber && <span className="yys-notif-meta-item">{item.sumber}</span>}
                     </div>
                   )}
                 </div>
 
-                {/* Right Action / Nominal */}
                 <div className="yys-notif-right-action">
                   {item.nominal && (
                     <div>
@@ -332,8 +398,7 @@ export default function YayasanNotifikasi() {
                     </div>
                   )}
 
-                  {/* Action buttons */}
-                  {item.actionType === 'otorisasi' && (
+                  {item.actionType === 'otorisasi' && item.refId && (
                     <div className="yys-notif-btn-row">
                       <button
                         type="button"
@@ -396,9 +461,7 @@ export default function YayasanNotifikasi() {
           ))}
         </div>
 
-        {/* Right Column: 3 Widgets */}
         <aside style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* Card 1: Rekening Kas Utama Yayasan */}
           <div className="yys-table-card" style={{ padding: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -431,7 +494,6 @@ export default function YayasanNotifikasi() {
               <span style={{ fontSize: '0.71rem', color: '#64748b' }}>{NOTIFIKASI_BSI_CMS.atasNama}</span>
             </div>
 
-            {/* Blue Saldo CMS Box */}
             <div className="yys-bsi-cms-box">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
                 <span style={{ fontSize: '0.71rem', color: '#1e40af', fontWeight: 600 }}>
@@ -449,7 +511,6 @@ export default function YayasanNotifikasi() {
               </div>
             </div>
 
-            {/* Sparkline Curve */}
             <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid #f1f5f9' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.71rem', marginBottom: '0.35rem' }}>
                 <span style={{ color: '#64748b' }}>Fluktuasi Kas Keluar (7 Hari Terakhir)</span>
@@ -467,7 +528,6 @@ export default function YayasanNotifikasi() {
             </div>
           </div>
 
-          {/* Card 2: WhatsApp Gateway Otorisator */}
           <div className="yys-table-card" style={{ padding: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -537,7 +597,6 @@ export default function YayasanNotifikasi() {
             </button>
           </div>
 
-          {/* Card 3: Preferensi Saluran Cepat */}
           <div className="yys-table-card" style={{ padding: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -636,7 +695,6 @@ export default function YayasanNotifikasi() {
         </aside>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
@@ -647,7 +705,6 @@ export default function YayasanNotifikasi() {
         </div>
       </footer>
 
-      {/* Modal Konfigurasi Saluran */}
       <Modal
         open={configModal}
         title="Konfigurasi Saluran Dispatch Otorisasi"

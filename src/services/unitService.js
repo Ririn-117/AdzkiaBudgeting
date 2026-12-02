@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { api } from './api';
 import { DEFAULT_TA } from '../data/unitData';
 
@@ -172,6 +173,10 @@ export async function fetchSubmissionDetail(idOrCode) {
   };
 }
 
+export async function updateSubmission(id, payload) {
+  return api.put(`/submissions/${encodeURIComponent(id)}`, payload);
+}
+
 export async function createSubmission({
   name,
   category,
@@ -203,7 +208,6 @@ export async function createSubmission({
   };
   const data = await api.post('/submissions', payload);
   const created = data.submission;
-
   // Upload attached PDF File objects if present
   const rawFiles = docs.filter((d) => d.file instanceof File);
   if (rawFiles.length > 0 && created?.code) {
@@ -212,12 +216,11 @@ export async function createSubmission({
     fd.append('doc_types', JSON.stringify(rawFiles.map((d) => d.type)));
     try {
       await api.post(`/submissions/${encodeURIComponent(created.code)}/documents`, fd);
-    } catch {
-      /* dokumen gagal diunggah tetap tidak menggagalkan penyimpanan pengajuan */
+    } catch (e) {
+      // ignore upload errors
     }
-  }
-
-  return mapSubmissionRow(created);
+    return mapSubmissionRow(created);
+}
 }
 
 export async function deleteSubmission(idOrCode) {

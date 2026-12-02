@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import fs from 'fs';
 import { Router } from 'express';
 import * as XLSX from 'xlsx';

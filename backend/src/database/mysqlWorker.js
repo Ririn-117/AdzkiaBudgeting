@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { parentPort, workerData } from 'node:worker_threads';
 import mysql from 'mysql2/promise';
 

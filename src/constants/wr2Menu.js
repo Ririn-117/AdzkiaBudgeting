@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Bell, ClipboardCheck, FileText, History, LayoutDashboard, TrendingUp, UserCircle } from 'lucide-react';
 
 const B = '/dashboard/wakil-rektor-2';

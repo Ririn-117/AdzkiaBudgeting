@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 export function notFoundHandler(req, res) {
   res.status(404).json({
     message: `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan.`,

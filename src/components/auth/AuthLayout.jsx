@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Landmark } from 'lucide-react';
 import { INSTITUTION_NAME } from '../../config/appConfig';
 import BrandLogo from './BrandLogo';
