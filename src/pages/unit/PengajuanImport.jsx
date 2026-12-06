@@ -6,7 +6,7 @@ import {
   ListOrdered, Banknote, RefreshCw, Trash2, UserSquare, XCircle, Lightbulb,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv, formatBytes } from '../../utils/csv';
+import { downloadExcel, downloadPdf, formatBytes } from '../../utils/exportFile';
 import { BASE, IMPORT_COLUMNS, IMPORT_ROWS } from '../../data/unitData';
 import { parseExcelImport, confirmExcelImport } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
@@ -57,8 +57,8 @@ export default function PengajuanImport() {
   const handleFile = async (f) => {
     setError('');
     if (!f) return;
-    if (!/\.(xlsx|xls|csv)$/i.test(f.name)) {
-      setError('Format berkas harus .xlsx, .xls, atau .csv.');
+    if (!/\.(xlsx|xls|pdf)$/i.test(f.name)) {
+      setError('Format berkas harus Excel (.xlsx, .xls) atau PDF (.pdf).');
       return;
     }
     if (f.size > MAX_FILE) {
@@ -94,12 +94,22 @@ export default function PengajuanImport() {
     setParsedRows(IMPORT_ROWS);
   };
 
-  const downloadTemplate = () => {
-    downloadCsv('Template_RKAT_2024.2.csv', [
-      IMPORT_COLUMNS.map(([, label]) => label),
-      ['5.2.1.01', 'Honor Pemateri Pelatihan Guru', 2, 'Org', 2500000, 'Contoh: pemateri eksternal'],
-    ]);
-    toast.push('Template diunduh. Buka di Excel lalu simpan sebagai .xlsx sebelum diunggah.');
+  const templateRows = [
+    IMPORT_COLUMNS.map(([, label]) => label),
+    ['5.2.1.01', 'Honor Pemateri Pelatihan Guru', 2, 'Org', 2500000, 'Contoh: pemateri eksternal'],
+    ['5.2.1.02', 'Konsumsi Snack & Makan Siang', 60, 'Kotak', 40000, 'Paket konsumsi peserta'],
+  ];
+
+  const downloadTemplateExcel = () => {
+    downloadExcel('Template_RKAT_2024.2.xlsx', templateRows, 'Template_RKAT');
+    toast.push('Template Excel (.xlsx) berhasil diunduh.');
+  };
+
+  const downloadTemplatePdf = () => {
+    downloadPdf('Template_RKAT_2024.2.pdf', templateRows, {
+      title: 'Template RKAT / RAB Universitas Adzkia (v2024.2)',
+    });
+    toast.push('Template PDF (.pdf) berhasil diunduh.');
   };
 
   const confirmImport = async () => {
@@ -127,9 +137,9 @@ export default function PengajuanImport() {
       <div className="u-ph">
         <div>
           <p className="u-eyebrow"><span>Modul RKAT Online</span> Batch Data Processor</p>
-          <h1 style={{ fontSize: '1.7rem' }}>Import Rencana Anggaran dari File Excel</h1>
+          <h1 style={{ fontSize: '1.7rem' }}>Import Rencana Anggaran dari File Excel / PDF</h1>
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 520, fontSize: '0.92rem' }}>
-            Unggah berkas spreadsheet RKAT / RAB untuk mempercepat input item anggaran secara massal.
+            Unggah berkas Excel (.xlsx, .xls) atau PDF (.pdf) RKAT / RAB untuk mempercepat input item anggaran secara massal.
           </p>
         </div>
         <ol className="u-stepper" aria-label="Langkah import">
@@ -146,24 +156,16 @@ export default function PengajuanImport() {
         </ol>
       </div>
 
-      <div className="u-note u-note-warn">
-        <Info size={18} />
-        <div>
-          <strong>Mode simulasi</strong>
-          <p>Isi berkas Excel belum dibaca oleh server. Setelah berkas dipilih, hasil validasi di bawah memakai data contoh.</p>
-        </div>
-      </div>
-
       <div className="u-grid-2" style={{ alignItems: 'stretch' }}>
         <section className="card">
           <div className="u-step-head"><h2><b>01</b> Panduan & Template Resmi</h2><span className="u-badge u-badge-sky">Wajib Dipakai</span></div>
           <div className="u-note" style={{ borderLeft: 'none', margin: '0.8rem 0' }}>
             <Info size={18} />
             <p style={{ margin: 0 }}>
-              Gunakan template resmi <b>versi 2024.2</b> agar kolom terbaca dengan tepat oleh parser sistem E-Budgeting. Format di luar standar akan otomatis ditolak.
+              Gunakan template resmi <b>versi 2024.2</b> (Excel atau PDF) agar kolom terbaca dengan tepat oleh parser sistem E-Budgeting. Format di luar standar akan otomatis ditolak.
             </p>
           </div>
-          <p className="u-mini-title">Pemetaan kolom spreadsheet</p>
+          <p className="u-mini-title">Pemetaan kolom dokumen</p>
           <div className="u-colmap">
             {IMPORT_COLUMNS.map(([c, label]) => (
               <div key={c}><b>{c}</b>{label}</div>
@@ -172,15 +174,18 @@ export default function PengajuanImport() {
           <div className="u-template">
             <FileSpreadsheet size={26} />
             <div>
-              <strong>Template_RKAT_2024.2.csv</strong>
-              <span>Format standar • contoh isian</span>
+              <strong>Template_RKAT_2024.2 (.xlsx / .pdf)</strong>
+              <span>Format standar Excel &amp; PDF • contoh isian</span>
             </div>
-            <button type="button" className="u-btn u-btn-navy" onClick={downloadTemplate}><Download size={15} /> Unduh Template</button>
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <button type="button" className="u-btn u-btn-navy" onClick={downloadTemplateExcel}><Download size={15} /> Excel (.xlsx)</button>
+              <button type="button" className="u-btn u-btn-outline" onClick={downloadTemplatePdf}><Download size={15} /> PDF</button>
+            </div>
           </div>
         </section>
 
         <section className="card">
-          <div className="u-step-head"><h2><b>02</b> Unggah Berkas Spreadsheet</h2><span className="u-hint">Maksimal 10 MB (.xlsx, .xls)</span></div>
+          <div className="u-step-head"><h2><b>02</b> Unggah Berkas Excel / PDF</h2><span className="u-hint">Maksimal 10 MB (.xlsx, .xls, .pdf)</span></div>
 
           {!file ? (
             <div
@@ -191,7 +196,7 @@ export default function PengajuanImport() {
               onDrop={(e) => { e.preventDefault(); setDragging(false); handleFile(e.dataTransfer.files[0]); }}
             >
               <CloudUpload size={34} />
-              <strong>Tarik & lepaskan berkas Excel ke sini</strong>
+              <strong>Tarik & lepaskan berkas Excel atau PDF ke sini</strong>
               <span>atau <button type="button" className="u-link" onClick={pick}>pilih file dari komputer</button></span>
             </div>
           ) : (
@@ -201,7 +206,7 @@ export default function PengajuanImport() {
                 <div className="u-file-main">
                   <strong>{file.name}</strong>
                   <span>
-                    {formatBytes(file.size)} • Microsoft Excel Worksheet •{' '}
+                    {formatBytes(file.size)} • {/\.pdf$/i.test(file.name) ? 'PDF Document' : 'Microsoft Excel Worksheet'} •{' '}
                     {phase === 'parsing' ? 'Memproses...' : <><CheckCircle2 size={12} /> 100% Terunggah & Selesai Diparsing</>}
                   </span>
                 </div>
@@ -219,7 +224,7 @@ export default function PengajuanImport() {
             </>
           )}
           {error && <p className="u-err" role="alert" style={{ marginTop: '0.6rem' }}>{error}</p>}
-          <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={(e) => { handleFile(e.target.files[0]); e.target.value = ''; }} />
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.pdf,application/pdf" hidden onChange={(e) => { handleFile(e.target.files[0]); e.target.value = ''; }} />
         </section>
       </div>
 

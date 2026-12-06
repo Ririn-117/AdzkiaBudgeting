@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, BadgeCheck, CheckCircle2, ClipboardCheck, Download, FileSearch, FileText, Landmark, PiggyBank, Printer, Receipt, Search, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
 import { LPJ_RECON, LPJ_ROWS, LPJ_STATUS_OPTIONS, LPJ_SUMMARY as S, LPJ_TAX } from '../../data/rektorData';
 import PageHeader from '../../components/ui/PageHeader';
@@ -32,12 +32,12 @@ export default function LaporanLpj() {
   const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
   const d = detail?.detail;
 
-  const exportCsv = () => {
-    downloadCsv('Rekap_Audit_LPJ.csv', [
+  const exportExcel = () => {
+    downloadExcel('Rekap_Audit_LPJ.xlsx', [
       ['No. LPJ', 'Tanggal', 'Unit', 'Kegiatan', 'Referensi', 'Pencairan Disetujui', 'Realisasi LPJ', 'SiLPA', 'Pajak', 'Status Audit BKPU'],
       ...rows.map((r) => [r.id, r.tgl, `${r.unit} / ${r.fak}`, r.title, r.ref, r.cair, r.real, r.silpa, r.pajak, r.status]),
-    ]);
-    toast.push('Rekap audit LPJ diekspor (CSV, dapat dibuka di Excel).');
+    ], 'Audit_LPJ');
+    toast.push('Rekap audit LPJ diekspor ke Excel (.xlsx).');
   };
   const printBap = () => {
     exportReportPdf({
@@ -59,7 +59,7 @@ export default function LaporanLpj() {
         badge={<ReadOnlyTag />}
         actions={
           <>
-            <button type="button" className="u-btn u-btn-outline" onClick={exportCsv}><Download size={15} /> Unduh Rekap Audit LPJ (.xlsx)</button>
+            <button type="button" className="u-btn u-btn-outline" onClick={exportExcel}><Download size={15} /> Unduh Rekap Audit LPJ (.xlsx)</button>
             <button type="button" className="u-btn u-btn-primary" onClick={printBap}><Printer size={15} /> Cetak Berita Acara Rekonsiliasi</button>
           </>
         }

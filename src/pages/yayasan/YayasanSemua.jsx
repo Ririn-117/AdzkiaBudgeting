@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useYayasan } from '../../context/YayasanContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { useToast } from '../../components/ui/Toast';
 import { BASE } from '../../data/yayasanData';
 
@@ -222,7 +222,7 @@ export default function YayasanSemua() {
   };
 
   const handleExport = () => {
-    downloadCsv('Semua_Permintaan_Pencairan_Yayasan.csv', [
+    downloadExcel('Semua_Permintaan_Pencairan_Yayasan.xlsx', [
       [
         'No. Permintaan',
         'Tgl',
@@ -247,8 +247,24 @@ export default function YayasanSemua() {
         r.realisasiKasir,
         r.statusAlur,
       ]),
-    ]);
-    toast.push('Rekap pencairan dana (.xlsx) berhasil diunduh.');
+    ], 'Permintaan_Yayasan');
+    toast.push('Rekap Excel (.xlsx) permintaan pencairan berhasil diunduh.');
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf('Semua_Permintaan_Pencairan_Yayasan.pdf', [
+      ['No. Permintaan', 'Tgl', 'Unit', 'Kegiatan', 'Kategori', 'Nominal Diminta', 'Status'],
+      ...filtered.map((r) => [
+        r.id,
+        r.tgl,
+        r.unit,
+        r.kegiatan,
+        r.kategori,
+        formatRupiah(r.nominal),
+        r.statusAlur,
+      ]),
+    ], { title: 'Semua Permintaan Pencairan Dana Yayasan' });
+    toast.push('Rekap PDF (.pdf) permintaan pencairan berhasil diunduh.');
   };
 
   const handleCetakLedger = () => {
@@ -495,7 +511,14 @@ export default function YayasanSemua() {
             className="yys-btn-outline"
             onClick={handleExport}
           >
-            <FileSpreadsheet size={14} /> Ekspor Rekap (.xlsx)
+            <FileSpreadsheet size={14} /> Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            className="yys-btn-outline"
+            onClick={handleExportPdf}
+          >
+            <FileSpreadsheet size={14} /> PDF
           </button>
         </div>
 

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, ClipboardCheck, Printer, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
+import RevealAmount from '../../components/ui/RevealAmount';
 import { BASE, FAC_PAGU, OTP_THRESHOLD, TA, WR2 } from '../../data/wr2Data';
 import { sum } from '../../components/wr2/shared';
 import SummaryCard from '../../components/ui/SummaryCard';
@@ -74,18 +75,18 @@ export default function Wr2Dashboard() {
       </section>
 
       <div className="u-sum-grid cols-4">
-        <SummaryCard tone="maroon" label="Menunggu Keputusan" icon={ClipboardCheck} value={`${menungguCount} Pengajuan Unit`} sub={`Nominal tertahan: ${formatRupiah(menungguNilai)}`}>
+        <SummaryCard tone="maroon" label="Menunggu Keputusan" icon={ClipboardCheck} value={`${menungguCount} Pengajuan Unit`} sub={<>Nominal tertahan: <RevealAmount value={menungguNilai} /></>}>
           <p className="u-sum-sub"><b style={{ color: '#b4121f' }}>{late} Usulan &gt; 48 Jam</b> • <Link to={`${BASE}/menunggu`} className="u-link">Periksa List <ArrowRight size={12} /></Link></p>
         </SummaryCard>
-        <SummaryCard tone="blue" label="Disetujui Periode Ini" icon={CheckCircle2} value={`${disetujuiCount} Kegiatan Lolos`} sub={formatRupiah(disetujuiNilai)}>
+        <SummaryCard tone="blue" label="Disetujui Periode Ini" icon={CheckCircle2} value={`${disetujuiCount} Kegiatan Lolos`} sub={<RevealAmount value={disetujuiNilai} />}>
           <p className="u-sum-sub">SK Terbit / Siap Kasir</p>
         </SummaryCard>
-        <SummaryCard tone="slate" label="Perlu Revisi / Retur" icon={RotateCcw} value={`${fix.length} Pengajuan`} sub={formatRupiah(sum(fix, 'amount'))}>
+        <SummaryCard tone="slate" label="Perlu Revisi / Retur" icon={RotateCcw} value={`${fix.length} Pengajuan`} sub={<RevealAmount value={sum(fix, 'amount')} />}>
           <p className="u-sum-sub">Koreksi Volume & KAK • Tenggat 7 Hari</p>
         </SummaryCard>
-        <SummaryCard tone="navy" label="Serapan Pagu RKAT" icon={Wallet} value={formatRupiah(totalDicairkan)} sub="terealisasi">
+        <SummaryCard tone="navy" label="Serapan Pagu RKAT" icon={Wallet} value={<RevealAmount value={totalDicairkan} />} sub="terealisasi">
           <div className="u-bar"><i style={{ width: `${serapanPct}%` }} /></div>
-          <p className="u-sum-sub">{serapanPct}% • Pagu Total {formatRupiah(totalPagu)} • Sisa {formatRupiah(sisaPagu)}</p>
+          <p className="u-sum-sub">{serapanPct}% • Pagu Total <RevealAmount value={totalPagu} /> • Sisa <RevealAmount value={sisaPagu} /></p>
         </SummaryCard>
       </div>
 

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, RESULT_META } from '../../data/bkpuData';
 import { BigPager, Donut, uniq } from '../../components/bkpu/shared';
 import Modal from '../../components/ui/Modal';
@@ -37,9 +37,13 @@ export default function Riwayat() {
   const upd = (set) => (e) => { set(e.target.value); setPage(1); };
   const clear = () => { setQ(''); setKind(''); setResult(''); setUnit(''); setMonth(''); setPage(1); };
 
-  const exportCsv = (name) => {
-    downloadCsv(name, [['No. Berkas', 'Tanggal', 'Jenis', 'Kegiatan', 'Unit', 'Nilai', 'Hasil', 'Catatan', 'Verifikator'], ...rows.map((l) => [l.id, l.date, l.kind, l.title, l.unit, l.amount, RESULT_META[l.result].label, l.note, l.verifier])]);
-    toast.push(`${rows.length} log diekspor ke CSV.`);
+  const exportExcel = (name) => {
+    downloadExcel(name, [['No. Berkas', 'Tanggal', 'Jenis', 'Kegiatan', 'Unit', 'Nilai', 'Hasil', 'Catatan', 'Verifikator'], ...rows.map((l) => [l.id, l.date, l.kind, l.title, l.unit, l.amount, RESULT_META[l.result].label, l.note, l.verifier])], 'Log_BKPU');
+    toast.push(`${rows.length} log diekspor ke Excel (.xlsx).`);
+  };
+  const exportPdf = (name) => {
+    downloadPdf(name, [['No. Berkas', 'Tanggal', 'Jenis', 'Kegiatan', 'Unit', 'Nilai', 'Hasil', 'Catatan', 'Verifikator'], ...rows.map((l) => [l.id, l.date, l.kind, l.title, l.unit, formatRupiah(l.amount), RESULT_META[l.result].label, l.note, l.verifier])], { title: 'Riwayat Pemeriksaan & Log Telaah BKPU' });
+    toast.push(`${rows.length} log diekspor ke PDF (.pdf).`);
   };
 
   const flagIcon = { warn: Flag, ok: ShieldCheck, danger: AlertTriangle };
@@ -53,8 +57,8 @@ export default function Riwayat() {
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 520, fontSize: '0.92rem' }}>Arsip keputusan telaah kelayakan anggaran dan evaluasi audit LPJ yang telah diselesaikan oleh verifikator BKPU.</p>
         </div>
         <div className="u-ph-actions">
-          <button type="button" className="u-btn u-btn-outline" onClick={() => window.print()}><Printer size={15} /> Cetak Log Audit</button>
-          <button type="button" className="u-btn u-btn-primary" onClick={() => exportCsv('Laporan_Triwulan_BKPU.csv')}><Download size={15} /> Unduh Laporan Triwulan</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={() => exportPdf('Laporan_Triwulan_BKPU.pdf')}><Printer size={15} /> Ekspor PDF</button>
+          <button type="button" className="u-btn u-btn-primary" onClick={() => exportExcel('Laporan_Triwulan_BKPU.xlsx')}><Download size={15} /> Unduh Excel</button>
         </div>
       </header>
 

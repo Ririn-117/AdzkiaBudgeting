@@ -19,10 +19,10 @@ function Logo({ size = 48 }) {
 }
 
 export default function Login() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, roleSelected, user } = useAuth();
 
   if (isAuthenticated) {
-    return <Navigate to={ROLE_HOME[user.role] ?? '/dashboard'} replace />;
+    return <Navigate to={roleSelected ? (ROLE_HOME[user?.role] ?? '/pilih-peran') : '/pilih-peran'} replace />;
   }
 
   return (

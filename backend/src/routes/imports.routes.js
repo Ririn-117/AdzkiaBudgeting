@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import fs from 'fs';
+import { createRequire } from 'module';
 import { Router } from 'express';
 import * as XLSX from 'xlsx';
 import { getDb, runTransaction } from '../database/db.js';
@@ -8,7 +9,53 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadExcel } from '../utils/upload.js';
 import { logAudit } from '../utils/audit.js';
 
+const require = createRequire(import.meta.url);
+const pdfParse = require('pdf-parse/lib/pdf-parse.js');
+
 const router = Router();
+
+function parsePdfLinesToRows(text = '') {
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const rows = [];
+  for (const line of lines) {
+    // Abaikan baris judul / header tabel
+    if (/^(kode akun|template|sistem informasi|halaman|total)/i.test(line)) continue;
+
+    // 1. Format berpemisah | atau ; atau tab
+    if (/[|;\t]/.test(line)) {
+      const parts = line.split(/[|;\t]/).map((s) => s.trim()).filter((_, idx) => idx < 6);
+      if (parts.length >= 2) {
+        rows.push([
+          parts[0] || '',
+          parts[1] || '',
+          parts[2] ?? '',
+          parts[3] || 'Paket',
+          String(parts[4] ?? '').replace(/Rp\s*/gi, '').replace(/\./g, '').replace(/,/g, ''),
+          parts[5] || '',
+        ]);
+        continue;
+      }
+    }
+
+    // 2. Format baris tabel PDF (contoh: "5.2.1.01 Honor Pemateri 2 Org 2500000 Eksternal")
+    const m = line.match(/^(\d+(?:\.\d+)+)\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+([A-Za-z/]+)\s+(?:Rp\.?\s*)?([\d.,]+)(?:\s+(.*))?$/);
+    if (m) {
+      rows.push([
+        m[1],
+        m[2].trim(),
+        m[3].replace(',', '.'),
+        m[4].trim(),
+        m[5].replace(/\./g, '').replace(/,/g, ''),
+        (m[6] || '').trim(),
+      ]);
+    }
+  }
+  return rows;
+}
 
 function inferSpendCategory(code = '', name = '') {
   const text = `${code} ${name}`.toLowerCase();
@@ -38,19 +85,32 @@ router.get('/template', requireAuth, (_req, res) => {
 });
 
 // POST /api/imports/parse
-router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), uploadExcel.single('file'), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: 'Berkas Excel (.xlsx/.xls) wajib diunggah.' });
-  }
+router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), uploadExcel.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Berkas Excel (.xlsx/.xls) atau PDF (.pdf) wajib diunggah.' });
+    }
 
-  const fileBuffer = fs.readFileSync(req.file.path);
-  const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
-  const sheetName = workbook.SheetNames[0];
-  const sheet = workbook.Sheets[sheetName];
-  const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    const fileBuffer = fs.readFileSync(req.file.path);
+    const isPdf = /\.pdf$/i.test(req.file.originalname);
+    let dataRows = [];
 
-  // Skip header row (row 1 in Excel)
-  const dataRows = rawRows.slice(1).filter((r) => r.some((cell) => String(cell).trim() !== ''));
+    if (isPdf) {
+      const pdfData = await pdfParse(fileBuffer);
+      dataRows = parsePdfLinesToRows(pdfData?.text || '');
+      if (dataRows.length === 0) {
+        return res.status(400).json({
+          message: 'Tidak ada baris rincian RAB yang terbaca dari berkas PDF. Pastikan menggunakan template resmi.',
+        });
+      }
+    } else {
+      const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      // Skip header row (row 1 in Excel)
+      dataRows = rawRows.slice(1).filter((r) => r.some((cell) => String(cell).trim() !== ''));
+    }
 
   const parsedRows = dataRows.map((cols, idx) => {
     const rowNum = idx + 2;
@@ -123,20 +183,23 @@ router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTR
     JSON.stringify(parsedRows)
   );
 
-  res.json({
-    importId: info.lastInsertRowid,
-    fileName: req.file.originalname,
-    fileSize: req.file.size,
-    stats: {
-      total: parsedRows.length,
-      valid: validRows.length,
-      issues: errorCount + warningCount,
-      errors: errorCount,
-      warnings: warningCount,
-      sum: totalValidAmount,
-    },
-    rows: parsedRows,
-  });
+    res.json({
+      importId: info.lastInsertRowid,
+      fileName: req.file.originalname,
+      fileSize: req.file.size,
+      stats: {
+        total: parsedRows.length,
+        valid: validRows.length,
+        issues: errorCount + warningCount,
+        errors: errorCount,
+        warnings: warningCount,
+        sum: totalValidAmount,
+      },
+      rows: parsedRows,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /api/imports/:id/confirm

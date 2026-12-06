@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Download, FileBadge2, FileCheck2, FileText, Leaf, Printer, Search, Stamp } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
 import { KPI, LA_DECISIONS, LA_MATRIX, LA_META, LA_PLAFON, LA_TOTAL } from '../../data/rektorData';
 import PageHeader from '../../components/ui/PageHeader';
@@ -32,13 +32,13 @@ export default function LaporanAnggaran() {
     });
   }, [q, satker, status]);
 
-  const exportCsv = () => {
-    downloadCsv('Matriks_Kinerja_Anggaran.csv', [
+  const exportExcel = () => {
+    downloadExcel('Matriks_Kinerja_Anggaran.xlsx', [
       ['No', 'Satker', 'Berkas', 'Diajukan', 'Disetujui WR II', 'Rasio (%)', 'Efisiensi SBM', 'Realisasi Cair', 'Kepatuhan RKAT'],
       ...rows.map((r) => [r.no, r.name, r.berkas, r.diajukan, r.disetujui ?? 'Menunggu Telaah', r.rasio, r.efisiensi, r.cair ?? '', r.kepatuhan]),
       ['', 'Konsolidasi Universitas', LA_TOTAL.berkas, LA_TOTAL.diajukan, LA_TOTAL.disetujui, LA_TOTAL.rasio, LA_TOTAL.efisiensi, LA_TOTAL.cair, ''],
-    ]);
-    toast.push('Matriks lengkap diekspor (CSV, dapat dibuka di Excel).');
+    ], 'Kinerja_Anggaran');
+    toast.push('Matriks lengkap diekspor ke Excel (.xlsx).');
   };
   const exportPdf = () => {
     exportReportPdf({
@@ -64,7 +64,7 @@ export default function LaporanAnggaran() {
         actions={
           <>
             <button type="button" className="u-btn u-btn-primary" onClick={exportPdf}><Printer size={15} /> Cetak Buku Laporan Resmi (PDF)</button>
-            <button type="button" className="u-btn u-btn-outline" onClick={exportCsv}><Download size={15} /> Ekspor Matriks Lengkap (.xlsx)</button>
+            <button type="button" className="u-btn u-btn-outline" onClick={exportExcel}><Download size={15} /> Ekspor Matriks Lengkap (.xlsx)</button>
           </>
         }
       />

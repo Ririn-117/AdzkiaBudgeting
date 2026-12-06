@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Banknote, Building2, Clock4, Download, FileCheck2, Landmark, Printer, Receipt, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
 import { PENCAIRAN_ROWS, PENCAIRAN_STATUS, PENCAIRAN_SUMMARY as S, PENCAIRAN_TABS } from '../../data/rektorData';
 import PageHeader from '../../components/ui/PageHeader';
@@ -33,12 +33,12 @@ export default function LaporanPencairan() {
   const totalPagu = rows.reduce((a, r) => a + r.pagu, 0);
   const totalCair = rows.reduce((a, r) => a + (r.status === 'sukses' ? r.cair : 0), 0);
 
-  const exportCsv = () => {
-    downloadCsv('Buku_Kas_Pencairan.csv', [
+  const exportExcel = () => {
+    downloadExcel('Buku_Kas_Pencairan.xlsx', [
       ['No. SP2D', 'Ref Permintaan', 'Unit', 'Rekening', 'Kegiatan', 'SK WR II', 'Pagu SK', 'Nominal Cair', 'Termin', 'Waktu Eksekusi', 'Status', 'Ref TRX BSI'],
       ...rows.map((r) => [r.sp2d, r.req, r.unit, r.va, r.kegiatan, r.sk, r.pagu, r.cair, r.termin, r.waktu, PENCAIRAN_STATUS[r.status].label, r.trx]),
-    ]);
-    toast.push('Buku kas diekspor (CSV, dapat dibuka di Excel).');
+    ], 'Buku_Kas');
+    toast.push('Buku kas diekspor ke Excel (.xlsx).');
   };
   const exportPdf = () => {
     exportReportPdf({
@@ -60,7 +60,7 @@ export default function LaporanPencairan() {
         badge={<ReadOnlyTag>Modul Akuntabilitas Kas • Ref: BSI-CMS 2025/GENAP</ReadOnlyTag>}
         actions={
           <>
-            <button type="button" className="u-btn u-btn-outline" onClick={exportCsv}><Download size={15} /> Ekspor Buku Kas (.xlsx)</button>
+            <button type="button" className="u-btn u-btn-outline" onClick={exportExcel}><Download size={15} /> Ekspor Buku Kas (.xlsx)</button>
             <button type="button" className="u-btn u-btn-primary" onClick={exportPdf}><Printer size={15} /> Cetak Rekap Pencairan (PDF)</button>
           </>
         }

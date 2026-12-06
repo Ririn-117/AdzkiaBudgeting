@@ -39,10 +39,10 @@ export const uploadExcel = multer({
   storage: createDiskStorage('imports'),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
-    if (/\.(xlsx|xls|csv)$/i.test(file.originalname)) {
+    if (/\.(xlsx|xls|pdf)$/i.test(file.originalname)) {
       return cb(null, true);
     }
-    cb(new Error('Format berkas harus .xlsx, .xls, atau .csv (maks. 10 MB).'));
+    cb(new Error('Format berkas harus Excel (.xlsx, .xls) atau PDF (.pdf) (maks. 10 MB).'));
   },
 });
 

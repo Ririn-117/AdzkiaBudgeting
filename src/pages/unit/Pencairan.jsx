@@ -6,7 +6,7 @@ import {
   Hourglass, Info, Landmark, PlusCircle, Search, Wallet, BadgeCheck, CreditCard, FolderOpen, Receipt,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, DEFAULT_TA, DISBURSEMENTS, DISBURSEMENT_SUMMARY as S, SUBMISSIONS, TA_OPTIONS } from '../../data/unitData';
 import { fetchDisbursements, createDisbursement, fetchSubmissions } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
@@ -63,12 +63,20 @@ export default function Pencairan() {
   const view = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const accumulated = filtered.reduce((a, r) => a + r.amount, 0);
 
-  const exportCsv = () => {
-    downloadCsv('Pencairan_Dana.csv', [
+  const exportExcel = () => {
+    downloadExcel('Pencairan_Dana.xlsx', [
       ['No. Pencairan', 'Tanggal', 'Kegiatan', 'Ref Pengajuan', 'Pagu Disetujui', 'Termin', 'Nominal', 'Rekening', 'Status'],
       ...filtered.map((r) => [r.id, r.date, r.activity, r.ref, r.approved, `${r.termin} (${r.terminNote})`, r.amount, `${r.bank} ${r.account}`, r.statusLabel]),
-    ]);
-    toast.push('Data pencairan diekspor ke CSV.');
+    ], 'Pencairan_Dana');
+    toast.push('Data pencairan diekspor ke Excel (.xlsx).');
+  };
+
+  const exportPdf = () => {
+    downloadPdf('Pencairan_Dana.pdf', [
+      ['No. Pencairan', 'Tanggal', 'Kegiatan', 'Ref Pengajuan', 'Pagu Disetujui', 'Termin', 'Nominal', 'Rekening', 'Status'],
+      ...filtered.map((r) => [r.id, r.date, r.activity, r.ref, formatRupiah(r.approved), `${r.termin} (${r.terminNote})`, formatRupiah(r.amount), `${r.bank} ${r.account}`, r.statusLabel]),
+    ], { title: 'Laporan Pencairan Dana Anggaran' });
+    toast.push('Data pencairan diekspor ke PDF (.pdf).');
   };
 
   const submitRequest = async () => {
@@ -131,7 +139,8 @@ export default function Pencairan() {
             <Search size={17} className="ic" />
             <input className="u-input has-ic" placeholder="Cari nama kegiatan atau nomor pencairan..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Cari pencairan" />
           </div>
-          <button type="button" className="u-btn u-btn-soft" onClick={exportCsv}><Download size={15} /> Ekspor Excel</button>
+          <button type="button" className="u-btn u-btn-soft" onClick={exportExcel}><Download size={15} /> Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
           <label className="u-inline-select">Status:
             <select className="u-select" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
               <option value="">Semua Status</option>

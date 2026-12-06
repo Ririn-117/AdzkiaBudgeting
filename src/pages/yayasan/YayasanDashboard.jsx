@@ -26,6 +26,7 @@ import { useYayasan } from '../../context/YayasanContext';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
 import { formatRupiah } from '../../utils/format';
+import RevealAmount from '../../components/ui/RevealAmount';
 import { BASE, TA, YAYASAN } from '../../data/yayasanData';
 
 export default function YayasanDashboard() {
@@ -143,7 +144,7 @@ export default function YayasanDashboard() {
               <FileText size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(anggaranLegal)}</div>
+          <div className="yys-kpi-value"><RevealAmount value={anggaranLegal} /></div>
           <div className="yys-kpi-sub">
             <Check size={14} color="#15803d" />
             <span>38 Program Kerja Aktif</span>
@@ -158,7 +159,7 @@ export default function YayasanDashboard() {
               <CreditCard size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(telahDicairkan)}</div>
+          <div className="yys-kpi-value"><RevealAmount value={telahDicairkan} /></div>
           <div className="yys-kpi-sub">
             <span className="yys-pill-badge blue">{cairPct}%</span>
             <span>Realisasi kumulatif</span>
@@ -191,7 +192,7 @@ export default function YayasanDashboard() {
             </div>
           </div>
           <div className="yys-kpi-value maroon">
-            {formatRupiah(menungguNilai)}
+            <RevealAmount value={menungguNilai} />
           </div>
           <div className="yys-kpi-sub">
             <span>Verifikasi Lapangan WR2 Valid</span>
@@ -206,7 +207,7 @@ export default function YayasanDashboard() {
               <ShieldCheck size={17} />
             </div>
           </div>
-          <div className="yys-kpi-value">{formatRupiah(sisaKewajiban)}</div>
+          <div className="yys-kpi-value"><RevealAmount value={sisaKewajiban} /></div>
           <div className="yys-kpi-sub">
             <span className="yys-online-dot" />
             <span>Likuiditas Cadangan Aman</span>

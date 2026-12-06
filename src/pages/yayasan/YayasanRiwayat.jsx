@@ -21,6 +21,7 @@ import {
   User,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
 import {
@@ -66,11 +67,19 @@ export default function YayasanRiwayat() {
   };
 
   const handleExportAudit = () => {
-    toast.push('Mengunduh Arsip Audit Trail Rekapitulasi (XLS/CSV)...');
+    downloadExcel('Riwayat_Keputusan_Yayasan.xlsx', [
+      ['No. Register', 'Referensi', 'Tanggal', 'Unit', 'Program / Kegiatan', 'Kategori', 'Nominal', 'Keputusan'],
+      ...filteredList.map((r) => [r.id, r.ref, r.tanggal || r.tgl || '-', r.unit, r.program, r.kategori, r.nominal, r.keputusan]),
+    ], 'Riwayat_Yayasan');
+    toast.push('Arsip Audit Trail diekspor ke Excel (.xlsx).');
   };
 
   const handleCetakRegister = () => {
-    toast.push('Mempersiapkan Buku Register Otorisasi Yayasan untuk dicetak...');
+    downloadPdf('Buku_Register_Otorisasi_Yayasan.pdf', [
+      ['No. Register', 'Referensi', 'Unit', 'Program / Kegiatan', 'Kategori', 'Nominal', 'Keputusan'],
+      ...filteredList.map((r) => [r.id, r.ref, r.unit, r.program, r.kategori, formatRupiah(r.nominal), r.keputusan]),
+    ], { title: 'Buku Register Otorisasi Anggaran Yayasan' });
+    toast.push('Buku Register Otorisasi diekspor ke PDF (.pdf).');
   };
 
   // Filtered rows
@@ -221,7 +230,7 @@ export default function YayasanRiwayat() {
               className="yys-btn-dark"
               onClick={handleExportAudit}
             >
-              <Download size={14} /> Ekspor Audit (XLS/CSV)
+              <Download size={14} /> Ekspor Excel (.xlsx)
             </button>
           </div>
         </div>

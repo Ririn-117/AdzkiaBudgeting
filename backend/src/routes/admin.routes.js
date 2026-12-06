@@ -10,60 +10,108 @@ const router = Router();
 
 router.use(requireAuth, requireRole(ROLES.ADMINISTRATOR));
 
+function attachRoles(db, userList) {
+  const allRoleRows = db.prepare('SELECT user_id, role FROM user_roles ORDER BY id ASC').all();
+  const roleMap = new Map();
+  for (const r of allRoleRows) {
+    if (!roleMap.has(r.user_id)) roleMap.set(r.user_id, []);
+    roleMap.get(r.user_id).push(r.role);
+  }
+  return userList.map((u) => {
+    const roles = roleMap.get(u.id) || [];
+    if (u.role && !roles.includes(u.role)) roles.unshift(u.role);
+    return { ...u, roles };
+  });
+}
+
+function normalizeRoleList(roles, role) {
+  const validSet = new Set(Object.values(ROLES));
+  const list = Array.isArray(roles) ? roles : role ? [role] : [];
+  return [...new Set(list.filter((r) => validSet.has(r)))];
+}
+
 // Users Management
 router.get('/users', (req, res) => {
   const { q = '', role = '', status = '' } = req.query;
-  const users = getDb().prepare(`
+  const db = getDb();
+  const rows = db.prepare(`
     SELECT u.id, u.username, u.email, u.name, u.nidn, u.rank, u.employment_status,
            u.phone, u.role, u.unit_id, u.status, u.twofa_enabled, u.created_at,
            un.name AS unit_name, un.code AS unit_code
     FROM users u
     LEFT JOIN units un ON un.id = u.unit_id
     WHERE (? = '' OR LOWER(u.name || ' ' || u.username || ' ' || u.nidn || ' ' || u.email) LIKE ?)
-      AND (? = '' OR u.role = ?)
+      AND (? = '' OR u.role = ? OR EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = ?))
       AND (? = '' OR u.status = ?)
     ORDER BY u.id ASC
-  `).all(q, `%${String(q).toLowerCase()}%`, role, role, status, status);
-  res.json({ users });
+  `).all(q, `%${String(q).toLowerCase()}%`, role, role, role, status, status);
+  res.json({ users: attachRoles(db, rows) });
 });
 
 router.post('/users', (req, res) => {
-  const { username, email, password = 'password123', name, nidn = '', role, unit_id = null, status = 'aktif', twofa_enabled = false } = req.body || {};
-  if (!username || !email || !name || !role) {
-    return res.status(400).json({ message: 'Username, email, nama, dan role wajib diisi.' });
+  const { username, email, password = 'password123', name, nidn = '', role, roles, unit_id = null, status = 'aktif', twofa_enabled = false } = req.body || {};
+  const assignedRoles = normalizeRoleList(roles, role);
+  if (!username || !email || !name || assignedRoles.length === 0) {
+    return res.status(400).json({ message: 'Username, email, nama, dan minimal satu role wajib diisi.' });
   }
+  const primaryRole = assignedRoles[0];
   const db = getDb();
   const exists = db.prepare('SELECT id FROM users WHERE LOWER(username) = ? OR LOWER(email) = ?').get(username.toLowerCase(), email.toLowerCase());
   if (exists) return res.status(409).json({ message: 'Username atau email sudah digunakan.' });
 
   const hash = bcrypt.hashSync(String(password), 10);
-  const info = db.prepare(`
-    INSERT INTO users (username, email, password_hash, name, nidn, role, unit_id, status, twofa_enabled)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(username.trim(), email.trim().toLowerCase(), hash, name.trim(), nidn, role, unit_id || null, status, twofa_enabled ? 1 : 0);
+  const newId = runTransaction((tx) => {
+    const info = tx.prepare(`
+      INSERT INTO users (username, email, password_hash, name, nidn, role, unit_id, status, twofa_enabled)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(username.trim(), email.trim().toLowerCase(), hash, name.trim(), nidn, primaryRole, unit_id || null, status, twofa_enabled ? 1 : 0);
+    const insRole = tx.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)');
+    for (const r of assignedRoles) insRole.run(info.lastInsertRowid, r);
+    return info.lastInsertRowid;
+  });
 
-  logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Manajemen Pengguna', action: 'create', title: `Tambah pengguna ${name} (${role})`, ipAddress: req.ip });
+  logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Manajemen Pengguna', action: 'create', title: `Tambah pengguna ${name} (${assignedRoles.join(', ')})`, ipAddress: req.ip });
+  const created = db.prepare('SELECT id, username, email, name, nidn, role, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(newId);
   res.status(201).json({
-    user: db.prepare('SELECT id, username, email, name, nidn, role, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(info.lastInsertRowid),
+    user: { ...created, roles: assignedRoles },
   });
 });
 
 router.put('/users/:id', (req, res) => {
   const db = getDb();
-  const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
+  const existing = db.prepare('SELECT id, role FROM users WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
 
-  const { name, nidn, role, unit_id, status, twofa_enabled } = req.body || {};
-  db.prepare(`
-    UPDATE users
-    SET name = COALESCE(?, name), nidn = COALESCE(?, nidn), role = COALESCE(?, role),
-        unit_id = COALESCE(?, unit_id), status = COALESCE(?, status),
-        twofa_enabled = COALESCE(?, twofa_enabled), updated_at = datetime('now')
-    WHERE id = ?
-  `).run(name ?? null, nidn ?? null, role ?? null, unit_id ?? null, status ?? null, twofa_enabled !== undefined ? (twofa_enabled ? 1 : 0) : null, req.params.id);
+  const { name, nidn, role, roles, unit_id, status, twofa_enabled } = req.body || {};
+  const hasRolesUpdate = Array.isArray(roles);
+  const normalizedRoles = hasRolesUpdate ? normalizeRoleList(roles, null) : [];
+  if (hasRolesUpdate && normalizedRoles.length === 0) {
+    return res.status(400).json({ message: 'Pilih minimal satu role untuk pengguna.' });
+  }
+  const nextPrimaryRole = hasRolesUpdate ? normalizedRoles[0] : (role ?? null);
 
+  runTransaction((tx) => {
+    tx.prepare(`
+      UPDATE users
+      SET name = COALESCE(?, name), nidn = COALESCE(?, nidn), role = COALESCE(?, role),
+          unit_id = COALESCE(?, unit_id), status = COALESCE(?, status),
+          twofa_enabled = COALESCE(?, twofa_enabled), updated_at = datetime('now')
+      WHERE id = ?
+    `).run(name ?? null, nidn ?? null, nextPrimaryRole, unit_id ?? null, status ?? null, twofa_enabled !== undefined ? (twofa_enabled ? 1 : 0) : null, req.params.id);
+
+    if (hasRolesUpdate) {
+      tx.prepare('DELETE FROM user_roles WHERE user_id = ?').run(req.params.id);
+      const insRole = tx.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)');
+      for (const r of normalizedRoles) insRole.run(req.params.id, r);
+    } else if (role) {
+      const existsRole = tx.prepare('SELECT 1 FROM user_roles WHERE user_id = ? AND role = ?').get(req.params.id, role);
+      if (!existsRole) tx.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(req.params.id, role);
+    }
+  });
+
+  const updated = db.prepare('SELECT id, username, email, name, nidn, role, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(req.params.id);
   res.json({
-    user: db.prepare('SELECT id, username, email, name, nidn, role, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(req.params.id),
+    user: attachRoles(db, [updated])[0],
   });
 });
 

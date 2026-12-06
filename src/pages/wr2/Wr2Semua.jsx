@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Download, FolderOpen, Gavel, Network, Search, ShieldCheck, SlidersHorizontal, Timer, User } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, FAC_PAGU, POS } from '../../data/wr2Data';
 import { BigPager, fmtJt, sum, uniq } from '../../components/wr2/shared';
 import PageHeader from '../../components/ui/PageHeader';
@@ -38,9 +38,13 @@ export default function Wr2Semua() {
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE));
   const cur = Math.min(page, pageCount);
   const view = rows.slice((cur - 1) * PAGE, cur * PAGE);
-  const exportCsv = () => {
-    downloadCsv('Matriks_Rekapitulasi_WR2.csv', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Sumber Dana', 'Posisi'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, s.amount, s.fund, POS[s.stage].label])]);
-    toast.push(`${rows.length} usulan diekspor ke CSV.`);
+  const exportExcel = () => {
+    downloadExcel('Matriks_Rekapitulasi_WR2.xlsx', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Sumber Dana', 'Posisi'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, s.amount, s.fund, POS[s.stage].label])], 'Rekapitulasi_WR2');
+    toast.push(`${rows.length} usulan diekspor ke Excel (.xlsx).`);
+  };
+  const exportPdf = () => {
+    downloadPdf('Matriks_Rekapitulasi_WR2.pdf', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Sumber Dana', 'Posisi'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, formatRupiah(s.amount), s.fund, POS[s.stage].label])], { title: 'Matriks Rekapitulasi Pengajuan WR II' });
+    toast.push(`${rows.length} usulan diekspor ke PDF (.pdf).`);
   };
 
   return (
@@ -50,7 +54,8 @@ export default function Wr2Semua() {
         title="Semua Pengajuan Anggaran Universitas Adzkia"
         actions={<>
           <button type="button" className="u-btn u-btn-soft" onClick={() => setAdv((v) => !v)}><SlidersHorizontal size={15} /> Filter Kustom</button>
-          <button type="button" className="u-btn u-btn-navy" onClick={exportCsv}><Download size={15} /> Unduh Matriks Rekapitulasi</button>
+          <button type="button" className="u-btn u-btn-navy" onClick={exportExcel}><Download size={15} /> Excel (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
         </>}
       />
 

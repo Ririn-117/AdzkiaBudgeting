@@ -219,8 +219,8 @@ export async function createSubmission({
     } catch (e) {
       // ignore upload errors
     }
-    return mapSubmissionRow(created);
-}
+  }
+  return mapSubmissionRow(created);
 }
 
 export async function deleteSubmission(idOrCode) {

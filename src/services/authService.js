@@ -6,11 +6,15 @@ import { api } from './api';
  * Return: { token, user } (bentuk sama seperti sebelumnya, jadi komponen lain tidak perlu diubah).
  */
 export async function loginRequest({ identifier, password, role }) {
-  const data = await api.post(
-    '/auth/login',
-    { identifier: identifier.trim(), password, role },
-    { auth: false }
-  );
+  const payload = { identifier: identifier.trim(), password };
+  if (role) payload.role = role;
+  const data = await api.post('/auth/login', payload, { auth: false });
+  return { token: data.token, user: data.user };
+}
+
+/** Pilih peran aktif setelah login: POST /api/auth/select-role */
+export async function selectRoleRequest(role) {
+  const data = await api.post('/auth/select-role', { role });
   return { token: data.token, user: data.user };
 }
 

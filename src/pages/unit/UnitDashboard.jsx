@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { formatRupiah } from '../../utils/format';
+import RevealAmount from '../../components/ui/RevealAmount';
 import { ALERTS, DEADLINE, HELPDESK, PIPELINE, PROFILE } from '../../data/unitDummy';
 import { api } from '../../services/api';
 import { formatDateTimeLabel } from '../../services/unitService';
@@ -130,21 +131,21 @@ export default function UnitDashboard() {
       <section className="stat-grid">
         <StatCard
           tone="navy" label="Total Pagu Anggaran" icon={Wallet}
-          value={formatRupiah(budget.pagu)} footIcon={ShieldCheck} foot="Alokasi Resmi RKAT 2025"
+          value={<RevealAmount value={budget.pagu} />} footIcon={ShieldCheck} foot="Alokasi Resmi RKAT 2025"
         />
         <StatCard
           tone="slate" label="Total Diajukan" icon={Send}
-          value={formatRupiah(budget.diajukan)} footIcon={ShieldCheck} foot={`${totalUsulan} usulan kegiatan terdaftar`}
+          value={<RevealAmount value={budget.diajukan} />} footIcon={ShieldCheck} foot={`${totalUsulan} usulan kegiatan terdaftar`}
         />
         <StatCard
           tone="green" label="Anggaran Disetujui" icon={CheckCircle2}
-          value={formatRupiah(budget.disetujui)} footIcon={ShieldCheck} foot="Kegiatan BKPU & WR2"
+          value={<RevealAmount value={budget.disetujui} />} footIcon={ShieldCheck} foot="Kegiatan BKPU & WR2"
         />
         <StatCard
           tone="indigo" label="Telah Dicairkan" icon={CircleDollarSign}
-          value={formatRupiah(budget.dicairkan)} footIcon={CheckCircle2} foot="Termin terealisasi"
+          value={<RevealAmount value={budget.dicairkan} />} footIcon={CheckCircle2} foot="Termin terealisasi"
         />
-        <StatCard tone="maroon" label="Sisa Pagu Anggaran" icon={PiggyBank} value={formatRupiah(sisa)}>
+        <StatCard tone="maroon" label="Sisa Pagu Anggaran" icon={PiggyBank} value={<RevealAmount value={sisa} />}>
           <div className="stat-progress">
             <span>{sisaPersenLabel}% pagu tersisa</span>
             <div className="bar"><i style={{ width: `${sisaPersen}%` }} /></div>
@@ -163,7 +164,7 @@ export default function UnitDashboard() {
             <div key={p.key} className={`pipe pipe-${p.tone}`}>
               <div>
                 <span className="pipe-label">{p.label}</span>
-                <strong className="pipe-amount">{formatRupiah(p.amount)}</strong>
+                <strong className="pipe-amount"><RevealAmount value={p.amount} /></strong>
               </div>
               <span className="pipe-count">{p.countLabel}</span>
             </div>

@@ -21,7 +21,7 @@ import {
 import { useYayasan } from '../../context/YayasanContext';
 import { useToast } from '../../components/ui/Toast';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE } from '../../data/yayasanData';
 
 export default function YayasanMenunggu() {
@@ -76,7 +76,7 @@ export default function YayasanMenunggu() {
   };
 
   const handleExportXls = () => {
-    downloadCsv('Antrean_Pencairan_Yayasan.csv', [
+    downloadExcel('Antrean_Pencairan_Yayasan.xlsx', [
       ['No. Permintaan', 'RSK', 'Unit & Fakultas', 'Nama Kegiatan', 'Kategori', 'No. SK WR II', 'Plafon Disetujui', 'Nominal Diminta', 'Pencairan Lalu', 'Sisa Anggaran', 'Tgl. Pengajuan', 'Status'],
       ...filtered.map((p) => [
         p.id,
@@ -92,8 +92,23 @@ export default function YayasanMenunggu() {
         `${p.date} ${p.time || ''}`,
         p.status || 'Menunggu Otorisasi',
       ]),
-    ]);
-    toast.push('Rekap XLS antrean pencairan berhasil diunduh.');
+    ], 'Antrean_Yayasan');
+    toast.push('Rekap Excel (.xlsx) antrean pencairan berhasil diunduh.');
+  };
+
+  const handleExportPdf = () => {
+    downloadPdf('Antrean_Pencairan_Yayasan.pdf', [
+      ['No. Permintaan', 'Unit', 'Nama Kegiatan', 'Kategori', 'Nominal Diminta', 'Status'],
+      ...filtered.map((p) => [
+        p.id,
+        p.unit,
+        p.program,
+        p.kategoriPilar || p.pilar || '-',
+        formatRupiah(p.nilaiDiminta),
+        p.status || 'Menunggu Otorisasi',
+      ]),
+    ], { title: 'Antrean Persetujuan Pencairan Dana Yayasan' });
+    toast.push('Rekap PDF (.pdf) antrean pencairan berhasil diunduh.');
   };
 
   const handleBatchApprove = () => {
@@ -126,7 +141,10 @@ export default function YayasanMenunggu() {
           <h1 className="yys-title">Permintaan Pencairan Dana Menunggu Persetujuan Yayasan</h1>
           <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
             <button type="button" className="u-btn u-btn-soft" onClick={handleExportXls}>
-              <FileSpreadsheet size={15} /> Unduh Rekap XLS
+              <FileSpreadsheet size={15} /> Excel (.xlsx)
+            </button>
+            <button type="button" className="u-btn u-btn-outline" onClick={handleExportPdf}>
+              <FileSpreadsheet size={15} /> PDF
             </button>
             <button
               type="button"

@@ -12,6 +12,7 @@ import { api } from '../../services/api';
 import { fetchSessionsRequest, getMeRequest, revokeSessionRequest } from '../../services/authService';
 import { deleteNotificationRequest, fetchNotifications, markAllNotificationsReadRequest, markNotificationReadRequest } from '../../services/notificationService';
 import { formatRupiah } from '../../utils/format';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 
 function EmptyState({ title = 'Belum ada data', text = 'Tambahkan data pertama untuk mulai mengelola entri ini.' }) {
   return <div className="admin-empty"><div className="admin-empty-icon"><Building2 size={28} /></div><strong>{title}</strong><p>{text}</p></div>;
@@ -121,11 +122,16 @@ export function AdminDashboard() {
 }
 
 export function AdminUsers() {
+  const toast = useToast();
   const [modal, setModal] = useState(false);
+  const [roleModalUser, setRoleModalUser] = useState(null);
+  const [editRoles, setEditRoles] = useState([]);
   const [users, setUsers] = useState([]);
   const [units, setUnits] = useState([]);
   const [q, setQ] = useState('');
-  const [form, setForm] = useState({ name: '', nidn: '', email: '', username: '', role: 'Unit / Prodi', unit_id: '', twofa_enabled: true });
+  const [form, setForm] = useState({ name: '', nidn: '', email: '', username: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
+
+  const allRoleEntries = Object.entries(ROLE_KEY_TO_UI);
 
   const load = () => {
     api.get('/admin/users').then((res) => setUsers(res?.users || [])).catch(() => {});
@@ -134,24 +140,62 @@ export function AdminUsers() {
 
   useEffect(() => { load(); }, []);
 
+  const toggleFormRole = (rKey) => {
+    setForm((prev) => {
+      const exists = prev.roles.includes(rKey);
+      const next = exists ? prev.roles.filter((r) => r !== rKey) : [...prev.roles, rKey];
+      return { ...prev, roles: next };
+    });
+  };
+
   const handleCreate = async () => {
-    if (!form.name.trim() || !form.email.trim() || !form.username.trim()) return;
+    if (!form.name.trim() || !form.email.trim() || !form.username.trim() || form.roles.length === 0) {
+      toast.push('Nama, email, username, dan minimal satu role wajib diisi.', 'error');
+      return;
+    }
     try {
       await api.post('/admin/users', {
         name: form.name.trim(),
         nidn: form.nidn.trim(),
         email: form.email.trim(),
         username: form.username.trim(),
-        role: ROLE_UI_TO_KEY[form.role] || 'unit_prodi',
+        role: form.roles[0],
+        roles: form.roles,
         unit_id: form.unit_id ? Number(form.unit_id) : null,
         twofa_enabled: form.twofa_enabled,
         status: 'aktif',
       });
       setModal(false);
-      setForm({ name: '', nidn: '', email: '', username: '', role: 'Unit / Prodi', unit_id: '', twofa_enabled: true });
+      setForm({ name: '', nidn: '', email: '', username: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
+      toast.push('Pengguna baru berhasil ditambahkan ke database.');
       load();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menambah pengguna.', 'error');
+    }
+  };
+
+  const openRoleModal = (u) => {
+    const currentRoles = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role];
+    setEditRoles(currentRoles);
+    setRoleModalUser(u);
+  };
+
+  const toggleEditRole = (rKey) => {
+    setEditRoles((prev) => (prev.includes(rKey) ? prev.filter((r) => r !== rKey) : [...prev, rKey]));
+  };
+
+  const saveUserRoles = async () => {
+    if (!roleModalUser || editRoles.length === 0) {
+      toast.push('Pilih minimal satu peran untuk pengguna ini.', 'error');
+      return;
+    }
+    try {
+      await api.put(`/admin/users/${roleModalUser.id}`, { roles: editRoles, role: editRoles[0] });
+      toast.push(`Peran akses untuk ${roleModalUser.name} berhasil diperbarui.`);
+      setRoleModalUser(null);
+      load();
+    } catch (err) {
+      toast.push(err?.message || 'Gagal memperbarui peran pengguna.', 'error');
     }
   };
 
@@ -159,9 +203,10 @@ export function AdminUsers() {
     const nextStatus = u.status === 'aktif' ? 'nonaktif' : 'aktif';
     try {
       await api.put(`/admin/users/${u.id}`, { status: nextStatus });
+      toast.push(`Status ${u.name} diubah menjadi ${nextStatus}.`);
       load();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      toast.push(err?.message || 'Gagal mengubah status.', 'error');
     }
   };
 
@@ -170,10 +215,45 @@ export function AdminUsers() {
   const inactiveCount = users.length - activeCount;
   const twofaCount = users.filter((u) => u.twofa_enabled).length;
 
+  const exportUsersExcel = () => {
+    downloadExcel('Daftar_Pengguna_EBudgeting.xlsx', [
+      ['Nama', 'Username', 'Email', 'NIP/NIDN', 'Peran Akses', 'Unit', 'Status'],
+      ...filtered.map((u) => [
+        u.name,
+        u.username,
+        u.email,
+        u.nidn || '-',
+        (u.roles || [u.role]).map((r) => ROLE_KEY_TO_UI[r] || r).join(', '),
+        u.unit_name || '-',
+        u.status,
+      ]),
+    ], 'Pengguna');
+    toast.push('Data pengguna diekspor ke Excel (.xlsx).');
+  };
+
+  const exportUsersPdf = () => {
+    downloadPdf('Daftar_Pengguna_EBudgeting.pdf', [
+      ['Nama', 'Username', 'Email', 'Peran Akses', 'Unit', 'Status'],
+      ...filtered.map((u) => [
+        u.name,
+        u.username,
+        u.email,
+        (u.roles || [u.role]).map((r) => ROLE_KEY_TO_UI[r] || r).join(', '),
+        u.unit_name || '-',
+        u.status,
+      ]),
+    ], { title: 'Daftar Pengguna Sistem E-Budgeting' });
+    toast.push('Data pengguna diekspor ke PDF (.pdf).');
+  };
+
   return (
     <div className="upage">
-      <PageHeader title="Manajemen Pengguna" subtitle="Kelola identitas, role, status akun, dan otoritas sivitas akademika." accent
-        actions={<><button className="u-btn u-btn-outline"><Download size={15} /> Export</button><button className="u-btn u-btn-primary" onClick={() => setModal(true)}><UserPlus size={15} /> Tambah Pengguna Baru</button></>} />
+      <PageHeader title="Manajemen Pengguna" subtitle="Kelola identitas, role yang diizinkan untuk dipilih pengguna, status akun, dan otoritas sivitas akademika." accent
+        actions={<>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportUsersExcel}><Download size={15} /> Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportUsersPdf}><Download size={15} /> PDF</button>
+          <button type="button" className="u-btn u-btn-primary" onClick={() => setModal(true)}><UserPlus size={15} /> Tambah Pengguna Baru</button>
+        </>} />
       <section className="admin-stat-grid admin-stat-grid-4">
         <Stat icon={UsersRound} label="Terdaftar" value={users.length} sub="Semua pengguna" />
         <Stat icon={CheckCircle2} label="Aktif" value={String(activeCount)} sub="Akun terverifikasi" tone="green" />
@@ -187,7 +267,28 @@ export function AdminUsers() {
           <select className="u-select"><option>Semua Status</option></select>
         </div>
         {filtered.length === 0 ? <EmptyState title="Belum ada pengguna terdaftar" text="Gunakan tombol Tambah Pengguna Baru untuk membuat akun pertama." /> :
-          <div className="u-scroll"><table className="u-table"><thead><tr><th>Nama</th><th>NIP / NIPY</th><th>Role</th><th>Unit</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map((u) => <tr key={u.id}><td><b>{u.name}</b><div style={{ fontSize: '0.78rem', color: '#64748b' }}>{u.email} ({u.username})</div></td><td>{u.nidn || '-'}</td><td>{ROLE_KEY_TO_UI[u.role] || u.role}</td><td>{u.unit_name || '-'}</td><td><span className={`u-badge ${u.status === 'aktif' ? 'u-badge-green' : 'u-badge-amber'}`}>{u.status === 'aktif' ? 'Aktif' : u.status}</span></td><td><button className="u-iconbtn" title={u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan / Setujui'} onClick={() => toggleStatus(u)}><Eye size={16} /></button></td></tr>)}</tbody></table></div>}
+          <div className="u-scroll"><table className="u-table"><thead><tr><th>Nama</th><th>NIP / NIPY</th><th>Role Diizinkan</th><th>Unit</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map((u) => {
+            const uRoles = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role];
+            return (
+              <tr key={u.id}>
+                <td><b>{u.name}</b><div style={{ fontSize: '0.78rem', color: '#64748b' }}>{u.email} ({u.username})</div></td>
+                <td>{u.nidn || '-'}</td>
+                <td>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    {uRoles.map((r) => <span key={r} className="u-badge u-badge-sky">{ROLE_KEY_TO_UI[r] || r}</span>)}
+                  </div>
+                </td>
+                <td>{u.unit_name || '-'}</td>
+                <td><span className={`u-badge ${u.status === 'aktif' ? 'u-badge-green' : 'u-badge-amber'}`}>{u.status === 'aktif' ? 'Aktif' : u.status}</span></td>
+                <td>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <button type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => openRoleModal(u)}><ShieldCheck size={14} /> Atur Role</button>
+                    <button type="button" className="u-iconbtn" title={u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan / Setujui'} onClick={() => toggleStatus(u)}><Eye size={16} /></button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}</tbody></table></div>}
       </section>
       <Modal open={modal} onClose={() => setModal(false)} title="Tambah Pengguna & Akun Baru" wide footer={<FormActions onCancel={() => setModal(false)} onSubmit={handleCreate} submitLabel="Simpan & Terbitkan Akun" />}>
         <div className="u-grid-2">
@@ -195,11 +296,39 @@ export function AdminUsers() {
           <Field label="NIP / NIPY Kampus" required><input className="u-input" value={form.nidn} onChange={(e) => setForm({ ...form, nidn: e.target.value })} placeholder="Contoh: 198705122014021003" /></Field>
           <Field label="Email Resmi Kampus" required><input className="u-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="nama.pegawai@adzkia.ac.id" /></Field>
           <Field label="Username SSO" required><input className="u-input" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="bkpu.nama" /></Field>
-          <Field label="Role & Wewenang" required><select className="u-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>{['Unit / Prodi', 'BKPU', 'WR II', 'Yayasan', 'Rektor', 'Administrator'].map((x) => <option key={x}>{x}</option>)}</select></Field>
-          <Field label="Satuan Kerja / Unit / Prodi" required><select className="u-select" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Pilih satuan kerja</option>{units.map((un) => <option key={un.id} value={un.id}>{un.name}</option>)}</select></Field>
+          <Field label="Satuan Kerja / Unit / Prodi"><select className="u-select" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Pilih satuan kerja</option>{units.map((un) => <option key={un.id} value={un.id}>{un.name}</option>)}</select></Field>
+        </div>
+        <div className="u-field" style={{ marginTop: '0.75rem' }}>
+          <span className="u-label">Role yang Diizinkan untuk Pengguna Ini <b className="u-req">*</b></span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem', marginTop: '0.35rem' }}>
+            {allRoleEntries.map(([rKey, rLabel]) => (
+              <label key={rKey} className="admin-check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={form.roles.includes(rKey)} onChange={() => toggleFormRole(rKey)} /> {rLabel}
+              </label>
+            ))}
+          </div>
+          <small className="u-hint">Setelah login, pengguna hanya dapat memilih peran yang dicentang di sini.</small>
         </div>
         <label className="admin-check"><input type="checkbox" checked={form.twofa_enabled} onChange={(e) => setForm({ ...form, twofa_enabled: e.target.checked })} /> Wajibkan autentikasi dua faktor (2FA)</label>
         <label className="admin-check"><input type="checkbox" defaultChecked /> Kirim tembusan akun ke Biro Kepegawaian</label>
+      </Modal>
+
+      <Modal
+        open={Boolean(roleModalUser)}
+        onClose={() => setRoleModalUser(null)}
+        title={`Atur Peran Akses: ${roleModalUser?.name || ''}`}
+        footer={<FormActions onCancel={() => setRoleModalUser(null)} onSubmit={saveUserRoles} submitLabel="Simpan Peran Akses" />}
+      >
+        <p style={{ marginTop: 0, color: '#475569', fontSize: '0.9rem' }}>
+          Centang satu atau lebih peran yang boleh dipilih oleh <b>{roleModalUser?.name}</b> ({roleModalUser?.email}) pada halaman pemilihan peran setelah login.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.6rem' }}>
+          {allRoleEntries.map(([rKey, rLabel]) => (
+            <label key={rKey} className="admin-check" style={{ margin: 0, padding: '0.55rem 0.75rem', border: '1px solid #e2e8f0', borderRadius: 8 }}>
+              <input type="checkbox" checked={editRoles.includes(rKey)} onChange={() => toggleEditRole(rKey)} /> {rLabel}
+            </label>
+          ))}
+        </div>
       </Modal>
     </div>
   );
@@ -424,6 +553,7 @@ export function AdminConfig() {
 }
 
 export function AdminAudit() {
+  const toast = useToast();
   const [logs, setLogs] = useState([]);
   const [total, setTotal] = useState(0);
 
@@ -434,7 +564,23 @@ export function AdminAudit() {
     }).catch(() => {});
   }, []);
 
-  return <div className="upage"><PageHeader title="Audit Log & Rekam Jejak Sistem" subtitle="Pantau aktivitas operasional, autentikasi, perubahan konfigurasi, dan transaksi." accent actions={<><button className="u-btn u-btn-outline"><Download size={15} /> Ekspor CSV</button><button className="u-btn u-btn-primary">Cetak Rekap</button></>} />
+  const exportAuditExcel = () => {
+    downloadExcel('Audit_Log_Sistem_EBudgeting.xlsx', [
+      ['Waktu', 'Pengguna', 'Role', 'Modul', 'Aksi', 'Judul', 'Detail', 'IP'],
+      ...logs.map((l) => [l.created_at, l.user_name, l.user_role, l.module, l.action, l.title, l.detail || '-', l.ip_address]),
+    ], 'Audit_Log');
+    toast.push('Audit log diekspor ke Excel (.xlsx).');
+  };
+
+  const exportAuditPdf = () => {
+    downloadPdf('Audit_Log_Sistem_EBudgeting.pdf', [
+      ['Waktu', 'Pengguna', 'Role', 'Modul', 'Aksi', 'Judul', 'IP'],
+      ...logs.map((l) => [l.created_at, l.user_name, l.user_role, l.module, l.action, l.title, l.ip_address]),
+    ], { title: 'Audit Log & Rekam Jejak Sistem E-Budgeting' });
+    toast.push('Audit log diekspor ke PDF (.pdf).');
+  };
+
+  return <div className="upage"><PageHeader title="Audit Log & Rekam Jejak Sistem" subtitle="Pantau aktivitas operasional, autentikasi, perubahan konfigurasi, dan transaksi." accent actions={<><button type="button" className="u-btn u-btn-outline" onClick={exportAuditExcel}><Download size={15} /> Ekspor Excel</button><button type="button" className="u-btn u-btn-primary" onClick={exportAuditPdf}>Ekspor PDF</button></>} />
     <section className="admin-stat-grid admin-stat-grid-4"><Stat icon={ScrollIcon} label="Total Entri" value={String(total)} /><Stat icon={Activity} label="Ditampilkan" value={String(logs.length)} /><Stat icon={ShieldCheck} label="Integritas Hash" value="Terverifikasi" tone="green" /><Stat icon={LockKeyhole} label="Anomali" value="0" tone="navy" /></section>
     <section className="card">
       <div className="u-filters"><input className="u-input" type="date" /><select className="u-select"><option>Semua Pengguna</option></select><select className="u-select"><option>Semua Modul</option></select><select className="u-select"><option>Semua Status</option></select></div>

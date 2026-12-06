@@ -96,7 +96,7 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
 });
 
 // PUT /api/lpjs/:idOrCode
-router.put('/:idOrCode', requireAuth, (req, res) => {
+router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const row = findLpj(req.params.idOrCode);
   if (!row) return res.status(404).json({ message: 'Laporan LPJ tidak ditemukan.' });
   if (row.status === LPJ_STATUS.DISETUJUI) {

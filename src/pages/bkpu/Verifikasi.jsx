@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, TA } from '../../data/bkpuData';
 import { DisposisiModal, DocChip, SlaChip, fmtJt, sum, uniq } from '../../components/bkpu/shared';
 import Pagination from '../../components/ui/Pagination';
@@ -46,12 +46,21 @@ export default function Verifikasi() {
   const wr2Count = submissions.filter((s) => s.stage === 'wr2').length;
   const resubmits = queue.filter((s) => s.resubmit);
 
-  const exportCsv = () => {
-    downloadCsv('Antrean_Verifikasi_BKPU.csv', [
+  const exportExcel = () => {
+    const src = selected.length ? rows.filter((s) => selected.includes(s.id)) : rows;
+    downloadExcel('Antrean_Verifikasi_BKPU.xlsx', [
       ['No. Usulan', 'Tanggal', 'Unit', 'Program', 'PIC', 'Total', 'SLA'],
-      ...(selected.length ? rows.filter((s) => selected.includes(s.id)) : rows).map((s) => [s.id, s.date, s.unit, s.title, s.pic, s.amount, `Hari ke-${s.slaDay}`]),
-    ]);
-    toast.push('Antrean diekspor ke CSV.');
+      ...src.map((s) => [s.id, s.date, s.unit, s.title, s.pic, s.amount, `Hari ke-${s.slaDay}`]),
+    ], 'Antrean_Verifikasi');
+    toast.push('Antrean diekspor ke Excel (.xlsx).');
+  };
+  const exportPdf = () => {
+    const src = selected.length ? rows.filter((s) => selected.includes(s.id)) : rows;
+    downloadPdf('Antrean_Verifikasi_BKPU.pdf', [
+      ['No. Usulan', 'Tanggal', 'Unit', 'Program', 'PIC', 'Total', 'SLA'],
+      ...src.map((s) => [s.id, s.date, s.unit, s.title, s.pic, formatRupiah(s.amount), `Hari ke-${s.slaDay}`]),
+    ], { title: 'Antrean Verifikasi Pengajuan Anggaran BKPU' });
+    toast.push('Antrean diekspor ke PDF (.pdf).');
   };
 
   const tabs = [
@@ -68,7 +77,7 @@ export default function Verifikasi() {
         title="Verifikasi Pengajuan Anggaran Unit & Program Studi"
         actions={<>
           <Link to={`${BASE}/panduan-sbm`} className="u-btn u-btn-outline"><BookOpen size={15} /> Panduan SBM 2025</Link>
-          <button type="button" className="u-btn u-btn-navy" onClick={exportCsv}><Download size={15} /> Unduh Lembar Telaah Kolektif</button>
+          <button type="button" className="u-btn u-btn-navy" onClick={exportPdf}><Download size={15} /> Lembar Telaah (PDF)</button>
         </>}
       />
 
@@ -108,7 +117,8 @@ export default function Verifikasi() {
       <section className="card">
         <div className="u-filters">
           <div className="u-iwrap grow"><Search size={17} className="ic" /><input className="u-input has-ic" placeholder="Cari nomor usulan, nama kegiatan, atau nama PIC..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Cari" /></div>
-          <button type="button" className="u-btn u-btn-soft" onClick={exportCsv}><Download size={15} /> Ekspor Excel</button>
+          <button type="button" className="u-btn u-btn-soft" onClick={exportExcel}><Download size={15} /> Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
         </div>
         <div className="u-filters" style={{ marginTop: '0.6rem' }}>
           <select className="u-select" style={{ width: 'auto' }} value={nominal} onChange={(e) => { setNominal(e.target.value); setPage(1); }} aria-label="Nominal">

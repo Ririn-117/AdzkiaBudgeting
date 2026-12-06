@@ -43,7 +43,14 @@ export function requireAuth(req, res, next) {
       }
     }
 
-    req.user = user;
+    const roleRows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY id ASC').all(user.id);
+    const assignedRoles = roleRows.length > 0 ? roleRows.map((r) => r.role) : [user.role];
+    if (!assignedRoles.includes(user.role)) {
+      assignedRoles.unshift(user.role);
+    }
+    const activeRole = payload.role && assignedRoles.includes(payload.role) ? payload.role : assignedRoles[0];
+
+    req.user = { ...user, role: activeRole, roles: assignedRoles };
     req.tokenJti = payload.jti || null;
     next();
   } catch {

@@ -29,6 +29,7 @@ export function seedIfEmpty({ force = false } = {}) {
       'budget_periods',
       'role_permissions',
       'user_sessions',
+      'user_roles',
       'users',
       'units',
       'system_configs',
@@ -86,6 +87,15 @@ export function seedIfEmpty({ force = false } = {}) {
       ['admin', 'admin@adzkia.ac.id', passwordHash, 'Administrator', '199007182018011005', 'Super Admin Tier 1', 'Staf Sistem Informasi (BPSI)', '+62 812-9988-7766', ROLES.ADMINISTRATOR, null, 'aktif', 1],
     ];
     for (const u of usersData) insertUser.run(...u);
+
+    // 2b. User Roles (daftar role yang diizinkan oleh Admin untuk tiap user)
+    const insertUserRole = tx.prepare(`
+      INSERT INTO user_roles (user_id, role) VALUES (?, ?)
+    `);
+    const allSeededUsers = tx.prepare('SELECT id, role FROM users').all();
+    for (const u of allSeededUsers) {
+      insertUserRole.run(u.id, u.role);
+    }
 
     const unitUser = tx.prepare('SELECT id FROM users WHERE username = ?').get('unit');
     const bkpuUser = tx.prepare('SELECT id FROM users WHERE username = ?').get('bkpu');

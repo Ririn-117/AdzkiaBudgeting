@@ -569,4 +569,44 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.ok(Array.isArray(sessRes.data.sessions));
     assert.ok(sessRes.data.sessions.some((x) => Boolean(x.current)));
   });
+
+  it('Post-login role selection & Admin multi-role assignment work properly', async () => {
+    // Login tanpa memilih role (seperti di halaman Login baru)
+    const loginRes = await api('/api/auth/login', {
+      method: 'POST',
+      body: { identifier: 'unit@adzkia.ac.id', password: 'password123' },
+    });
+    assert.equal(loginRes.status, 200);
+    assert.deepEqual(loginRes.data.user.roles, ['unit_prodi']);
+
+    // Coba pilih role yang tidak diizinkan -> 403
+    const forbidden = await api('/api/auth/select-role', {
+      method: 'POST',
+      token: loginRes.data.token,
+      body: { role: 'bkpu' },
+    });
+    assert.equal(forbidden.status, 403);
+
+    // Admin memberikan role tambahan 'bkpu' ke akun unit
+    const adminToken = await loginAs('admin', 'administrator');
+    const updateRes = await api(`/api/admin/users/${loginRes.data.user.id}`, {
+      method: 'PUT',
+      token: adminToken,
+      body: { roles: ['unit_prodi', 'bkpu'] },
+    });
+    assert.equal(updateRes.status, 200);
+    assert.deepEqual(updateRes.data.user.roles, ['unit_prodi', 'bkpu']);
+
+    // Sekarang akun unit dapat memilih role 'bkpu' setelah login
+    const selectOk = await api('/api/auth/select-role', {
+      method: 'POST',
+      token: loginRes.data.token,
+      body: { role: 'bkpu' },
+    });
+    assert.equal(selectOk.status, 200);
+    assert.equal(selectOk.data.user.role, 'bkpu');
+    const bkpuDash = await api('/api/dashboard', { token: selectOk.data.token });
+    assert.equal(bkpuDash.status, 200);
+    assert.equal(bkpuDash.data.role, 'bkpu');
+  });
 });

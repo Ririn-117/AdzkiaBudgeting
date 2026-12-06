@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, CheckCheck, CheckCircle2, ClipboardCheck, Download, Info, Search, User } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, OTP_THRESHOLD, TA } from '../../data/wr2Data';
 import { OtpModal, sum, uniq } from '../../components/wr2/shared';
 import Pagination from '../../components/ui/Pagination';
@@ -53,9 +53,13 @@ export default function Wr2Menunggu() {
     if (!tte) { toast.push('Centang pernyataan TTE terlebih dulu.', 'error'); return; }
     if (chosen.some((s) => s.amount > OTP_THRESHOLD)) setOtp(true); else finish();
   };
-  const exportCsv = () => {
-    downloadCsv('Antrean_Persetujuan_WR2.csv', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Lama Menunggu (hari)'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, s.amount, s.wait])]);
-    toast.push('Antrean diekspor ke CSV.');
+  const exportExcel = () => {
+    downloadExcel('Antrean_Persetujuan_WR2.xlsx', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Lama Menunggu (hari)'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, s.amount, s.wait])], 'Antrean_WR2');
+    toast.push('Antrean diekspor ke Excel (.xlsx).');
+  };
+  const exportPdf = () => {
+    downloadPdf('Antrean_Persetujuan_WR2.pdf', [['No. Usulan', 'Unit', 'Kegiatan', 'PIC', 'Total', 'Lama Menunggu (hari)'], ...rows.map((s) => [s.id, s.unit, s.title, s.pic, formatRupiah(s.amount), `${s.wait} hari`])], { title: 'Antrean Persetujuan Wakil Rektor II' });
+    toast.push('Antrean diekspor ke PDF (.pdf).');
   };
 
   return (
@@ -65,7 +69,8 @@ export default function Wr2Menunggu() {
         title="Pengajuan Anggaran Menunggu Persetujuan Wakil Rektor II"
         subtitle="Daftar usulan kegiatan yang telah dinyatakan Lolos Telaah Administrasi & Kepatuhan SBM oleh BKPU dan siap untuk keputusan disposisi/otorisasi definitif."
         actions={<>
-          <button type="button" className="u-btn u-btn-soft" onClick={exportCsv}><Download size={15} /> Ekspor Antrean (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-soft" onClick={exportExcel}><Download size={15} /> Excel (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
           <button type="button" className="u-btn u-btn-primary" disabled={!sel.length} onClick={() => setBulk(true)}><CheckCheck size={15} /> Persetujuan Kolektif ({sel.length})</button>
         </>}
       />

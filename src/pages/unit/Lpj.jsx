@@ -6,7 +6,7 @@ import {
   Landmark, Pencil, PlusCircle, Printer, Search, UploadCloud, Wrench, ExternalLink, Table2,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, DEFAULT_TA, LPJS, LPJ_STATUS, LPJ_SUMMARY as S, SUBMISSIONS, TA_OPTIONS } from '../../data/unitData';
 import { fetchLpjs, createLpjRequest, fetchSubmissions } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
@@ -67,20 +67,28 @@ export default function Lpj() {
     }
   };
 
-  const exportCsv = () => {
-    downloadCsv('Rekap_LPJ.csv', [
+  const exportExcel = () => {
+    downloadExcel('Rekap_LPJ.xlsx', [
       ['No. LPJ', 'Kegiatan', 'Ref', 'Dana Tercairkan', 'Realisasi', 'Sisa Silpa', 'Status'],
-      ...filtered.map((r) => [r.id, r.activity, r.ref, r.dana, r.realisasi, r.silpa, LPJ_STATUS[r.status].label]),
-    ]);
-    toast.push('Rekap LPJ diekspor ke CSV.');
+      ...filtered.map((r) => [r.id, r.activity, r.ref, r.dana, r.realisasi, r.silpa, LPJ_STATUS[r.status]?.label || r.status]),
+    ], 'Rekap_LPJ');
+    toast.push('Rekap LPJ diekspor ke Excel (.xlsx).');
+  };
+
+  const exportPdf = () => {
+    downloadPdf('Rekap_LPJ.pdf', [
+      ['No. LPJ', 'Kegiatan', 'Ref', 'Dana Tercairkan', 'Realisasi', 'Sisa Silpa', 'Status'],
+      ...filtered.map((r) => [r.id, r.activity, r.ref, formatRupiah(r.dana), formatRupiah(r.realisasi), formatRupiah(r.silpa), LPJ_STATUS[r.status]?.label || r.status]),
+    ], { title: 'Rekap Laporan Pertanggungjawaban (LPJ)' });
+    toast.push('Rekap LPJ diekspor ke PDF (.pdf).');
   };
 
   const downloadReceipt = () => {
-    downloadCsv('Format_Kuitansi.csv', [
+    downloadExcel('Format_Kuitansi.xlsx', [
       ['No. Kuitansi', 'Tanggal', 'Penerima', 'Uraian', 'Jumlah (Rp)', 'PPh 21 (Rp)', 'Materai'],
       ['', '', '', '', '', '', ''],
-    ]);
-    toast.push('Format kuitansi diunduh.');
+    ], 'Format_Kuitansi');
+    toast.push('Format kuitansi Excel (.xlsx) diunduh.');
   };
 
   const createLpj = async () => {
@@ -156,7 +164,8 @@ export default function Lpj() {
           <select className="u-select" style={{ width: 'auto' }} value={ta} onChange={(e) => { setTa(e.target.value); setPage(1); }} aria-label="Tahun akademik">
             {TA_OPTIONS.map((t) => <option key={t}>{t}</option>)}
           </select>
-          <button type="button" className="u-btn u-btn-soft" onClick={exportCsv}><Table2 size={15} /> Ekspor Rekap LPJ</button>
+          <button type="button" className="u-btn u-btn-soft" onClick={exportExcel}><Table2 size={15} /> Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Printer size={15} /> PDF</button>
         </div>
 
         <div className="u-scroll" style={{ marginTop: '1rem' }}>

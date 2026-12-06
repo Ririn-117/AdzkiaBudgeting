@@ -18,6 +18,15 @@ function sanitizeUser(row) {
   return safe;
 }
 
+function getAssignedRoles(db, userId, fallbackRole) {
+  const rows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY id ASC').all(userId);
+  const roles = rows.map((r) => r.role);
+  if (fallbackRole && !roles.includes(fallbackRole)) {
+    roles.unshift(fallbackRole);
+  }
+  return roles;
+}
+
 // POST /api/auth/login
 router.post('/login', (req, res) => {
   const { identifier, password, role } = req.body || {};
@@ -43,13 +52,16 @@ router.post('/login', (req, res) => {
       : 'Akun Anda belum aktif atau sedang dinonaktifkan.';
     return res.status(403).json({ message: msg });
   }
-  if (role && found.role !== role) {
+
+  const assignedRoles = getAssignedRoles(db, found.id, found.role);
+  if (role && !assignedRoles.includes(role)) {
     return res.status(403).json({ message: 'Peran yang dipilih tidak sesuai dengan akun Anda.' });
   }
+  const activeRole = role || assignedRoles[0] || found.role;
 
   const jti = crypto.randomUUID();
   const token = jwt.sign(
-    { sub: found.id, role: found.role, jti },
+    { sub: found.id, role: activeRole, jti },
     env.jwtSecret,
     { expiresIn: env.jwtExpiresIn }
   );
@@ -64,16 +76,54 @@ router.post('/login', (req, res) => {
   logAudit({
     userId: found.id,
     userName: found.name,
-    userRole: found.role,
+    userRole: activeRole,
     module: 'Autentikasi',
     action: 'login',
     title: 'Login berhasil',
-    detail: `Login sebagai ${found.role}`,
+    detail: `Login akun (${assignedRoles.join(', ')})`,
     ipAddress: ip,
     tone: 'sky',
   });
 
-  res.json({ token, user: sanitizeUser(found) });
+  res.json({ token, user: { ...sanitizeUser(found), role: activeRole, roles: assignedRoles } });
+});
+
+// POST /api/auth/select-role
+router.post('/select-role', requireAuth, (req, res) => {
+  const { role } = req.body || {};
+  if (!role) {
+    return res.status(400).json({ message: 'Silakan pilih peran yang ingin digunakan.' });
+  }
+
+  const db = getDb();
+  const assignedRoles = getAssignedRoles(db, req.user.id, req.user.role);
+  if (!assignedRoles.includes(role)) {
+    return res.status(403).json({ message: 'Peran tersebut tidak tersedia untuk akun Anda.' });
+  }
+
+  const jti = req.tokenJti || crypto.randomUUID();
+  const token = jwt.sign(
+    { sub: req.user.id, role, jti },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn }
+  );
+
+  logAudit({
+    userId: req.user.id,
+    userName: req.user.name,
+    userRole: role,
+    module: 'Autentikasi',
+    action: 'select_role',
+    title: `Memilih peran aktif: ${role}`,
+    detail: `Peran diizinkan: ${assignedRoles.join(', ')}`,
+    ipAddress: req.ip || '127.0.0.1',
+    tone: 'sky',
+  });
+
+  res.json({
+    token,
+    user: { ...req.user, role, roles: assignedRoles },
+  });
 });
 
 // POST /api/auth/register
@@ -133,6 +183,8 @@ router.post('/register', (req, res) => {
     INSERT INTO users (username, email, password_hash, name, role, unit_id, status)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(username, cleanEmail, hash, String(fullName).trim(), assignedRole, unitId, status);
+
+  db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(info.lastInsertRowid, assignedRole);
 
   createNotification({
     roleTarget: ROLES.ADMINISTRATOR,

@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Download, Eye, Info, Lightbulb, Printer, Search, ShieldCheck, TrendingUp, CheckCircle2, AlertCircle, GitCompare } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, ENTITIES, TREND, UNITS_MATRIX } from '../../data/wr2Data';
 import { BigPager, Segments, fmtJt, fmtM, sum } from '../../components/wr2/shared';
 import Modal from '../../components/ui/Modal';
@@ -31,9 +31,13 @@ export default function Wr2Laporan() {
   const tot = (k) => view.reduce((a, u) => a + u[k], 0);
   const parts = [{ value: ok.length, color: '#7a0c16' }, { value: queue.length, color: '#3f5a8a' }, { value: by('revisi').length, color: '#9bb5ee' }, { value: by('ditolak').length, color: '#b4121f' }];
   const maxTrend = Math.max(...TREND.map((t) => t[1]));
-  const exportCsv = () => {
-    downloadCsv('Laporan_Anggaran_Eksekutif.csv', [['Unit', 'Pagu Awal', 'Usulan Masuk', 'Disetujui WR II', 'Realisasi SP2D', 'Sisa Pagu', 'Serapan %'], ...UNITS_MATRIX.map((u) => [u.name, u.pagu, u.usul, u.setuju, u.real, u.pagu - u.setuju, ((u.real / u.pagu) * 100).toFixed(1)])]);
-    toast.push('Dokumen eksekutif diekspor ke CSV.');
+  const exportExcel = () => {
+    downloadExcel('Laporan_Anggaran_Eksekutif.xlsx', [['Unit', 'Pagu Awal', 'Usulan Masuk', 'Disetujui WR II', 'Realisasi SP2D', 'Sisa Pagu', 'Serapan %'], ...UNITS_MATRIX.map((u) => [u.name, u.pagu, u.usul, u.setuju, u.real, u.pagu - u.setuju, ((u.real / u.pagu) * 100).toFixed(1)])], 'Laporan_WR2');
+    toast.push('Dokumen eksekutif diekspor ke Excel (.xlsx).');
+  };
+  const exportPdf = () => {
+    downloadPdf('Laporan_Anggaran_Eksekutif.pdf', [['Unit', 'Pagu Awal', 'Usulan Masuk', 'Disetujui WR II', 'Realisasi SP2D', 'Sisa Pagu', 'Serapan %'], ...UNITS_MATRIX.map((u) => [u.name, formatRupiah(u.pagu), formatRupiah(u.usul), formatRupiah(u.setuju), formatRupiah(u.real), formatRupiah(u.pagu - u.setuju), `${((u.real / u.pagu) * 100).toFixed(1)}%`])], { title: 'Laporan & Evaluasi Anggaran WR II' });
+    toast.push('Dokumen eksekutif diekspor ke PDF (.pdf).');
   };
 
   return (
@@ -46,7 +50,8 @@ export default function Wr2Laporan() {
         <div className="u-ph-actions">
           <select className="u-select" style={{ width: 'auto' }} aria-label="Periode" defaultValue="genap" onChange={(e) => { if (e.target.value !== 'genap') { toast.push('Data semester ganjil belum tersedia (contoh).', 'error'); e.target.value = 'genap'; } }}><option value="genap">Semester Genap (2024/2025)</option><option value="ganjil">Semester Ganjil (2023/2024)</option></select>
           <button type="button" className="u-btn u-btn-navy" onClick={() => setCmp(true)}><GitCompare size={15} /> Bandingkan Periode</button>
-          <button type="button" className="u-btn u-btn-primary" onClick={exportCsv}><Download size={15} /> Unduh Dokumen Eksekutif</button>
+          <button type="button" className="u-btn u-btn-primary" onClick={exportExcel}><Download size={15} /> Excel (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
         </div>
       </header>
 

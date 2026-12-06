@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Download, Search } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, SBM_ROWS } from '../../data/bkpuData';
 import PageHeader from '../../components/ui/PageHeader';
 import { useToast } from '../../components/ui/Toast';
@@ -22,7 +22,8 @@ export default function PanduanSbm() {
         accent
         actions={<>
           <Link to={`${BASE}/verifikasi`} className="u-btn u-btn-outline"><ArrowLeft size={15} /> Kembali</Link>
-          <button type="button" className="u-btn u-btn-navy" onClick={() => { downloadCsv('Plafon_SBM_2025.csv', [['Kategori', 'Uraian', 'Satuan', 'Batas Tarif'], ...SBM_ROWS]); toast.push('Tabel plafon SBM diunduh (CSV).'); }}><Download size={15} /> Unduh Tabel Plafon</button>
+          <button type="button" className="u-btn u-btn-navy" onClick={() => { downloadExcel('Plafon_SBM_2025.xlsx', [['Kategori', 'Uraian', 'Satuan', 'Batas Tarif'], ...SBM_ROWS], 'Plafon_SBM'); toast.push('Tabel plafon SBM diunduh (Excel .xlsx).'); }}><Download size={15} /> Excel (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={() => { downloadPdf('Plafon_SBM_2025.pdf', [['Kategori', 'Uraian', 'Satuan', 'Batas Tarif'], ...SBM_ROWS.map((r) => [r[0], r[1], r[2], formatRupiah(r[3])])], { title: 'Panduan Standar Biaya Masukan (SBM) 2025' }); toast.push('Tabel plafon SBM diunduh (PDF).'); }}><Download size={15} /> PDF</button>
         </>}
       />
       <section className="card">

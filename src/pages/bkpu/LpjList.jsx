@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, CATS, LPJ_STAGE_META, TA } from '../../data/bkpuData';
 import { BigPager, sum, uniq } from '../../components/bkpu/shared';
 import { useToast } from '../../components/ui/Toast';
@@ -46,12 +46,19 @@ export default function LpjList({ initialTab = 'all' }) {
   const silpaRows = lpjs.filter((l) => l.silpa > 0);
 
   const setTab = (k) => { setParams(k === 'all' ? {} : { tab: k }); setPage(1); };
-  const exportCsv = () => {
-    downloadCsv('Rekapitulasi_LPJ.csv', [
+  const exportExcel = () => {
+    downloadExcel('Rekapitulasi_LPJ.xlsx', [
       ['No. LPJ', 'Unit', 'Kegiatan', 'Ref', 'Pagu', 'Realisasi', 'Silpa', 'Status'],
       ...rows.map((l) => [l.id, l.unit, l.title, l.ref, l.pagu, l.real, l.silpa, LPJ_STAGE_META[l.stage].label]),
-    ]);
-    toast.push(`${rows.length} LPJ diekspor ke CSV.`);
+    ], 'Rekapitulasi_LPJ');
+    toast.push(`${rows.length} LPJ diekspor ke Excel (.xlsx).`);
+  };
+  const exportPdf = () => {
+    downloadPdf('Rekapitulasi_LPJ.pdf', [
+      ['No. LPJ', 'Unit', 'Kegiatan', 'Ref', 'Pagu', 'Realisasi', 'Silpa', 'Status'],
+      ...rows.map((l) => [l.id, l.unit, l.title, l.ref, formatRupiah(l.pagu), formatRupiah(l.real), formatRupiah(l.silpa), LPJ_STAGE_META[l.stage].label]),
+    ], { title: 'Rekapitulasi Laporan Pertanggungjawaban (LPJ)' });
+    toast.push(`${rows.length} LPJ diekspor ke PDF (.pdf).`);
   };
 
   return (
@@ -72,7 +79,8 @@ export default function LpjList({ initialTab = 'all' }) {
         </div>
         <div className="u-ph-actions">
           <Link to={`${BASE}/panduan-sbm`} className="u-btn u-btn-soft"><BookOpen size={15} /> Panduan Audit Kuitansi</Link>
-          <button type="button" className="u-btn u-btn-primary" onClick={exportCsv}><Download size={15} /> Ekspor Rekapitulasi LPJ</button>
+          <button type="button" className="u-btn u-btn-primary" onClick={exportExcel}><Download size={15} /> Ekspor Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> Ekspor PDF</button>
         </div>
       </header>
 

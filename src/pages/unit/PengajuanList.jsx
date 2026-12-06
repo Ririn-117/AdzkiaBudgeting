@@ -6,7 +6,7 @@ import {
   Pencil, RotateCcw, Route, Search, ShieldCheck, Trash2, X, AlertCircle, BadgeCheck, FilePen, UserRound,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import {
   BASE, CATEGORY_OPTIONS, DEFAULT_TA, SUBMISSIONS, SUBMISSION_STATUS, TA_OPTIONS,
 } from '../../data/unitData';
@@ -131,13 +131,31 @@ export default function PengajuanList() {
     setPage(1);
   };
 
-  const exportCsv = () => {
+  const buildExportRows = () => {
     const source = selected.length ? rows.filter((r) => selected.includes(r.id)) : filtered;
-    downloadCsv('Daftar_Pengajuan_RKAT.csv', [
-      ['No. Usulan', 'Tanggal', 'Program Kerja', 'PIC', 'Kategori', 'Sumber Dana', 'Total RAB', 'Status'],
-      ...source.map((r) => [r.id, r.date, r.title, r.pic, r.category, r.source, r.total, SUBMISSION_STATUS[r.status].label]),
-    ]);
-    toast.push(`${source.length} usulan diekspor ke CSV.`);
+    return {
+      count: source.length,
+      data: [
+        ['No. Usulan', 'Tanggal', 'Program Kerja', 'PIC', 'Kategori', 'Sumber Dana', 'Total RAB', 'Status'],
+        ...source.map((r) => [r.id, r.date, r.title, r.pic, r.category, r.source, r.total, SUBMISSION_STATUS[r.status]?.label || r.status]),
+      ],
+      pdfData: [
+        ['No. Usulan', 'Tanggal', 'Program Kerja', 'PIC', 'Kategori', 'Sumber Dana', 'Total RAB', 'Status'],
+        ...source.map((r) => [r.id, r.date, r.title, r.pic, r.category, r.source, formatRupiah(r.total), SUBMISSION_STATUS[r.status]?.label || r.status]),
+      ],
+    };
+  };
+
+  const exportExcel = () => {
+    const { count, data } = buildExportRows();
+    downloadExcel('Daftar_Pengajuan_RKAT.xlsx', data, 'Pengajuan_RKAT');
+    toast.push(`${count} usulan diekspor ke Excel (.xlsx).`);
+  };
+
+  const exportPdf = () => {
+    const { count, pdfData } = buildExportRows();
+    downloadPdf('Daftar_Pengajuan_RKAT.pdf', pdfData, { title: 'Daftar Pengajuan Anggaran RKAT' });
+    toast.push(`${count} usulan diekspor ke PDF (.pdf).`);
   };
 
   const confirmDelete = async () => {
@@ -257,7 +275,8 @@ export default function PengajuanList() {
             {CATEGORY_OPTIONS.map((c) => <option key={c}>{c}</option>)}
           </select>
           <button type="button" className="u-btn u-btn-soft" onClick={reset}><RotateCcw size={15} /> Reset</button>
-          <button type="button" className="u-btn u-btn-navy" onClick={exportCsv}><Download size={15} /> Ekspor</button>
+          <button type="button" className="u-btn u-btn-navy" onClick={exportExcel}><Download size={15} /> Excel</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><FileText size={15} /> PDF</button>
         </div>
         <div className="u-chips">
           <span>Filter Aktif:</span>

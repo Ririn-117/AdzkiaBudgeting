@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Banknote, CheckCircle2, ClipboardList, Download, Eye, FileCheck2, FileText, PiggyBank, Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
 import { KPI, LEDGER, MON_BY_UNIT, MON_FILTERS, STATUS_DOCS } from '../../data/rektorData';
 import PageHeader from '../../components/ui/PageHeader';
@@ -33,12 +33,12 @@ export default function MonitoringAnggaran() {
 
   const max = 500_000_000;
 
-  const exportCsv = () => {
-    downloadCsv('Monitoring_Anggaran_Konsolidasi.csv', [
+  const exportExcel = () => {
+    downloadExcel('Monitoring_Anggaran_Konsolidasi.xlsx', [
       ['Kode', 'Unit', 'Kegiatan', 'Ketua', 'Pilar', 'Diajukan', 'Disetujui WR II', 'Kas Dicairkan', 'LPJ Sah', 'Sisa Anggaran', 'Status'],
       ...rows.map((r) => [r.id, r.unit, r.title, r.ketua, r.pilar, r.diajukan, r.disetujui, r.kas, r.lpj, r.sisa, r.status]),
-    ]);
-    toast.push('Laporan konsolidasi diekspor (CSV, dapat dibuka di Excel).');
+    ], 'Monitoring_Anggaran');
+    toast.push('Laporan konsolidasi diekspor ke Excel (.xlsx).');
   };
   const printRecap = () => {
     exportReportPdf({
@@ -62,7 +62,7 @@ export default function MonitoringAnggaran() {
         badge={<ReadOnlyTag>Audit & Oversight Dashboard • Rektorat</ReadOnlyTag>}
         actions={
           <>
-            <button type="button" className="u-btn u-btn-outline" onClick={exportCsv}><Download size={15} /> Unduh Laporan Konsolidasi (Excel)</button>
+            <button type="button" className="u-btn u-btn-outline" onClick={exportExcel}><Download size={15} /> Unduh Laporan Konsolidasi (.xlsx)</button>
             <button type="button" className="u-btn u-btn-primary" onClick={printRecap}><Printer size={15} /> Cetak Rekap Audit</button>
           </>
         }

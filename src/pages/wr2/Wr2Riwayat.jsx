@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Ban, BookOpen, CheckCircle2, Download, Eye, FileText, Gavel, Printer, QrCode, RotateCcw, Search, Timer } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, RESULT } from '../../data/wr2Data';
 import { BigPager, sum, uniq } from '../../components/wr2/shared';
 import Modal from '../../components/ui/Modal';
@@ -36,9 +36,13 @@ export default function Wr2Riwayat() {
   const cur = Math.min(page, pageCount);
   const view = rows.slice((cur - 1) * PAGE, cur * PAGE);
   const ok = decided.filter((s) => s.stage === 'disetujui');
-  const exportCsv = () => {
-    downloadCsv('Log_Otorisasi_WR2.csv', [['No. Usulan', 'No. SK', 'Unit', 'Kegiatan', 'Nilai', 'Hasil', 'Waktu', 'Catatan'], ...rows.map((s) => [s.id, s.sk ?? '-', s.unit, s.title, s.amount, RESULT[s.result].label, s.decidedAt, s.note])]);
-    toast.push(`${rows.length} log diekspor ke CSV.`);
+  const exportExcel = () => {
+    downloadExcel('Log_Otorisasi_WR2.xlsx', [['No. Usulan', 'No. SK', 'Unit', 'Kegiatan', 'Nilai', 'Hasil', 'Waktu', 'Catatan'], ...rows.map((s) => [s.id, s.sk ?? '-', s.unit, s.title, s.amount, RESULT[s.result].label, s.decidedAt, s.note])], 'Log_WR2');
+    toast.push(`${rows.length} log diekspor ke Excel (.xlsx).`);
+  };
+  const exportPdf = () => {
+    downloadPdf('Log_Otorisasi_WR2.pdf', [['No. Usulan', 'No. SK', 'Unit', 'Kegiatan', 'Nilai', 'Hasil', 'Waktu', 'Catatan'], ...rows.map((s) => [s.id, s.sk ?? '-', s.unit, s.title, formatRupiah(s.amount), RESULT[s.result].label, s.decidedAt, s.note])], { title: 'Riwayat Keputusan & Otorisasi WR II' });
+    toast.push(`${rows.length} log diekspor ke PDF (.pdf).`);
   };
 
   return (
@@ -50,8 +54,8 @@ export default function Wr2Riwayat() {
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}><span className="u-badge u-badge-sky">AUDIT TRAIL SAH</span> Rekam jejak resmi keputusan pengesahan SK otorisasi belanja, disposisi revisi, dan penolakan anggaran Universitas Adzkia Padang berbasis tata kelola kepatuhan RKAT.</p>
         </div>
         <div className="u-ph-actions">
-          <button type="button" className="u-btn u-btn-soft" onClick={() => window.print()}><BookOpen size={15} /> Cetak Buku Register</button>
-          <button type="button" className="u-btn u-btn-primary" onClick={exportCsv}><Download size={15} /> Ekspor Log Otorisasi</button>
+          <button type="button" className="u-btn u-btn-soft" onClick={exportPdf}><BookOpen size={15} /> Ekspor PDF</button>
+          <button type="button" className="u-btn u-btn-primary" onClick={exportExcel}><Download size={15} /> Ekspor Excel</button>
         </div>
       </header>
 

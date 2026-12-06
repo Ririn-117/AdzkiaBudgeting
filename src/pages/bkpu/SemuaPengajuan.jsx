@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE, CATS, STAGE_META, TA } from '../../data/bkpuData';
 import { BigPager, sum, uniq } from '../../components/bkpu/shared';
 import PageHeader from '../../components/ui/PageHeader';
@@ -72,12 +72,19 @@ export default function SemuaPengajuan() {
   const view = rows.slice((current - 1) * size, current * size);
   const reset = () => { setQ(''); setStage(''); setUnit(''); setNominal(''); setCat(''); setPage(1); };
 
-  const exportCsv = () => {
-    downloadCsv('Rekap_Pengajuan_BKPU.csv', [
+  const exportExcel = () => {
+    downloadExcel('Rekap_Pengajuan_BKPU.xlsx', [
       ['No. Usulan', 'Tanggal', 'Unit', 'Program', 'PIC', 'Plafon', 'Status'],
       ...rows.map((s) => [s.id, s.date, s.unit, s.title, s.pic, s.amount, STAGE_META[s.stage].label]),
-    ]);
-    toast.push(`${rows.length} usulan diekspor ke CSV.`);
+    ], 'Rekap_Pengajuan');
+    toast.push(`${rows.length} usulan diekspor ke Excel (.xlsx).`);
+  };
+  const exportPdf = () => {
+    downloadPdf('Rekap_Pengajuan_BKPU.pdf', [
+      ['No. Usulan', 'Tanggal', 'Unit', 'Program', 'PIC', 'Plafon', 'Status'],
+      ...rows.map((s) => [s.id, s.date, s.unit, s.title, s.pic, formatRupiah(s.amount), STAGE_META[s.stage].label]),
+    ], { title: 'Rekap Semua Pengajuan Anggaran BKPU' });
+    toast.push(`${rows.length} usulan diekspor ke PDF (.pdf).`);
   };
 
   const tabs = [['all', 'Semua Usulan'], ['antrean', 'Antrean BKPU'], ['wr2', 'Lolos ke WR II'], ['perbaikan', 'Perlu Perbaikan']];
@@ -90,7 +97,8 @@ export default function SemuaPengajuan() {
         subtitle="Monitoring dan penelusuran seluruh siklus usulan belanja unit kerja, fakultas, dan lembaga se-Universitas Adzkia."
         actions={<>
           <button type="button" className="u-btn u-btn-soft" onClick={() => setAdv((v) => !v)}><SlidersHorizontal size={15} /> Filter Lanjutan</button>
-          <button type="button" className="u-btn u-btn-navy" onClick={exportCsv}><Download size={15} /> Unduh Rekap Excel</button>
+          <button type="button" className="u-btn u-btn-navy" onClick={exportExcel}><Download size={15} /> Excel (.xlsx)</button>
+          <button type="button" className="u-btn u-btn-outline" onClick={exportPdf}><Download size={15} /> PDF</button>
         </>}
       />
 

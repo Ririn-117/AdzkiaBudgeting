@@ -114,7 +114,8 @@ router.get('/:idOrCode', requireAuth, (req, res) => {
 
 // POST /api/submissions
 router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
-  const { title, category, pic, source, start_date, end_date, background, items = [], submit = false, period_id } = req.body || {};
+  const { title, category, pic, source, start_date, end_date, background, items = [], submit: submitFlag = false, submitNow = false, period_id } = req.body || {};
+  const submit = Boolean(submitFlag || submitNow);
   if (!title || !category || !pic) {
     return res.status(400).json({ message: 'Nama kegiatan, kategori, dan penanggung jawab wajib diisi.' });
   }

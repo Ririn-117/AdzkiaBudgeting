@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { formatRupiah } from '../../utils/format';
-import { downloadCsv } from '../../utils/csv';
+import RevealAmount from '../../components/ui/RevealAmount';
+import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
 import {
   EWS, FLOW, KPI, PERIOD, PILLARS, REKTOR_BASE, REKTOR_PROFILE,
@@ -89,12 +90,12 @@ export default function RektorDashboard() {
   };
 
   const exportData = () => {
-    downloadCsv('Data_Konsolidasi_E-Budgeting.csv', [
+    downloadExcel('Data_Konsolidasi_E-Budgeting.xlsx', [
       ['Unit / Satker', 'Kode', 'Pagu Dialokasikan', 'Anggaran Disetujui', 'Rasio (%)', 'Status'],
       ...unitRows.map((u) => [u.name, u.note, u.pagu, u.disetujui, u.daya, u.status]),
       ['Total Universitas', '-', totalPagu, totalDisetujui, stats?.serapanPersen || 0, 'Terkonsolidasi'],
-    ]);
-    toast.push('Data konsolidasi diekspor (CSV, dapat dibuka di Excel).');
+    ], 'Konsolidasi');
+    toast.push('Data konsolidasi diekspor ke Excel (.xlsx).');
   };
 
   return (
@@ -129,7 +130,7 @@ export default function RektorDashboard() {
           </p>
           <div className="rk-hero-actions">
             <button type="button" className="u-btn u-btn-primary" onClick={exportPdf}><Printer size={15} /> Cetak Ringkasan Eksekutif (PDF)</button>
-            <button type="button" className="u-btn u-btn-outline" onClick={exportData}><Download size={15} /> Ekspor Data Konsolidasi (.csv)</button>
+            <button type="button" className="u-btn u-btn-outline" onClick={exportData}><Download size={15} /> Ekspor Data Konsolidasi (.xlsx)</button>
           </div>
           <div className="rk-hero-meta">
             <span><Landmark size={13} /> Total Unit Terdata: {unitRows.length} Satuan Kerja</span>
@@ -139,7 +140,7 @@ export default function RektorDashboard() {
         </div>
         <aside className="rk-hero-card">
           <span>Total Pagu Universitas</span>
-          <strong>{formatRupiah(totalPagu)}</strong>
+          <strong><RevealAmount value={totalPagu} /></strong>
           <small>Akumulasi pagu dialokasikan pada seluruh unit kerja aktif dari backend.</small>
           <em className="pill">Serapan kas {pct(stats?.serapanPersen || 0)}%</em>
         </aside>
@@ -147,19 +148,19 @@ export default function RektorDashboard() {
 
       {/* KPI */}
       <section className="u-sum-grid">
-        <SummaryCard tone="navy" label="1. Total Usulan RKAT" icon={FileText} value={formatRupiah(totalDiajukan)} sub={`Dari Pagu ${formatRupiah(totalPagu)}`}>
+        <SummaryCard tone="navy" label="1. Total Usulan RKAT" icon={FileText} value={<RevealAmount value={totalDiajukan} />} sub={<>Dari Pagu <RevealAmount value={totalPagu} /></>}>
           <p className="rk-kpi-def">Total nilai usulan non-draft yang diajukan seluruh unit kerja di sistem.</p>
         </SummaryCard>
-        <SummaryCard tone="slate" label="2. Anggaran Disetujui" icon={FileCheck2} value={formatRupiah(totalDisetujui)} sub={`Lolos Verifikasi: ${disetujuiPct.replace('.', ',')}%`}>
+        <SummaryCard tone="slate" label="2. Anggaran Disetujui" icon={FileCheck2} value={<RevealAmount value={totalDisetujui} />} sub={`Lolos Verifikasi: ${disetujuiPct.replace('.', ',')}%`}>
           <p className="rk-kpi-def">Pagu resmi yang disahkan WR II sebagai batas maksimal plafon pengeluaran.</p>
         </SummaryCard>
-        <SummaryCard tone="blue" label="3. Kas Dicairkan (SP2D)" icon={Wallet} value={formatRupiah(totalDicairkan)} sub={`${kasPct.replace('.', ',')}% dari Pagu Disetujui`}>
+        <SummaryCard tone="blue" label="3. Kas Dicairkan (SP2D)" icon={Wallet} value={<RevealAmount value={totalDicairkan} />} sub={`${kasPct.replace('.', ',')}% dari Pagu Disetujui`}>
           <p className="rk-kpi-def">Likuiditas kas riil yang telah dicairkan Yayasan melalui proses pencairan.</p>
         </SummaryCard>
-        <SummaryCard tone="green" label="4. Realisasi Sah (LPJ)" icon={CircleDollarSign} value={formatRupiah(totalRealisasiLpj)} sub={`${lpjPct.replace('.', ',')}% dari Kas Dicairkan`}>
+        <SummaryCard tone="green" label="4. Realisasi Sah (LPJ)" icon={CircleDollarSign} value={<RevealAmount value={totalRealisasiLpj} />} sub={`${lpjPct.replace('.', ',')}% dari Kas Dicairkan`}>
           <p className="rk-kpi-def">Nilai realisasi belanja pada LPJ yang telah disahkan BKPU.</p>
         </SummaryCard>
-        <SummaryCard tone="maroon" label="5. Sisa Pagu Disetujui" icon={PiggyBank} value={formatRupiah(sisaPagu)} sub={`${sisaPct.replace('.', ',')}% Belum Dicairkan`}>
+        <SummaryCard tone="maroon" label="5. Sisa Pagu Disetujui" icon={PiggyBank} value={<RevealAmount value={sisaPagu} />} sub={`${sisaPct.replace('.', ',')}% Belum Dicairkan`}>
           <p className="rk-kpi-def">Selisih pagu disetujui yang belum dicairkan ke unit kerja.</p>
         </SummaryCard>
       </section>
