@@ -77,7 +77,7 @@ export default function RektorNotifikasi() {
         }
       />
 
-      <div className="rk-grid-main">
+      <div>
         <div className="rk-stack-col">
           <section className="card">
             <div className="u-tabs" role="tablist">
@@ -157,39 +157,6 @@ export default function RektorNotifikasi() {
 
           <p className="rk-count-line">Menampilkan {visible.length} dari {items.length} catatan peringatan resmi</p>
         </div>
-
-        <aside className="rk-stack-col">
-          <div className="rk-sync">
-            <BadgeCheck size={22} />
-            <div><span>INTEGRITAS KAS YAYASAN</span><strong>100% SINKRON</strong><span>Rekonsiliasi BSI & SIMKEU Valid</span></div>
-          </div>
-
-          <section className="card rk-side-card">
-            <h3>Saluran Diseminasi Pimpinan</h3>
-            <p className="rk-cap" style={{ marginBottom: '0.8rem' }}>Pusat peringatan terintegrasi otomatis mengirimkan rangkuman eksekutif pagi setiap hari kerja.</p>
-            <div className="rk-kv"><span><Mail size={13} style={{ verticalAlign: '-2px' }} /> Email SSO Rektorat</span><b>{NOTIF_SIDE.email}</b></div>
-            <div className="rk-kv"><span><MessageCircle size={13} style={{ verticalAlign: '-2px' }} /> WhatsApp Pimpinan</span><b>{NOTIF_SIDE.whatsapp}</b></div>
-            <div className="rk-kv"><span>Jadwal Digest Harian</span><b>Pukul {NOTIF_SIDE.digest}</b></div>
-            <button type="button" className="u-btn u-btn-soft u-btn-block" style={{ marginTop: '0.8rem' }} onClick={() => setPrefsOpen(true)}>Ubah Konfigurasi Notifikasi</button>
-          </section>
-
-          <section className="card rk-side-card">
-            <h3>Beban Pengawasan Saat Ini</h3>
-            {NOTIF_SIDE.beban.map((b) => <div key={b.label} className="rk-kv"><span>{b.label}</span><b>{b.value}</b></div>)}
-            <div className="rk-kv"><span>Belum dibaca</span><b>{unread}</b></div>
-            <p className="rk-cap" style={{ marginTop: '0.6rem' }}>Integritas kas terjamin. Tidak ada saldo program yang defisit maupun pengeluaran di luar pagu yang telah disahkan senat.</p>
-          </section>
-
-          <section className="card rk-side-card">
-            <h3>Kontak Penting Keuangan</h3>
-            {NOTIF_SIDE.kontak.map((k) => (
-              <div key={k.name} className="rk-contact">
-                <span className="ic"><UserRound size={16} /></span>
-                <div><strong>{k.name}</strong><span>{k.role}</span></div>
-              </div>
-            ))}
-          </section>
-        </aside>
       </div>
 
       <Modal

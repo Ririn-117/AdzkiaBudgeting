@@ -82,7 +82,7 @@ export default function BkpuNotifikasi() {
         </div>
       </header>
 
-      <div className="bk-two">
+      <div>
         <div className="bk-col">
           <section className="card bk-notif-bar">
             <div className="u-tabs" role="tablist">
@@ -147,43 +147,6 @@ export default function BkpuNotifikasi() {
             </section>
           ))}
         </div>
-
-        <aside className="bk-col">
-          <section className="card">
-            <div className="bk-sec-head tight"><h2><Timer size={20} /> Beban SLA Hari Ini</h2><span className="u-badge u-badge-sky">Maks 3 Hari</span></div>
-            <div className="bk-sla-load">
-              <div><span>USULAN AKTIF DITELAAH</span><p><b>{queue.length}</b> Pengajuan</p></div>
-              <Donut percent={queue.length ? (crit / queue.length) * 100 : 0} size={76} stroke={9} color="#b4121f"><b style={{ fontSize: '0.78rem' }}>{crit} Kritis</b></Donut>
-            </div>
-            <ul className="bk-legend wide">
-              <li><i className="red" /> Mendekati Batas (kurang dari 6 jam) <b className="red">{crit} Usulan</b></li>
-              <li><i className="navy" /> Dalam Batas Wajar (Hari 1-2) <b className="blue">{queue.length - crit} Usulan</b></li>
-              <li><i className="red" /> Antrean Verifikasi LPJ <b>{lpjQueue.length} Berkas</b></li>
-            </ul>
-            <Link to={`${BASE}/sla`} className="u-btn u-btn-soft u-btn-block">Lihat Matriks SLA Lengkap <ArrowRight size={14} /></Link>
-          </section>
-
-          <section className="card">
-            <div className="bk-sec-head tight"><h2><Radio size={20} /> Saluran Pengingat</h2><span className="u-hint">Realtime</span></div>
-            <p className="u-hint">Notifikasi sistem disinkronkan secara otomatis ke saluran resmi verifikator.</p>
-            <div className="bk-channels">
-              {[['email', Mail, 'Email SSO Kampus', 'a.zaky@adzkia.ac.id'], ['telegram', Send, 'Telegram Bot BKPU', '@AdzkiaFinBot'], ['wa', MessageSquare, 'WhatsApp Gateway', 'Server Rektorat (Notif Cepat)']].map(([k, Icon, name, sub]) => (
-                <div key={k}><span className="bk-ico blue"><Icon size={18} /></span><div><b>{name}</b><small>{sub}</small></div><span className={`u-badge ${channels[k] ? 'u-badge-green' : 'u-badge-gray'}`}>{channels[k] ? 'Aktif' : 'Nonaktif'}</span><Toggle checked={channels[k]} onChange={(v) => setChannels({ ...channels, [k]: v })} label={name} /></div>
-              ))}
-            </div>
-          </section>
-
-          <section className="card">
-            <h2 className="u-h2"><UserCheck size={20} /> Klarifikasi Dokumen Cepat</h2>
-            <p className="u-hint">Hubungi penanggung jawab pengajuan secara langsung untuk percepatan konfirmasi berkas revisi.</p>
-            <ul className="bk-contacts">
-              {CONTACTS.map(([init, name, sub]) => (
-                <li key={name}><span className="bk-avatar">{init}</span><div><b>{name}</b><small>{sub}</small></div><button type="button" className="u-iconbtn" aria-label={`Kirim pesan ke ${name}`} onClick={() => toast.push(`Pesan klarifikasi dikirim ke ${name} (simulasi).`)}><MessageSquare size={17} /></button></li>
-              ))}
-            </ul>
-            <p className="bk-note-box"><Lock size={15} /> Jam respon klarifikasi resmi unit kerja: Senin - Jumat (08.00 - 16.00 WIB).</p>
-          </section>
-        </aside>
       </div>
 
       <DisposisiModal open={Boolean(dispose)} onClose={() => setDispose(null)} refs={dispose ? [dispose] : []} />

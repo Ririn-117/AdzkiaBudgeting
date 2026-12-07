@@ -53,14 +53,7 @@ export default function YayasanSidebar({ open, onClose, onLogout }) {
                   <Icon size={18} />
                   <span>{label}</span>
                   {badge && badges[badge] > 0 && (
-                    <b
-                      className="nav-badge"
-                      style={{
-                        background: badge === 'pending' ? '#b91c1c' : '#3b82f6',
-                      }}
-                    >
-                      {badges[badge]}
-                    </b>
+                    <b className="nav-badge">{badges[badge]}</b>
                   )}
                 </NavLink>
               ))}
