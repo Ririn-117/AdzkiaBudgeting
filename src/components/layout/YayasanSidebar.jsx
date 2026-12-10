@@ -5,6 +5,7 @@ import { YAYASAN_MENU } from '../../constants/yayasanMenu';
 import { LOGO_SRC } from '../../config/appConfig';
 import { useYayasan } from '../../context/YayasanContext';
 import { YAYASAN } from '../../data/yayasanData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function YayasanSidebar({ open, onClose, onLogout }) {
   const { unreadNotifCount } = useYayasan();
@@ -63,7 +64,7 @@ export default function YayasanSidebar({ open, onClose, onLogout }) {
 
         <div className="yys-sidebar-user">
           <div className="yys-user-profile-row">
-            <div
+            <UserAvatar
               className="avatar"
               style={{
                 background: '#450a0a',
@@ -73,7 +74,7 @@ export default function YayasanSidebar({ open, onClose, onLogout }) {
               }}
             >
               <User size={20} />
-            </div>
+            </UserAvatar>
             <div>
               <strong className="yys-user-name">{YAYASAN.short}</strong>
               <span className="yys-user-role">{YAYASAN.position}</span>

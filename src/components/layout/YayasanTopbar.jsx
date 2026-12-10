@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Calendar, Menu, User } from 'lucide-react';
 import { YAYASAN } from '../../data/yayasanData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function YayasanTopbar({ onMenuClick }) {
   return (
@@ -20,7 +21,7 @@ export default function YayasanTopbar({ onMenuClick }) {
       <div className="topbar-spacer" />
 
       <div className="user-chip">
-        <div
+        <UserAvatar
           className="avatar"
           style={{
             background: '#450a0a',
@@ -30,7 +31,7 @@ export default function YayasanTopbar({ onMenuClick }) {
           }}
         >
           <User size={18} />
-        </div>
+        </UserAvatar>
         <div className="user-meta" style={{ textAlign: 'left' }}>
           <strong style={{ fontSize: '0.82rem' }}>{YAYASAN.name}</strong>
           <span style={{ fontSize: '0.72rem', color: '#64748b' }}>

@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { ChevronRight, Menu, ShieldCheck } from 'lucide-react';
 import { ROLE_LABELS } from '../../constants/roles';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function AdminTopbar({ user, onMenuClick }) {
   const initial = (user?.name ?? 'A').trim()[0]?.toUpperCase();
@@ -16,7 +17,7 @@ export default function AdminTopbar({ user, onMenuClick }) {
       <div className="topbar-spacer" />
       <div className="role-chip">Status: <strong>Aktif & Sinkron</strong></div>
       <div className="user-chip">
-        <div className="avatar">{initial}</div>
+        <UserAvatar className="avatar">{initial}</UserAvatar>
         <div className="user-meta"><strong>{user?.name ?? 'Administrator'}</strong><span>{ROLE_LABELS[user?.role] ?? 'Administrator'}</span></div>
       </div>
     </header>

@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { CalendarDays, Landmark, LogOut, ShieldCheck, X } from 'lucide-react';
 import { ADMIN_MENU } from '../../constants/adminMenu';
 import { LOGO_SRC } from '../../config/appConfig';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function AdminSidebar({ user, open, onClose, onLogout }) {
   return (
@@ -45,7 +46,7 @@ export default function AdminSidebar({ user, open, onClose, onLogout }) {
 
         <div className="sidebar-user">
           <div className="sidebar-user-top">
-            <div className="avatar">{(user?.name ?? 'A').trim()[0]?.toUpperCase()}</div>
+            <UserAvatar className="avatar">{(user?.name ?? 'A').trim()[0]?.toUpperCase()}</UserAvatar>
             <div><strong>{user?.name ?? 'Administrator'}</strong><span>Super Admin Tier 1</span></div>
           </div>
           <div className="sidebar-user-bottom">

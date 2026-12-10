@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { ChevronRight, Eye, Menu, ShieldCheck } from 'lucide-react';
 import { PERIOD, REKTOR_PROFILE } from '../../data/rektorData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function RektorTopbar({ user, onMenuClick }) {
   const name = user?.name && user.name !== 'Rektor' ? user.name : REKTOR_PROFILE.name;
@@ -21,7 +22,7 @@ export default function RektorTopbar({ user, onMenuClick }) {
       </div>
       <div className="role-chip"><Eye size={14} /> Mode: <strong>Read-Only</strong></div>
       <div className="user-chip">
-        <div className="avatar">{initial}</div>
+        <UserAvatar className="avatar">{initial}</UserAvatar>
         <div className="user-meta"><strong>{name}</strong><span>{REKTOR_PROFILE.title}</span></div>
       </div>
     </header>

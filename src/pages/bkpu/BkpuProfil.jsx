@@ -8,6 +8,7 @@ import { BKPU_PROFILE } from '../../data/bkpuData';
 import { Toggle } from '../../components/bkpu/shared';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../context/AuthContext';
 import {
   changePasswordRequest,
   fetchSessionsRequest,
@@ -44,6 +45,7 @@ function mapSession(s) {
 
 export default function BkpuProfil() {
   const toast = useToast();
+  const { updateUser } = useAuth();
   const photoRef = useRef(null);
   const parafRef = useRef(null);
   const [tab, setTab] = useState('bio');
@@ -139,6 +141,7 @@ export default function BkpuProfil() {
       if (type === 'photo') {
         const res = await uploadProfilePhotoRequest(f);
         setter(res?.photo_url || URL.createObjectURL(f));
+        if (res?.photo_url) updateUser({ photo_url: res.photo_url });
       } else {
         const res = await uploadProfileSignatureRequest(f);
         setter(res?.signature_url || URL.createObjectURL(f));

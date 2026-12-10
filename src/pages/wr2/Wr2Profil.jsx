@@ -5,6 +5,7 @@ import { WR2 } from '../../data/wr2Data';
 import { Toggle } from '../../components/wr2/shared';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../context/AuthContext';
 import {
   changePasswordRequest,
   fetchSessionsRequest,
@@ -31,6 +32,7 @@ function mapSession(s) {
 
 export default function Wr2Profil() {
   const toast = useToast();
+  const { updateUser } = useAuth();
   const photoRef = useRef(null);
   const sigRef = useRef(null);
   const [tab, setTab] = useState('bio');
@@ -124,6 +126,7 @@ export default function Wr2Profil() {
       if (type === 'photo') {
         const res = await uploadProfilePhotoRequest(f);
         setter(res?.photo_url || URL.createObjectURL(f));
+        if (res?.photo_url) updateUser({ photo_url: res.photo_url });
       } else {
         const res = await uploadProfileSignatureRequest(f);
         setter(res?.signature_url || URL.createObjectURL(f));

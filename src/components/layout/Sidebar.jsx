@@ -6,6 +6,7 @@ import { ROLE_LABELS } from '../../constants/roles';
 import { LOGO_SRC } from '../../config/appConfig';
 import { PERIOD, PROFILE } from '../../data/unitDummy';
 import { useNotifications } from '../../context/NotificationContext';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function Sidebar({ user, open, onClose, onLogout }) {
   const { unreadCount } = useNotifications();
@@ -71,7 +72,7 @@ export default function Sidebar({ user, open, onClose, onLogout }) {
 
         <div className="sidebar-user">
           <div className="sidebar-user-top">
-            <div className="avatar">{(user?.name ?? '?').trim()[0]?.toUpperCase()}</div>
+            <UserAvatar className="avatar">{(user?.name ?? '?').trim()[0]?.toUpperCase()}</UserAvatar>
             <div>
               <strong>{user?.name}</strong>
               <span>{PROFILE.position}</span>
