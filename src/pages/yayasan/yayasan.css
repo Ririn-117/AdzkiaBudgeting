@@ -620,14 +620,14 @@
 /* ===== TWO COLUMNS AREA (DASHBOARD) ===== */
 .yys-bottom-grid {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 1.1rem;
   align-items: start;
 }
 
 @media (min-width: 1200px) {
   .yys-bottom-grid {
-    grid-template-columns: 1fr 370px;
+    grid-template-columns: minmax(0, 1fr) 370px;
   }
 }
 
@@ -1155,7 +1155,7 @@
 /* ===== DETAIL LEMBAR KEPUTUSAN ===== */
 .yys-detail-grid {
   display: grid;
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 1.25rem;
   align-items: start;
 }
@@ -1572,7 +1572,7 @@
 /* ===== MONITORING KHUSUS (MATRIKS + DONUT + KONSOLIDASI) ===== */
 .yys-monitoring-split {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 1.1rem;
   align-items: start;
 }
@@ -2050,7 +2050,7 @@
 /* ===== NOTIFIKASI LAYOUT & CARDS ===== */
 .yys-notif-layout {
   display: grid;
-  grid-template-columns: 1fr 350px;
+  grid-template-columns: minmax(0, 1fr) 350px;
   gap: 1.25rem;
   align-items: start;
 }
