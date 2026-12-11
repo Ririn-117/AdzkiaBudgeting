@@ -1,3 +1,4 @@
+import submissionImportRoutes from './submission-import.routes.js';
 import { CATEGORIES } from '../utils/financeRules.js';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import fs from 'fs';
@@ -14,6 +15,7 @@ const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse/lib/pdf-parse.js');
 
 const router = Router();
+router.use('/pengajuan', submissionImportRoutes);
 
 function parsePdfLinesToRows(text = '') {
   const lines = String(text)
@@ -213,6 +215,7 @@ router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
   }
 
   const parsedRows = JSON.parse(imp.parsed_rows_json || '[]');
+  if (!Array.isArray(parsedRows)) return res.status(400).json({ message: 'Gunakan konfirmasi Import Pengajuan lengkap untuk berkas ini.' });
   const validRows = parsedRows.filter((r) => r.level === 'valid');
   if (validRows.length === 0) {
     return res.status(400).json({ message: 'Tidak ada baris valid untuk diimpor.' });
@@ -222,7 +225,7 @@ router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
 
   if (!CATEGORIES.includes(category)) return res.status(400).json({message:'Kategori tidak valid.'});
   if (req.user.role===ROLES.UNIT_PRODI && (!req.user.unit_id || imp.unit_id!==req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
-  if (submission_id) { const target=db.prepare('SELECT * FROM submissions WHERE id=?').get(submission_id); if (!target || target.funding_source!=='pagu' || target.status!=='draft' || (req.user.role===ROLES.UNIT_PRODI && target.unit_id!==req.user.unit_id)) return res.status(400).json({message:'Target import harus draft milik unit.'}); }
+  if (submission_id) { const target=db.prepare('SELECT * FROM submissions WHERE id=?').get(submission_id); if (!target || target.funding_source!=='pagu' || (req.user.role===ROLES.UNIT_PRODI && target.unit_id!==req.user.unit_id)) return res.status(400).json({message:'Target import tidak valid atau bukan milik unit.'}); }
   const targetSubId = runTransaction((tx) => {
     let subId = submission_id ? Number(submission_id) : null;
     if (!subId) {

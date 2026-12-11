@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { getDb, runTransaction } from '../database/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ROLES } from '../config/constants.js';
-import { uploadEvidence } from '../utils/upload.js';
+import { uploadLpjEvidence } from '../utils/upload.js';
 import { createNotification, logAudit } from '../utils/audit.js';
 import { activePeriod, today, fail, rupiah, calculateRealizations, balance } from '../utils/financeRules.js';
 const router=Router();
+const financeTransaction = fn => runTransaction(fn, {readCommitted:true});
 const U=ROLES.UNIT_PRODI, B=ROLES.BKPU;
 const code=prefix=>`${prefix}-${new Date().getFullYear()}-${randomUUID().slice(0,12).toUpperCase()}`;
 const unit=(req)=>{if(!req.user.unit_id) fail('Akun belum terhubung dengan unit.',403);return req.user.unit_id;};
@@ -35,11 +36,11 @@ router.get('/substitusi/queue',requireAuth,requireRole(B),(req,res)=>{
  const db=getDb();const rows=db.prepare("SELECT d.*,s.title activity,s.background reason,s.start_date,s.end_date,u.name unit_name,bp.label period_label FROM disbursements d JOIN submissions s ON s.id=d.submission_id JOIN units u ON u.id=d.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id WHERE d.funding_source='substitusi' ORDER BY d.id DESC").all();res.json({rows:rows.map(r=>({...r,items:items(db,r.submission_id)}))});
 });
 router.post('/substitusi',requireAuth,requireRole(U),(req,res)=>{
- const result=runTransaction(db=>{
+ const result=financeTransaction(db=>{
  const uid=unit(req);lock(db,uid);const p=period(db);if(!p)fail('Tidak ada periode anggaran aktif.');
  const {title,reason,start_date,end_date,items:raw}=req.body||{};
- if(!String(title||'').trim()||!String(reason||'').trim()||!/^\d{4}-\d{2}-\d{2}$/.test(start_date||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end_date||'')||start_date>end_date||start_date<p.start_date||end_date>p.end_date||!Array.isArray(raw)||!raw.length)fail('Lengkapi kebutuhan, alasan, tanggal dalam periode, dan rincian item.');
- const detail=raw.map(i=>{const amount=rupiah(i.amount);if(!String(i.name||'').trim()||!amount)fail('Nama dan nominal setiap item wajib diisi.');return {...i,amount};});
+ if(typeof title!=='string'||!title.trim()||title.trim().length>500||typeof reason!=='string'||!reason.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(start_date||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end_date||'')||start_date>end_date||start_date<p.start_date||end_date>p.end_date||!Array.isArray(raw)||!raw.length)fail('Lengkapi kebutuhan, alasan, tanggal dalam periode, dan rincian item.');
+ const detail=raw.map(i=>{if(!i||typeof i!=='object')fail('Rincian item tidak valid.');const amount=rupiah(i.amount);if(typeof i.name!=='string'||!i.name.trim()||i.name.trim().length>255||String(i.spec||'').length>500||!amount)fail('Nama dan nominal setiap item wajib diisi; nama maks. 255 dan spesifikasi maks. 500 karakter.');return {...i,amount};});
  const total=detail.reduce((a,i)=>a+i.amount,0);if(!Number.isSafeInteger(total)||total>ledger(db,uid,p.id).available)fail('Saldo substitusi tidak mencukupi.');
  const u=db.prepare('SELECT * FROM units WHERE id=?').get(uid);if(!u.bsi_account)fail('Lengkapi rekening unit terlebih dahulu.');
  const id=db.prepare("INSERT INTO submissions(code,period_id,unit_id,user_id,title,pic,category,source,funding_source,start_date,end_date,background,total_amount,status,workflow_stage,locked,completeness) VALUES (?,?,?,?,?,?, 'Internal','Substitusi','substitusi',?,?,?,?,'disetujui','approved',1,100)").run(code('SUB'),p.id,uid,req.user.id,title.trim(),req.user.name,start_date,end_date,reason.trim(),total).lastInsertRowid;
@@ -48,7 +49,7 @@ router.post('/substitusi',requireAuth,requireRole(U),(req,res)=>{
  audit(req,'Substitusi','request',d);notify(B,'Persetujuan pencairan substitusi',`${d}: ${title}`);return {code:d};});res.status(201).json(result);
 });
 router.post('/substitusi/:id/decision',requireAuth,requireRole(B),(req,res)=>{
- runTransaction(db=>{let r=db.prepare("SELECT * FROM disbursements WHERE id=? AND funding_source='substitusi'").get(req.params.id);if(!r)fail('Permintaan tidak ditemukan.',404);lock(db,r.unit_id);r=db.prepare('SELECT * FROM disbursements WHERE id=? FOR UPDATE').get(r.id);if(r.status!=='menunggu_bkpu')fail('Permintaan telah diproses.');const {decision,note=''}=req.body||{};if(!['approve','reject'].includes(decision)||decision==='reject'&&!note.trim())fail('Pilih keputusan dan isi alasan penolakan.');const s=sub(db,r.submission_id);const p=db.prepare('SELECT * FROM budget_periods WHERE id=?').get(s.period_id);if(decision==='approve'&&!activePeriod(p))fail('Periode telah berakhir.');const status=decision==='approve'?'proses':'ditolak';db.prepare('UPDATE disbursements SET status=?,status_label=?,bkpu_note=?,bkpu_by=?,bkpu_at=NOW() WHERE id=?').run(status,decision==='approve'?'Menunggu ACC Bendahara':'Ditolak BKPU',note,req.user.id,r.id);audit(req,'Substitusi',decision,r.code);notify(decision==='approve'?ROLES.BENDAHARA_KAMPUS:U,`Substitusi ${decision==='approve'?'disetujui':'ditolak'} BKPU`,r.code,decision==='reject'?r.requested_by:undefined);});res.json({message:'Keputusan tersimpan.'});
+ financeTransaction(db=>{let r=db.prepare("SELECT * FROM disbursements WHERE id=? AND funding_source='substitusi'").get(req.params.id);if(!r)fail('Permintaan tidak ditemukan.',404);lock(db,r.unit_id);r=db.prepare('SELECT * FROM disbursements WHERE id=? FOR UPDATE').get(r.id);if(r.status!=='menunggu_bkpu')fail('Permintaan telah diproses.');const {decision,note=''}=req.body||{};if(typeof note!=='string'||!['approve','reject'].includes(decision)||decision==='reject'&&!note.trim())fail('Pilih keputusan dan isi alasan penolakan.');const s=sub(db,r.submission_id);const p=db.prepare('SELECT * FROM budget_periods WHERE id=?').get(s.period_id);if(decision==='approve'&&!activePeriod(p))fail('Periode telah berakhir.');const status=decision==='approve'?'proses':'ditolak';db.prepare('UPDATE disbursements SET status=?,status_label=?,bkpu_note=?,bkpu_by=?,bkpu_at=NOW() WHERE id=?').run(status,decision==='approve'?'Menunggu ACC Bendahara':'Ditolak BKPU',note,req.user.id,r.id);audit(req,'Substitusi',decision,r.code);notify(decision==='approve'?ROLES.BENDAHARA_KAMPUS:U,`Substitusi ${decision==='approve'?'disetujui':'ditolak'} BKPU`,r.code,decision==='reject'?r.requested_by:undefined);});res.json({message:'Keputusan tersimpan.'});
 });
 router.get('/activities',requireAuth,requireRole(U,B),(req,res)=>{
  const db=getDb(),uid=req.user.role===U?unit(req):null;
@@ -59,10 +60,13 @@ router.get('/activities/:id',requireAuth,requireRole(U,B),(req,res)=>{
  const db=getDb(),s=sub(db,req.params.id);authorize(req,s);const total=paid(db,s.id);if(total<=0)fail('Dana belum cair.');const l=latest(db,s.id);const realized=l?db.prepare('SELECT * FROM lpj_item_realizations WHERE lpj_id=?').all(l.id):[];const documents=l?db.prepare('SELECT * FROM lpj_documents WHERE lpj_id=? ORDER BY id').all(l.id):[];
  res.json({activity:s,paid:total,items:items(db,s.id).map(i=>({...i,realization:realized.find(x=>x.item_id===i.id)?.amount??null})),lpj:l||null,documents,pending:outstanding(db,s.id),completed:!!s.end_date&&s.end_date<=today(),disbursements:db.prepare('SELECT * FROM disbursements WHERE submission_id=? ORDER BY id').all(s.id)});
 });
-router.post('/activities/:id/lpj',requireAuth,requireRole(U),uploadEvidence.array('files',20),(req,res)=>{
- const result=runTransaction(db=>{const s=sub(db,req.params.id);authorize(req,s);lock(db,s.unit_id);const total=paid(db,s.id);if(total<=0)fail('Dana belum cair.');let l=latest(db,s.id);if(l&&!['draft','revisi'].includes(l.status))fail('LPJ sedang diperiksa atau sudah disahkan.');
+router.post('/activities/:id/lpj',requireAuth,requireRole(U),uploadLpjEvidence.array('files',20),(req,res)=>{
+ const result=financeTransaction(db=>{const s=sub(db,req.params.id);authorize(req,s);lock(db,s.unit_id);const total=paid(db,s.id);if(total<=0)fail('Dana belum cair.');let l=latest(db,s.id);if(l&&!['draft','revisi'].includes(l.status))fail('LPJ sedang diperiksa atau sudah disahkan.');
  let values;try{values=JSON.parse(req.body.realizations||'[]');}catch{fail('Format realisasi tidak valid.');}const calc=calculateRealizations(items(db,s.id),values,total);const final=req.body.final==='true';
- if(final&&(outstanding(db,s.id)||!s.end_date||s.end_date>today()))fail('LPJ final hanya setelah kegiatan selesai dan tidak ada pencairan tertunda.');
+ const confirmedCompleted=req.body.confirmedCompleted==='true';
+ const scheduledCompleted=!!s.end_date&&s.end_date<=today();
+ if(final&&outstanding(db,s.id))fail('LPJ final tidak dapat dikirim karena masih terdapat pencairan tertunda.');
+ if(final&&!scheduledCompleted&&!confirmedCompleted)fail('Konfirmasi bahwa kegiatan telah selesai dilaksanakan terlebih dahulu.');
  if(!final&&(s.funding_source==='substitusi'||total>=s.total_amount))fail('LPJ sementara hanya untuk pencairan bertahap yang belum penuh.');
  if(!l){const id=db.prepare("INSERT INTO lpjs(code,submission_id,unit_id,user_id,title,status) VALUES (?,?,?,?,?,'draft')").run(code('LPJ'),s.id,s.unit_id,req.user.id,s.title).lastInsertRowid;l=db.prepare('SELECT * FROM lpjs WHERE id=?').get(id);}
  const files=req.files||[];if(!l.itemized&&!files.length)fail('Unggah bukti baru untuk LPJ yang belum dirinci.');for(const f of files)db.prepare("INSERT INTO lpj_documents(lpj_id,checklist_item,file_name,file_path,file_size) VALUES (?,'Bukti realisasi',?,?,?)").run(l.id,f.originalname,`/uploads/lpj/${f.filename}`,f.size);
@@ -72,7 +76,7 @@ router.post('/activities/:id/lpj',requireAuth,requireRole(U),uploadEvidence.arra
  audit(req,'LPJ','submit',l.code);notify(B,'LPJ menunggu pemeriksaan',l.code);return {code:l.code};});res.status(201).json(result);
 });
 router.post('/activities/:id/verify',requireAuth,requireRole(B),(req,res)=>{
- runTransaction(db=>{const s=sub(db,req.params.id);authorize(req,s);lock(db,s.unit_id);const l=latest(db,s.id);if(!l||l.status!=='verifikasi')fail('LPJ belum siap diverifikasi.');const {decision,note=''}=req.body||{};if(decision==='approve'&&!l.itemized)fail('LPJ lama harus dikembalikan untuk realisasi per item.');if(!['approve','revisi'].includes(decision)||decision==='revisi'&&!note.trim())fail('Catatan revisi wajib diisi.');
+ financeTransaction(db=>{const s=sub(db,req.params.id);authorize(req,s);lock(db,s.unit_id);const l=latest(db,s.id);if(!l||l.status!=='verifikasi')fail('LPJ belum siap diverifikasi.');const {decision,note=''}=req.body||{};if(decision==='approve'&&!l.itemized)fail('LPJ lama harus dikembalikan untuk realisasi per item.');if(typeof note!=='string'||note.length>255||!['approve','revisi'].includes(decision)||decision==='revisi'&&!note.trim())fail('Catatan revisi wajib diisi.');
  if(decision==='revisi'){db.prepare("UPDATE lpjs SET status='revisi',doc_note=?,doc_warn=1 WHERE id=?").run(note,l.id);}else if(!l.is_final){db.prepare("UPDATE lpjs SET status='draft',doc_note='LPJ tahap awal diterima; lanjutkan pencairan atau LPJ final.',verified_at=NOW() WHERE id=?").run(l.id);}else{
  const total=paid(db,s.id);if(total!==l.dana_dicairkan||outstanding(db,s.id))fail('Dana cair berubah. Periksa kembali LPJ.');const calc=calculateRealizations(items(db,s.id),db.prepare('SELECT item_id,amount FROM lpj_item_realizations WHERE lpj_id=?').all(l.id),total);
  db.prepare("UPDATE lpjs SET status='disetujui',silpa_amount=?,bap_number=?,doc_note=?,doc_warn=0,verified_at=NOW() WHERE id=?").run(calc.remainder,`BAP-${l.code}`,note||'Disahkan BKPU',l.id);

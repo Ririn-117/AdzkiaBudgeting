@@ -128,7 +128,7 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
     : db.prepare("SELECT * FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1").get();
 
   const unitId = req.user.role===ROLES.UNIT_PRODI ? req.user.unit_id : (req.user.unit_id || req.body.unit_id || null);
-  if (!unitId) return res.status(400).json({message:'Unit belum terhubung.'});
+  if (req.user.role===ROLES.UNIT_PRODI && !unitId) return res.status(400).json({message:'Akun belum terhubung dengan unit.'});
   const unitRow = unitId ? db.prepare('SELECT * FROM units WHERE id = ?').get(unitId) : null;
 
   const computedItems = (Array.isArray(items) ? items : []).map((it) => {
@@ -145,7 +145,6 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
       subtotal: qty * price,
     };
   });
-  if (computedItems.some(i=>!i.name || !Number.isFinite(i.qty) || i.qty<=0 || !Number.isFinite(i.price) || i.price<=0 || !Number.isSafeInteger(i.subtotal))) return res.status(400).json({message:'Rincian item tidak valid.'});
   const totalAmount = computedItems.reduce((acc, it) => acc + it.subtotal, 0);
 
   if (submit) {
@@ -474,7 +473,6 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
 router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2, ROLES.YAYASAN, ROLES.REKTOR, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = ensureSubmissionExists(req.params.idOrCode, req.body, req.user.id);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
-  if (req.user.role === ROLES.UNIT_PRODI && (!req.user.unit_id || sub.unit_id !== req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
 
   const { decision, note = '', sk_number = '' } = req.body || {};
   if (!['approve', 'revisi', 'reject'].includes(decision)) {

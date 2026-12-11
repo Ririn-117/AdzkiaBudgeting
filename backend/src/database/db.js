@@ -80,9 +80,9 @@ export function getDb() {
   return dbFacade;
 }
 
-export function runTransaction(fn) {
+export function runTransaction(fn, { readCommitted = false } = {}) {
   const db = getDb();
-  callMysql('begin');
+  callMysql('begin', '', [readCommitted]);
   try {
     const result = fn(db);
     callMysql('commit');

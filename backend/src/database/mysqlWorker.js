@@ -112,7 +112,7 @@ async function handleMessage({ action, cfg, sql, params = [] }) {
       txConn = await activePool.getConnection();
       await txConn.query("SET SESSION sql_mode = CONCAT(@@sql_mode, ',PIPES_AS_CONCAT')");
     }
-    await txConn.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    if (params[0] === true) await txConn.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await txConn.beginTransaction();
     return true;
   }

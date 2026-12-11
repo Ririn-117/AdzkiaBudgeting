@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+import PengajuanImportLengkap from './PengajuanImportLengkap';
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -22,7 +23,7 @@ const levelOf = (r) => r.level ?? 'valid';
 const subtotal = (r) => (levelOf(r) === 'valid' ? r.qty * r.price : 0);
 const num = (n) => new Intl.NumberFormat('id-ID').format(n);
 
-export default function PengajuanImport() {
+function PengajuanImportLama() {
   const toast = useToast();
   const fileRef = useRef(null);
 
@@ -328,4 +329,17 @@ export default function PengajuanImport() {
       )}
     </div>
   );
+}
+
+// Import lengkap menjadi default; format RAB/PDF lama tetap dapat digunakan.
+export default function PengajuanImport() {
+  const [legacy, setLegacy] = useState(false);
+  return <div>
+    <div className="u-actions" style={{marginBottom:'0.75rem'}}>
+      <button type="button" className={`u-btn ${legacy?'u-btn-outline':'u-btn-navy'}`} onClick={()=>setLegacy(false)}>Import Pengajuan Lengkap</button>
+      <button type="button" className={`u-btn ${legacy?'u-btn-navy':'u-btn-outline'}`} onClick={()=>setLegacy(true)}>Import RAB / PDF Lama</button>
+    </div>
+    <div hidden={legacy}><PengajuanImportLengkap/></div>
+    <div hidden={!legacy}><PengajuanImportLama/></div>
+  </div>;
 }

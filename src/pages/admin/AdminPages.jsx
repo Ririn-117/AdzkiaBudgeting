@@ -437,8 +437,8 @@ export function AdminPeriods() {
   const [unitPercents, setUnitPercents] = useState({});
 
   const load = () => {
-    api.get('/master/periods').then((res) => setPeriods(res?.periods || [])).catch(() => {});
-    api.get('/master/units').then((res) => setUnits(res?.units || [])).catch(() => {});
+    api.get('/master/periods').then((res) => setPeriods(res?.periods || [])).catch(err => toast.push(err?.message || 'Gagal memuat periode anggaran.', 'error'));
+    api.get('/master/units').then((res) => setUnits(res?.units || [])).catch(err => toast.push(err?.message || 'Gagal memuat daftar unit.', 'error'));
   };
   useEffect(() => { load(); }, []);
 
@@ -531,28 +531,29 @@ export function AdminPeriods() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     if (!form.code.trim() || !form.academic_year.trim() || !form.start_date || !form.end_date) {
-      toast.error('Kode periode, tahun akademik, tanggal mulai, dan tanggal selesai wajib diisi.');
+      toast.push('Kode periode, tahun akademik, tanggal mulai, dan tanggal selesai wajib diisi.', 'error');
       return;
     }
     if (totalPaguNum <= 0) {
-      toast.error('Jumlah anggaran / total pagu wajib diisi lebih dari 0.');
+      toast.push('Jumlah anggaran / total pagu wajib diisi lebih dari 0.', 'error');
       return;
     }
     if (!form.submission_start_date || !form.submission_end_date) {
-      toast.error('Periode pengajuan (tanggal mulai & selesai) wajib diisi.');
+      toast.push('Periode pengajuan (tanggal mulai & selesai) wajib diisi.', 'error');
       return;
     }
     if (!form.disbursement_start_date || !form.disbursement_end_date) {
-      toast.error('Periode pencairan (tanggal mulai & selesai) wajib diisi.');
+      toast.push('Periode pencairan (tanggal mulai & selesai) wajib diisi.', 'error');
       return;
     }
     if (mandatoryTotalPct > 100) {
-      toast.error(`Total persentase belanja wajib (${mandatoryTotalPct}%) melebihi 100%.`);
+      toast.push(`Total persentase belanja wajib (${mandatoryTotalPct}%) melebihi 100%.`, 'error');
       return;
     }
     if (unitTotalPct > 100) {
-      toast.error(`Total persentase distribusi unit (${unitTotalPct}%) melebihi 100%.`);
+      toast.push(`Total persentase distribusi unit (${unitTotalPct}%) melebihi 100%.`, 'error');
       return;
     }
 
@@ -575,15 +576,15 @@ export function AdminPeriods() {
     try {
       if (editingId) {
         await api.put(`/master/periods/${editingId}`, payload);
-        toast.success('Periode anggaran dan distribusi pagu unit berhasil diperbarui.');
+        toast.push('Periode anggaran dan distribusi pagu unit berhasil diperbarui.');
       } else {
         await api.post('/master/periods', payload);
-        toast.success('Periode anggaran berhasil disimpan dan pagu tiap unit telah disinkronkan.');
+        toast.push('Periode anggaran berhasil disimpan dan pagu tiap unit telah disinkronkan.');
       }
       setOpen(false);
       load();
     } catch (err) {
-      toast.error(err?.message || 'Gagal menyimpan periode anggaran.');
+      toast.push(err?.message || 'Gagal menyimpan periode anggaran.', 'error');
     } finally {
       setSaving(false);
     }
@@ -878,6 +879,7 @@ export function AdminPeriods() {
 function CalendarRangeIcon(props) { return <Clock3 {...props} />; }
 
 export function AdminCategories() {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [cats, setCats] = useState([]);
   const [form, setForm] = useState({ code: '', name: '', pillar: 'Pilar Pendidikan', status: 'aktif', plafon: '' });
@@ -893,8 +895,8 @@ export function AdminCategories() {
       await api.post('/master/categories', { ...form, plafon: Number(form.plafon || 0) });
       setOpen(false);
       load();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menyimpan kategori.', 'error');
     }
   };
 

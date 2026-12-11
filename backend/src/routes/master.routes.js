@@ -105,7 +105,7 @@ router.get('/units', (req, res) => {
 
 router.post('/units', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res) => {
   const { code, name, parent_faculty, type, head_name, bsi_account, bsi_bank_name, pagu_allocated, status } = req.body || {};
-  if (!code || !CATEGORIES.includes(name)) return res.status(400).json({ message: 'Kode unit dan nama satuan kerja wajib diisi.' });
+  if (!code || !name) return res.status(400).json({ message: 'Kode unit dan nama satuan kerja wajib diisi.' });
   const db = getDb();
   const exists = db.prepare('SELECT id FROM units WHERE code = ?').get(code);
   if (exists) return res.status(409).json({ message: 'Kode unit sudah terdaftar.' });

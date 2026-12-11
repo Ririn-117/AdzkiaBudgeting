@@ -26,13 +26,25 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     const item2=db.prepare("INSERT INTO submission_items(submission_id,name,qty,price,subtotal) VALUES (?,'Item B',1,600000,600000)").run(sid).lastInsertRowid;
     server=createApp().listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
     const base=`http://127.0.0.1:${server.address().port}/api`;
-    async function request(path,token,body,expected=200){const method=body===undefined?'GET':'POST';const form=body instanceof FormData;const r=await fetch(base+path,{method,headers:{...(token?{Authorization:`Bearer ${token}`}:{ }),...(body!==undefined&&!form?{'Content-Type':'application/json'}:{})},body:body===undefined?undefined:form?body:JSON.stringify(body)});const json=await r.json();assert.equal(r.status,expected,`${path}: ${JSON.stringify(json)}`);return json;}
+    async function request(path,token,body,expected=200,method=body===undefined?'GET':'POST'){const form=body instanceof FormData;const r=await fetch(base+path,{method,headers:{...(token?{Authorization:`Bearer ${token}`}:{ }),...(body!==undefined&&!form?{'Content-Type':'application/json'}:{})},body:body===undefined?undefined:form?body:JSON.stringify(body)});const json=await r.json();assert.equal(r.status,expected,`${path}: ${JSON.stringify(json)}`);return json;}
     async function login(identifier,role){return (await request('/auth/login',null,{identifier,password:'password123',role})).token;}
     const unit=await login('unit','unit_prodi'),bkpu=await login('bkpu','bkpu'),bendahara=await login('bendahara','bendahara_kampus');
+    // Regression: existing administrator API and regular Yayasan workflow remain usable.
+    const admin=await login('admin','administrator'),yayasan=await login('yayasan.akademik','yayasan');
+    const newUnit=(await request('/master/units',admin,{code:'REG-UNIT',name:'Program Studi Regresi'},201)).unit;
+    assert.equal(newUnit.name,'Program Studi Regresi');
+    const draft=(await request('/master/periods',admin,{code:'REG-PERIOD',academic_year:'2026/2027',semester:'Genap',status:'draf',label:'Periode Regresi',start_date:start,end_date:end,total_pagu:1000000,mandatory_expenses:[],unit_allocations:[{unit_id:newUnit.id,percentage:100}]},201)).period;
+    assert.equal(Number(draft.total_pagu),1000000);
+    assert.equal((await request('/master/periods',admin)).periods.some(p=>p.id===draft.id),true);
+    const updated=(await request(`/master/periods/${draft.id}`,admin,{label:'Periode Regresi Revisi'},200,'PUT')).period;
+    assert.equal(updated.label,'Periode Regresi Revisi');
     const submitLpj=async(id,realizations,final)=>{const f=new FormData();f.append('realizations',JSON.stringify(realizations));f.append('final',String(final));f.append('files',new Blob(['%PDF-1.4\n%%EOF'],{type:'application/pdf'}),'test.pdf');return request(`/finance/activities/${id}/lpj`,unit,f,201);};
     const pay=async(id)=>request(`/disbursements/${id}/process`,bendahara,{decision:'cair'});
     const approve=async(id)=>request(`/finance/activities/${id}/verify`,bkpu,{decision:'approve'});
     const d1=(await request('/disbursements',unit,{submission_id:sid,termin:'Termin 1 - Uang Muka',amount:500000},201)).disbursement;
+    assert.ok(db.prepare("SELECT id FROM notifications WHERE role_target='yayasan' AND ref_code=?").get(`Ref: ${d1.code}`));
+    assert.ok(db.prepare("SELECT id FROM notifications WHERE role_target='bendahara_kampus' AND ref_code=?").get(`Ref: ${d1.code}`));
+    await request(`/disbursements/${d1.id}/process`,yayasan,{decision:'proses'});
     await pay(d1.id);
     await request('/disbursements',unit,{submission_id:sid,termin:'Termin 2 - Pelunasan',amount:500000},400);
     const l1=await submitLpj(sid,[{item_id:item1,amount:200000},{item_id:item2,amount:200000}],false);
@@ -51,6 +63,8 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     await request(`/disbursements/${d}/process`,bendahara,{decision:'cair'},400);
     const queue=(await request('/finance/substitusi/queue',bkpu)).rows;const row=queue.find(r=>r.code===d);
     await request(`/finance/substitusi/${row.id}/decision`,bkpu,{decision:'approve'});
+    assert.equal((await request('/disbursements?size=10000',yayasan)).disbursements.some(r=>r.code===d),false);
+    await request(`/disbursements/${row.id}/process`,yayasan,{decision:'cair'},403);
     await pay(row.id);
     const activity=await request(`/finance/activities/${row.submission_id}`,unit);
     await submitLpj(row.submission_id,[{item_id:activity.items[0].id,amount:100000}],true);

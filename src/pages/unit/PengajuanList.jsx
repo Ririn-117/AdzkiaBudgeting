@@ -125,7 +125,7 @@ export default function PengajuanList() {
 
   const reset = () => {
     setQ('');
-    setTa(DEFAULT_TA);
+    setTa('');
     setStatus('');
     setCategory('');
     setPage(1);

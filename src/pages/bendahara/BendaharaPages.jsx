@@ -221,7 +221,7 @@ export function BendaharaAccPencairan() {
   };
 
   const handleConfirm = async () => {
-    if (!selected) return;
+    if (!selected || submitting) return;
     setSubmitting(true);
     try {
       await api.post(`/disbursements/${selected.id}/process`, {
@@ -230,15 +230,17 @@ export function BendaharaAccPencairan() {
         receipt_no: receiptNo.trim() || undefined,
         note: note.trim() || undefined,
       });
-      toast.success(
+      // Remove the processed request from the pending queue immediately.
+      setRows((current) => current.filter((row) => row.id !== selected.id));
+      setSelected(null);
+      toast.push(
         decision === 'cair'
           ? `Pencairan ${selected.code} berhasil di-ACC dan dicairkan.`
           : `Pencairan ${selected.code} telah ditolak.`
       );
-      setSelected(null);
       load();
     } catch (err) {
-      toast.error(err?.message || 'Gagal memproses ACC pencairan.');
+      toast.push(err?.message || 'Gagal memproses ACC pencairan.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -410,7 +412,7 @@ export function BendaharaRekapPencairan() {
   const columns = ['Kode','Referensi','Unit','Kegiatan','Termin','Sumber Anggaran','Nominal','SP2D','Kuitansi','Status'];
   const exportData = () => [columns, ...exportRows().map(r=>[r.Kode,r.Referensi,r.Unit,r.Kegiatan,r.Termin,r.Sumber_Anggaran,r.Nominal,r.SP2D,r.Kuitansi,r.Status])];
   const handleExportExcel = () => downloadExcel('rekap-pencairan-bendahara.xlsx',exportData(),'Rekap Pencairan');
-  const handleExportPdf = () => downloadPdf('rekap-pencairan-bendahara.pdf',exportData(),{title:'Rekap Pencairan Anggaran — Bendahara Kampus'});
+  const handleExportPdf = () => downloadPdf('rekap-pencairan-bendahara.pdf',exportData(),{title:'Rekap Pencairan Anggaran — Bendahara Kampus',subtitle:`Total ${filtered.length} transaksi • Dicairkan: ${formatRupiah(totalCair)} • Menunggu ACC: ${formatRupiah(totalProses)}`});
 
   return (
     <div className="upage">
@@ -449,6 +451,7 @@ export function BendaharaRekapPencairan() {
           </label>
           <select className="u-select" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua Status</option>
+            <option value="menunggu_bkpu">Menunggu BKPU</option>
             <option value="proses">Menunggu ACC</option>
             <option value="cair">ACC / Dicairkan</option>
             <option value="ditolak">Ditolak</option>
