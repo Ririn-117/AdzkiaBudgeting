@@ -19,6 +19,7 @@ export const BKPU_MENU = [
     heading: 'Verifikasi LPJ',
     items: [
       { label: 'Menunggu Pemeriksaan', to: `${B}/lpj/antrean`, icon: ClipboardCheck, badge: 'lpj' },
+      { label: 'Persetujuan Pencairan Substitusi', to: `${B}/substitusi`, icon: ClipboardCheck },
       { label: 'Semua LPJ', to: `${B}/lpj`, icon: FolderOpen, end: true },
     ],
   },

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel, downloadPdf, formatBytes } from '../../utils/exportFile';
-import { BASE, IMPORT_COLUMNS, IMPORT_ROWS } from '../../data/unitData';
+import { BASE, IMPORT_COLUMNS, IMPORT_ROWS, CATEGORY_OPTIONS } from '../../data/unitData';
 import { parseExcelImport, confirmExcelImport } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
 import SummaryCard from '../../components/ui/SummaryCard';
@@ -32,8 +32,9 @@ export default function PengajuanImport() {
   const [tab, setTab] = useState('all');
   const [page, setPage] = useState(1);
   const [dragging, setDragging] = useState(false);
-  const [parsedRows, setParsedRows] = useState(IMPORT_ROWS);
+  const [parsedRows, setParsedRows] = useState([]);
   const [importId, setImportId] = useState(null);
+  const [category, setCategory] = useState(CATEGORY_OPTIONS[0]);
 
   const stats = useMemo(() => {
     const valid = parsedRows.filter((r) => levelOf(r) === 'valid');
@@ -74,15 +75,15 @@ export default function PengajuanImport() {
       if (Array.isArray(res?.rows) && res.rows.length > 0) {
         setParsedRows(res.rows);
       } else {
-        setParsedRows(IMPORT_ROWS);
+        setParsedRows([]);
       }
       setImportId(res?.importId || null);
       setPhase('parsed');
     } catch (err) {
-      setParsedRows(IMPORT_ROWS);
+      setParsedRows([]);
       setImportId(null);
       setPhase('parsed');
-      toast.push(err?.message || 'Gagal membaca berkas di server, menampilkan pratinjau.', 'error');
+      toast.push(err?.message || 'Gagal membaca berkas di server.', 'error');
     }
   };
 
@@ -91,7 +92,7 @@ export default function PengajuanImport() {
     setFile(null);
     setError('');
     setImportId(null);
-    setParsedRows(IMPORT_ROWS);
+    setParsedRows([]);
   };
 
   const templateRows = [
@@ -116,7 +117,7 @@ export default function PengajuanImport() {
     try {
       if (importId) {
         const res = await confirmExcelImport(importId, {
-          title: `Import RKAT (${file?.name || 'Excel'})`,
+          title: `Import RKAT (${file?.name || 'Excel'})`, category,
         });
         setPhase('done');
         toast.push(`${stats.valid} item valid berhasil disimpan ke database (${res?.submissionCode || 'Draft'}).`);
@@ -126,8 +127,7 @@ export default function PengajuanImport() {
       toast.push(err?.message || 'Gagal menyimpan hasil import ke database.', 'error');
       return;
     }
-    setPhase('done');
-    toast.push(`${stats.valid} item valid berhasil diimpor.`);
+    toast.push('Tidak ada hasil import database yang dapat dikonfirmasi.', 'error');
   };
 
   const pick = () => fileRef.current?.click();
@@ -318,7 +318,8 @@ export default function PengajuanImport() {
             <button type="button" className="u-btn u-btn-danger" onClick={() => { reset(); toast.push('Import dibatalkan dan berkas dibersihkan.'); }}><Trash2 size={15} /> Batalkan Import & Bersihkan</button>
             <div className="u-foot-actions">
               <button type="button" className="u-btn u-btn-soft" onClick={pick}><RefreshCw size={15} /> Unggah Ulang File Koreksi</button>
-              <button type="button" className="u-btn u-btn-primary" onClick={confirmImport} disabled={phase === 'done' || stats.valid === 0}>
+              <label>Kategori Anggaran <select className="u-select" value={category} onChange={e=>setCategory(e.target.value)}>{CATEGORY_OPTIONS.map(c=><option key={c}>{c}</option>)}</select></label>
+              <button type="button" className="u-btn u-btn-primary" onClick={confirmImport} disabled={phase === 'done' || !importId || stats.valid === 0}>
                 <Download size={15} /> Konfirmasi & Lanjutkan Import ({stats.valid} Item Valid)
               </button>
             </div>

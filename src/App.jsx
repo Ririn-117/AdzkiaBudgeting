@@ -1,3 +1,5 @@
+import Substitusi from './pages/unit/Substitusi';
+import SubstitusiApproval from './pages/bkpu/SubstitusiApproval';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/auth/Login';
@@ -105,6 +107,7 @@ export default function App() {
         <Route path="pengajuan/import" element={<PengajuanImport />} />
         <Route path="pengajuan/:id" element={<PengajuanDetail />} />
         <Route path="pencairan" element={<Pencairan />} />
+        <Route path="substitusi" element={<Substitusi />} />
         <Route path="pencairan/:id" element={<PencairanDetail />} />
         <Route path="laporan-spj" element={<Lpj />} />
         <Route path="laporan-spj/:id" element={<LpjDetail />} />
@@ -126,6 +129,7 @@ export default function App() {
         <Route path="pengajuan" element={<SemuaPengajuan />} />
         <Route path="pengajuan/:id" element={<TelaahPengajuan />} />
         <Route path="lpj" element={<LpjList />} />
+        <Route path="substitusi" element={<SubstitusiApproval />} />
         <Route path="lpj/antrean" element={<LpjList initialTab="antrean" />} />
         <Route path="lpj/:id" element={<TelaahLpj />} />
         <Route path="riwayat" element={<Riwayat />} />

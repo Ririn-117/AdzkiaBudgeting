@@ -50,10 +50,10 @@ export const uploadEvidence = multer({
   storage: createDiskStorage('lpj'),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
-    if (/\.(pdf|png|jpe?g)$/i.test(file.originalname)) {
+    if (/\.(pdf|png|jpe?g|webp)$/i.test(file.originalname) && ['application/pdf','image/png','image/jpeg','image/webp'].includes(file.mimetype)) {
       return cb(null, true);
     }
-    cb(new Error('Berkas bukti harus berupa PDF, PNG, atau JPG (maks. 10 MB).'));
+    cb(new Error('Berkas bukti harus berupa PDF, PNG, JPG, atau WebP (maks. 10 MB).'));
   },
 });
 

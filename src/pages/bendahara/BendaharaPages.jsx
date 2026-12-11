@@ -1,3 +1,4 @@
+import { sourceLabel } from '../../components/finance/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -52,6 +53,7 @@ function EmptyState({ title = 'Belum ada data', text = 'Belum ada transaksi penc
 
 function StatusBadge({ status }) {
   if (status === 'cair') return <span className="u-badge u-badge-green">ACC / Dicairkan</span>;
+  if (status === 'menunggu_bkpu') return <span className="u-badge u-badge-sky">Menunggu BKPU</span>;
   if (status === 'ditolak') return <span className="u-badge u-badge-red">Ditolak</span>;
   return <span className="u-badge u-badge-amber">Menunggu ACC</span>;
 }
@@ -134,7 +136,7 @@ export function BendaharaDashboard() {
                   <th>Kode</th>
                   <th>Unit / Prodi</th>
                   <th>Kegiatan</th>
-                  <th>Termin</th>
+                  <th>Termin</th><th>Sumber Anggaran</th>
                   <th className="num">Nominal</th>
                   <th>Status</th>
                 </tr>
@@ -145,7 +147,7 @@ export function BendaharaDashboard() {
                     <td><b>{d.code}</b><div style={{ fontSize: '0.78rem', color: '#64748b' }}>{d.ref}</div></td>
                     <td>{d.unit_name || '-'}</td>
                     <td>{d.activity}</td>
-                    <td>{d.termin}</td>
+                    <td>{d.termin}</td><td>{sourceLabel(d.funding_source)}</td>
                     <td className="num"><b>{formatRupiah(d.amount)}</b></td>
                     <td><StatusBadge status={d.status} /></td>
                   </tr>
@@ -204,7 +206,7 @@ export function BendaharaAccPencairan() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
-    api.get('/disbursements?status=proses&size=100')
+    api.get('/disbursements?status=proses&size=10000')
       .then((res) => setRows(res?.disbursements || []))
       .catch(() => {});
   };
@@ -285,7 +287,7 @@ export function BendaharaAccPencairan() {
                   <th>Kode</th>
                   <th>Unit / Prodi</th>
                   <th>Kegiatan & Rekening</th>
-                  <th>Termin</th>
+                  <th>Termin</th><th>Sumber Anggaran</th>
                   <th className="num">Nominal</th>
                   <th>Aksi Bendahara</th>
                 </tr>
@@ -299,7 +301,7 @@ export function BendaharaAccPencairan() {
                       <b>{d.activity}</b>
                       <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{d.bank_name} • {d.bank_account}</div>
                     </td>
-                    <td>{d.termin}</td>
+                    <td>{d.termin}</td><td>{sourceLabel(d.funding_source)}</td>
                     <td className="num"><b>{formatRupiah(d.amount)}</b></td>
                     <td>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -375,7 +377,7 @@ export function BendaharaRekapPencairan() {
   const [status, setStatus] = useState('');
 
   const load = () => {
-    const qs = new URLSearchParams({ size: '200' });
+    const qs = new URLSearchParams({ size: '10000' });
     if (status) qs.set('status', status);
     api.get(`/disbursements?${qs.toString()}`)
       .then((res) => setRows(res?.disbursements || []))
@@ -398,33 +400,17 @@ export function BendaharaRekapPencairan() {
       Unit: r.unit_name || '-',
       Kegiatan: r.activity,
       Termin: r.termin,
+      Sumber_Anggaran: sourceLabel(r.funding_source),
       Nominal: Number(r.amount || 0),
       SP2D: r.sp2d_number || '-',
       Kuitansi: r.receipt_no || '-',
-      Status: r.status === 'cair' ? 'ACC / Dicairkan' : r.status === 'ditolak' ? 'Ditolak' : 'Menunggu ACC',
+      Status: r.status === 'cair' ? 'ACC / Dicairkan' : r.status === 'ditolak' ? 'Ditolak' : r.status === 'menunggu_bkpu' ? 'Menunggu BKPU' : 'Menunggu ACC',
     }));
 
-  const handleExportExcel = () => {
-    downloadExcel('rekap-pencairan-bendahara.xlsx', 'Rekap Pencairan', exportRows());
-  };
-
-  const handleExportPdf = () => {
-    downloadPdf({
-      filename: 'rekap-pencairan-bendahara.pdf',
-      title: 'Rekap Pencairan Anggaran — Bendahara Kampus',
-      subtitle: `Total ${filtered.length} transaksi • Dicairkan: ${formatRupiah(totalCair)} • Menunggu ACC: ${formatRupiah(totalProses)}`,
-      columns: ['Kode', 'Unit', 'Kegiatan', 'Termin', 'Nominal', 'SP2D', 'Status'],
-      rows: filtered.map((r) => [
-        r.code,
-        r.unit_name || '-',
-        r.activity,
-        r.termin,
-        formatRupiah(r.amount),
-        r.sp2d_number || '-',
-        r.status === 'cair' ? 'ACC / Dicairkan' : r.status === 'ditolak' ? 'Ditolak' : 'Menunggu ACC',
-      ]),
-    });
-  };
+  const columns = ['Kode','Referensi','Unit','Kegiatan','Termin','Sumber Anggaran','Nominal','SP2D','Kuitansi','Status'];
+  const exportData = () => [columns, ...exportRows().map(r=>[r.Kode,r.Referensi,r.Unit,r.Kegiatan,r.Termin,r.Sumber_Anggaran,r.Nominal,r.SP2D,r.Kuitansi,r.Status])];
+  const handleExportExcel = () => downloadExcel('rekap-pencairan-bendahara.xlsx',exportData(),'Rekap Pencairan');
+  const handleExportPdf = () => downloadPdf('rekap-pencairan-bendahara.pdf',exportData(),{title:'Rekap Pencairan Anggaran — Bendahara Kampus'});
 
   return (
     <div className="upage">
@@ -479,7 +465,7 @@ export function BendaharaRekapPencairan() {
                   <th>Kode & Ref</th>
                   <th>Unit / Prodi</th>
                   <th>Kegiatan</th>
-                  <th>Termin</th>
+                  <th>Termin</th><th>Sumber Anggaran</th>
                   <th className="num">Nominal</th>
                   <th>SP2D & Kuitansi</th>
                   <th>Status</th>
@@ -491,7 +477,7 @@ export function BendaharaRekapPencairan() {
                     <td><b>{r.code}</b><div style={{ fontSize: '0.78rem', color: '#64748b' }}>{r.ref}</div></td>
                     <td>{r.unit_name || '-'}</td>
                     <td>{r.activity}</td>
-                    <td>{r.termin}</td>
+                    <td>{r.termin}</td><td>{sourceLabel(r.funding_source)}</td>
                     <td className="num"><b>{formatRupiah(r.amount)}</b></td>
                     <td>
                       <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>{r.sp2d_number || 'Belum terbit'}</div>

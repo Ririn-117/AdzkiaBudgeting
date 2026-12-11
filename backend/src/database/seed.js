@@ -2,6 +2,7 @@
 import bcrypt from 'bcryptjs';
 import { getDb, runTransaction, closeDb } from './db.js';
 import { initSchema } from './schema.js';
+import { normalizeCategories } from './substitutionMigration.js';
 import { ROLES } from '../config/constants.js';
 
 function ensureDefaultRolesAndAccounts(db) {
@@ -80,6 +81,8 @@ export function seedIfEmpty({ force = false } = {}) {
       'audit_logs',
       'notifications',
       'excel_imports',
+      'substitution_credits',
+      'lpj_item_realizations',
       'lpj_documents',
       'lpjs',
       'disbursements',
@@ -101,7 +104,7 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const t of tables) {
       db.exec(`DELETE FROM ${t};`);
-      if (t !== 'system_configs') {
+      if (!['system_configs','substitution_credits','lpj_item_realizations'].includes(t)) {
         db.exec(`ALTER TABLE ${t} AUTO_INCREMENT = 1;`);
       }
     }
@@ -581,6 +584,7 @@ export function seedIfEmpty({ force = false } = {}) {
     insertAudit.run(adminUser.id, 'Administrator', ROLES.ADMINISTRATOR, 'Sistem', 'seed', 'Inisialisasi Basis Data E-Budgeting', 'Seed data awal sistem berhasil dijalankan', '127.0.0.1', 'success', 'slate', '2025-04-01 08:00:00');
   });
 
+  normalizeCategories(db);
   return true;
 }
 

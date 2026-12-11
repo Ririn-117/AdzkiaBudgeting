@@ -30,6 +30,7 @@ export const UNIT_MENU = [
     heading: 'Realisasi & Audit',
     items: [
       { label: 'Pencairan Dana', to: `${BASE}/pencairan`, icon: Wallet },
+      { label: 'Substitusi', to: `${BASE}/substitusi`, icon: Wallet },
       { label: 'Laporan (LPJ)', to: `${BASE}/laporan-spj`, icon: ClipboardCheck },
     ],
   },

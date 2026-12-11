@@ -1,5 +1,7 @@
+import { useFinance } from '../../components/finance/shared';
+import { useAuth } from '../../context/AuthContext';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Banknote, CalendarDays, CheckCircle2, CloudUpload, Eye, FilePlus2,
@@ -7,14 +9,13 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 import { formatBytes } from '../../utils/csv';
-import { BASE, CATEGORY_OPTIONS, PAGU_TERSEDIA, REQUIRED_DOCS, SPEND_CATEGORIES } from '../../data/unitData';
+import { BASE, CATEGORY_OPTIONS, SPEND_CATEGORIES } from '../../data/unitData';
 import { createSubmission } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 
 const DRAFT_KEY = 'ebudgeting_draft_pengajuan';
-const MAX_FILE = 10 * 1024 * 1024;
 const EMPTY_FORM = {
   name: '', category: '', pic: 'Dr. Rahmat Hidayat, M.Pd (081267890123)', start: '', end: '', background: '',
 };
@@ -40,16 +41,16 @@ function loadDraft() {
 
 export default function PengajuanCreate() {
   const navigate = useNavigate();
+  const {user}=useAuth();
+  const meta=useFinance('/dashboard');
+  const available=Math.max(0, Number(meta.data?.budget?.sisa ?? user?.pagu_allocated ?? 0));
   const toast = useToast();
-  const fileRef = useRef(null);
 
   const [initial] = useState(loadDraft);
-  const [form, setForm] = useState(initial?.form ?? EMPTY_FORM);
+  const [form, setForm] = useState(initial?.form ? {...initial.form, category: CATEGORY_OPTIONS.includes(initial.form.category)?initial.form.category:initial.form.category==='Akademik & Kurikulum'?'Akademik':initial.form.category?'Non Akademik':''} : {...EMPTY_FORM,pic:user?.name||''});
   const [items, setItems] = useState(initial?.items ?? []);
-  const [docs, setDocs] = useState([]);
   const [errors, setErrors] = useState({});
   const [savedAt, setSavedAt] = useState(null);
-  const [dragging, setDragging] = useState(false);
   const [itemOpen, setItemOpen] = useState(false);
   const [sbmOpen, setSbmOpen] = useState(false);
   const [itemForm, setItemForm] = useState(EMPTY_ITEM);
@@ -69,11 +70,9 @@ export default function PengajuanCreate() {
   }, [form, items]);
 
   const total = useMemo(() => items.reduce((a, i) => a + i.qty * i.price, 0), [items]);
-  const remaining = PAGU_TERSEDIA - total;
+  const remaining = available - total;
   const enough = remaining >= 0;
-  const usedPercent = Math.min(100, Math.round((total / PAGU_TERSEDIA) * 100));
-  const docsOk = REQUIRED_DOCS.filter((d) => docs.some((x) => x.type === d));
-  const missingDocs = REQUIRED_DOCS.filter((d) => !docsOk.includes(d));
+  const usedPercent = Math.min(100, Math.round((total / (available||1)) * 100));
 
   const setField = (name) => (e) => setForm((f) => ({ ...f, [name]: e.target.value }));
   const timeLabel = savedAt
@@ -98,32 +97,6 @@ export default function PengajuanCreate() {
     toast.push('Item anggaran ditambahkan.');
   };
 
-  /* ---------- Berkas ---------- */
-  const addFiles = (fileList) => {
-    const incoming = Array.from(fileList);
-    const accepted = [];
-    incoming.forEach((f) => {
-      if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) {
-        toast.push(`"${f.name}" ditolak: hanya berkas PDF yang diterima.`, 'error');
-      } else if (f.size > MAX_FILE) {
-        toast.push(`"${f.name}" ditolak: ukuran melebihi 10 MB.`, 'error');
-      } else {
-        accepted.push(f);
-      }
-    });
-    if (!accepted.length) return;
-    setDocs((prev) => {
-      const used = new Set(prev.map((d) => d.type));
-      const next = [...prev];
-      accepted.forEach((f) => {
-        const type = REQUIRED_DOCS.find((d) => !used.has(d)) ?? 'Lainnya';
-        used.add(type);
-        next.push({ id: `${f.name}-${f.size}-${Math.random()}`, name: f.name, size: f.size, type, url: URL.createObjectURL(f), file: f });
-      });
-      return next;
-    });
-  };
-
   /* ---------- Kirim / simpan ---------- */
   const validate = () => {
     const e = {};
@@ -135,7 +108,6 @@ export default function PengajuanCreate() {
     if (form.background.trim().length < 30) e.background = 'Uraikan latar belakang dan output minimal 30 karakter.';
     if (items.length === 0) e.items = 'Tambahkan minimal satu item anggaran.';
     else if (!enough) e.items = 'Total usulan melebihi pagu yang tersedia.';
-    if (missingDocs.length) e.docs = `Dokumen wajib belum lengkap: ${missingDocs.join(', ')}.`;
     return e;
   };
 
@@ -151,9 +123,8 @@ export default function PengajuanCreate() {
         ...form,
         name: form.name.trim() || 'Draft Usulan Kegiatan RKAT',
         category: form.category || CATEGORY_OPTIONS[0],
-        pic: form.pic.trim() || 'Dr. Rahmat Hidayat, M.Pd',
+        pic: form.pic.trim() || user?.name || 'Unit',
         items,
-        docs,
         submit: false,
       });
       try {
@@ -176,7 +147,7 @@ export default function PengajuanCreate() {
       return;
     }
     try {
-      const created = await createSubmission({ ...form, items, docs, submit: true });
+      const created = await createSubmission({ ...form, items, submit: true });
       try {
         sessionStorage.removeItem(DRAFT_KEY);
       } catch {
@@ -194,12 +165,12 @@ export default function PengajuanCreate() {
       <PageHeader
         crumbs={[{ label: 'Dashboard', to: BASE }, { label: 'Pengajuan Anggaran' }, { label: 'Form Pengajuan' }]}
         title="Buat Pengajuan Anggaran Baru"
-        subtitle="Lengkapi 3 bagian pengusulan anggaran kegiatan sesuai panduan RKAT TA 2024/2025 Universitas Adzkia Padang."
+        subtitle="Lengkapi 2 bagian pengusulan anggaran kegiatan sesuai panduan RKAT Universitas Adzkia Padang."
         accent
         actions={
           <div className="u-pagu-box">
-            <span>Pagu alokasi unit (PGMI)</span>
-            <strong>{formatRupiah(PAGU_TERSEDIA)}</strong>
+            <span>Pagu tersedia unit</span>
+            <strong>{formatRupiah(available)}</strong>
             <em>Tersedia</em>
           </div>
         }
@@ -220,14 +191,14 @@ export default function PengajuanCreate() {
             <label className="u-label" htmlFor="periode">Periode Anggaran <small>Terkunci otomatis</small></label>
             <div className="u-iwrap">
               <CalendarDays size={17} className="ic" />
-              <input id="periode" className="u-input has-ic" readOnly value="TA 2024/2025 - Semester Genap" />
+              <input id="periode" className="u-input has-ic" readOnly value={meta.data?.period?.label||'Tidak ada periode aktif'} />
             </div>
           </div>
           <div className="u-field">
-            <label className="u-label" htmlFor="unit">Unit / Program Studi <small>Fakultas Tarbiyah</small></label>
+            <label className="u-label" htmlFor="unit">Unit / Program Studi</label>
             <div className="u-iwrap">
               <GraduationCap size={17} className="ic" />
-              <input id="unit" className="u-input has-ic" readOnly value="Program Studi Pendidikan Guru Madrasah Ibtidaiyah (PGMI)" />
+              <input id="unit" className="u-input has-ic" readOnly value={user?.unit_name||'Unit belum terhubung'} />
             </div>
           </div>
         </div>
@@ -340,69 +311,6 @@ export default function PengajuanCreate() {
             <strong className={enough ? '' : 'neg'}>{formatRupiah(Math.abs(remaining))}</strong>
             <small>{enough ? 'Tersisa setelah usulan ini' : 'Kekurangan dari pagu tersedia'}</small>
             <div className={`u-bar ${enough ? 'maroon' : ''}`} style={{ marginTop: '0.6rem' }}><i style={{ width: `${usedPercent}%` }} /></div>
-          </div>
-        </div>
-      </section>
-
-      {/* Bagian 3 */}
-      <section className="card u-section u-section-slate">
-        <div className="u-section-head">
-          <span className="u-section-icon navy"><FileUp size={20} /></span>
-          <div>
-            <h2>Bagian 3: Unggah Dokumen Pendukung</h2>
-            <p>Syarat verifikasi berkas kelayakan oleh Biro Keuangan & Perencanaan Universitas (BKPU)</p>
-          </div>
-          <span className="u-hint">Maksimal 10 MB/berkas</span>
-        </div>
-
-        <div className="u-upload-grid">
-          <div
-            className={`u-drop ${dragging ? 'on' : ''}`}
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
-          >
-            <CloudUpload size={34} />
-            <strong>Tarik & lepaskan berkas PDF ke sini</strong>
-            <span>
-              atau{' '}
-              <button type="button" className="u-link" onClick={() => fileRef.current?.click()}>pilih file dari komputer</button>
-            </span>
-            <div className="u-drop-tags">
-              {REQUIRED_DOCS.map((d, i) => <span key={d}>{i + 1}. {d}</span>)}
-            </div>
-            <input ref={fileRef} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
-          </div>
-
-          <div>
-            <p className="u-files-title">Daftar berkas terlampir ({docsOk.length} dari {REQUIRED_DOCS.length} wajib terpenuhi)</p>
-            <div className="u-files">
-              {docs.map((d) => (
-                <div key={d.id} className="u-file">
-                  <FileText size={26} />
-                  <div className="u-file-main">
-                    <strong>{d.name}</strong>
-                    <span>{formatBytes(d.size)} • <CheckCircle2 size={12} /> Format PDF valid</span>
-                  </div>
-                  <select className="u-select" value={d.type} aria-label={`Jenis dokumen ${d.name}`} onChange={(e) => setDocs((p) => p.map((x) => (x.id === d.id ? { ...x, type: e.target.value } : x)))}>
-                    {[...REQUIRED_DOCS, 'Lainnya'].map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                  <a className="u-iconbtn" href={d.url} target="_blank" rel="noreferrer" aria-label={`Lihat ${d.name}`}><Eye size={17} /></a>
-                  <button type="button" className="u-iconbtn" aria-label={`Hapus ${d.name}`} onClick={() => setDocs((p) => p.filter((x) => x.id !== d.id))}><X size={17} /></button>
-                </div>
-              ))}
-              {missingDocs.map((d) => (
-                <div key={d} className="u-file warn">
-                  <AlertTriangle size={24} />
-                  <div className="u-file-main">
-                    <strong>{d} belum terunggah</strong>
-                    <span>Wajib disertakan sebelum tahap persetujuan final Rektorat</span>
-                  </div>
-                  <button type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => fileRef.current?.click()}>Unggah</button>
-                </div>
-              ))}
-            </div>
-            {errors.docs && <p className="u-err" style={{ marginTop: '0.5rem' }}>{errors.docs}</p>}
           </div>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { CATEGORIES } from '../utils/financeRules.js';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import fs from 'fs';
 import { createRequire } from 'module';
@@ -217,8 +218,11 @@ router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
     return res.status(400).json({ message: 'Tidak ada baris valid untuk diimpor.' });
   }
 
-  const { submission_id, title = `Import RKAT (${imp.file_name})`, category = 'Akademik & Kurikulum', pic = req.user.name } = req.body || {};
+  const { submission_id, title = `Import RKAT (${imp.file_name})`, category = 'Akademik', pic = req.user.name } = req.body || {};
 
+  if (!CATEGORIES.includes(category)) return res.status(400).json({message:'Kategori tidak valid.'});
+  if (req.user.role===ROLES.UNIT_PRODI && (!req.user.unit_id || imp.unit_id!==req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
+  if (submission_id) { const target=db.prepare('SELECT * FROM submissions WHERE id=?').get(submission_id); if (!target || target.funding_source!=='pagu' || target.status!=='draft' || (req.user.role===ROLES.UNIT_PRODI && target.unit_id!==req.user.unit_id)) return res.status(400).json({message:'Target import harus draft milik unit.'}); }
   const targetSubId = runTransaction((tx) => {
     let subId = submission_id ? Number(submission_id) : null;
     if (!subId) {

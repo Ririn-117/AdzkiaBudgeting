@@ -6,13 +6,7 @@ export const PAGU_TERSEDIA = 164500000;
 export const DEFAULT_TA = 'TA 2024/2025 Genap';
 export const TA_OPTIONS = ['TA 2024/2025 Genap', 'TA 2023/2024 Ganjil'];
 
-export const CATEGORY_OPTIONS = [
-  'Akademik & Kurikulum',
-  'Kemahasiswaan',
-  'Penelitian & Publikasi',
-  'Sarpras & Lab',
-  'Pengabdian Masyarakat',
-];
+export const CATEGORY_OPTIONS = ['Akademik', 'Non Akademik', 'Internal'];
 export const SPEND_CATEGORIES = ['Honorarium', 'Konsumsi', 'ATK & Bahan', 'Sewa Alat', 'Perjalanan', 'Lain-lain'];
 export const REQUIRED_DOCS = ['Proposal', 'KAK/TOR', 'Surat Permohonan'];
 

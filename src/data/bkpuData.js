@@ -39,9 +39,7 @@ export const RESULT_META = {
   tolak: { label: 'Ditolak / Non-RKAT', tone: 'red' },
 };
 
-export const CATS = [
-  'Honor & Konsumsi', 'Belanja Modal / Sarpras', 'Perjalanan Dinas / SPPD', 'Bahan & Perlengkapan', 'Sewa Gedung & Sound',
-];
+export const CATS = ['Akademik', 'Non Akademik', 'Internal'];
 const UNITS = [
   ['Prodi S1 Akuntansi Syariah', 'Fak. Ekonomi & Bisnis Islam', 'AKS'],
   ['Prodi S1 Sistem Informasi', 'Fak. Teknik & Ilmu Komputer', 'SI'],
@@ -120,13 +118,7 @@ const FIX_EXTRA = [30000000, 25000000, 20000000, 17500000].map((a, i) => makeExt
 export const INITIAL_SUBMISSIONS = [...CORE, ...WR2_EXTRA, ...FIX_EXTRA];
 
 /* ---------- Detail telaah pengajuan ---------- */
-export const CHECKLIST_TEXT = [
-  'Proposal lengkap & ditandatangani Dekan FTK',
-  'KAK / TOR mencantumkan indikator output jelas',
-  'Satuan honor & konsumsi sesuai SBM Rektor 2024',
-  'Sisa pagu unit mencukupi (Tersedia: Rp 164,5 Jt)',
-  'Rekening giro operasional valid di SIMKEU',
-];
+export const CHECKLIST_TEXT = ['Informasi kegiatan, tujuan dan keluaran jelas', 'Rincian item dan nominal RAB sesuai kebutuhan', 'Harga satuan sesuai Standar Biaya Masukan', 'Sisa pagu unit mencukupi', 'Rekening operasional unit valid'];
 
 const DETAIL_004 = {
   simkeu: '#8942-PGMI', sbmStatus: 'SBM-2025: Lolos Verifikasi Awal',

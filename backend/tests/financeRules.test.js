@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CATEGORIES, activePeriod, rupiah, calculateRealizations, balance } from '../src/utils/financeRules.js';
+const items=[{id:1,subtotal:400},{id:2,subtotal:600}];
+const values=(a,b)=>[{item_id:1,amount:a},{item_id:2,amount:b}];
+test('3 kategori anggaran',()=>assert.deepEqual(CATEGORIES,['Akademik','Non Akademik','Internal']));
+test('realisasi per item melebihi RAB diperbolehkan jika total tidak melampaui dana cair',()=>assert.equal(calculateRealizations(items,values(450,500),1000).remainder,50));
+test('total melebihi dana cair ditolak',()=>assert.throws(()=>calculateRealizations(items,values(600,500),1000)));
+test('termin 1 menggunakan dana cair, bukan total RAB',()=>assert.throws(()=>calculateRealizations(items,values(300,300),500)));
+test('zero valid',()=>assert.equal(calculateRealizations(items,values(0,0),1000).remainder,1000));
+test('item kosong, asing dan duplikat ditolak',()=>{assert.throws(()=>calculateRealizations(items,[{item_id:1,amount:10}],1000));assert.throws(()=>calculateRealizations(items,[{item_id:1,amount:10},{item_id:3,amount:10}],1000));assert.throws(()=>calculateRealizations(items,[{item_id:1,amount:10},{item_id:1,amount:10}],1000));});
+test('realisasi non-bulat, negatif, kosong, bukan angka ditolak',()=>{for(const v of [-1,1.5,'',null,Infinity,'abc',Number.MAX_SAFE_INTEGER+1])assert.throws(()=>rupiah(v));});
+test('periode aktif inklusif tanggal awal dan akhir',()=>{const p={status:'aktif',start_date:'2026-01-01',end_date:'2026-12-31'};assert.equal(activePeriod(p,'2026-01-01'),true);assert.equal(activePeriod(p,'2026-12-31'),true);assert.equal(activePeriod(p,'2027-01-01'),false);assert.equal(activePeriod(p,'2025-12-31'),false);});
+test('periode arsip tidak dapat dicairkan',()=>assert.equal(activePeriod({status:'diarsipkan',start_date:'2026-01-01',end_date:'2026-12-31'},'2026-05-01'),false));
+test('reservasi mencegah saldo ganda',()=>assert.deepEqual(balance(1000,300,500),{credits:1000,used:300,reserved:500,available:200}));
+test('penolakan melepaskan reservasi',()=>assert.equal(balance(1000,300,0).available,700));
+test('pencairan mengubah reservasi menjadi penggunaan',()=>assert.equal(balance(1000,800,0).available,balance(1000,300,500).available));
+test('sisa LPJ substitusi dikreditkan kembali',()=>assert.equal(balance(1200,800,0).available,400));

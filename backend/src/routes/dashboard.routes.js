@@ -28,13 +28,13 @@ router.get('/', requireAuth, (req, res) => {
     const pagu = periodAllocation ? Number(periodAllocation.amount || 0) : (unit?.pagu_allocated ?? 450000000);
     const allocationPercent = periodAllocation ? Number(periodAllocation.percentage || 0) : null;
 
-    const subs = db.prepare('SELECT status, total_amount FROM submissions WHERE (? IS NULL OR unit_id = ?)').all(req.user.unit_id, req.user.unit_id);
+    const subs = db.prepare("SELECT status, total_amount FROM submissions WHERE funding_source='pagu' AND (? IS NULL OR unit_id = ?)").all(req.user.unit_id, req.user.unit_id);
     const sumStatus = (st) => subs.filter((s) => s.status === st);
     const diajukan = subs.filter((s) => s.status !== 'draft').reduce((a, s) => a + s.total_amount, 0);
     const disetujui = sumStatus('disetujui').reduce((a, s) => a + s.total_amount, 0);
     const dicairkan = db.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements
-      WHERE status = 'cair' AND (? IS NULL OR unit_id = ?)
+      WHERE funding_source='pagu' AND status = 'cair' AND (? IS NULL OR unit_id = ?)
     `).get(req.user.unit_id, req.user.unit_id).amt;
 
     const pipeline = [
@@ -60,7 +60,7 @@ router.get('/', requireAuth, (req, res) => {
     const queue = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE workflow_stage = 'bkpu_review'").get();
     const lpjQueue = db.prepare("SELECT COUNT(*) AS cnt FROM lpjs WHERE status = 'verifikasi'").get().cnt;
     const revisiCount = db.prepare("SELECT COUNT(*) AS cnt FROM submissions WHERE status = 'revisi'").get().cnt;
-    const totalVerified = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE workflow_stage IN ('wr2_review', 'approved')").get();
+    const totalVerified = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND workflow_stage IN ('wr2_review', 'approved')").get();
 
     return res.json({
       role,
@@ -82,7 +82,7 @@ router.get('/', requireAuth, (req, res) => {
 
   if (role === ROLES.WAKIL_REKTOR_2) {
     const wr2Queue = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE workflow_stage = 'wr2_review'").get();
-    const approved = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status = 'disetujui'").get();
+    const approved = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND status = 'disetujui'").get();
     const totalPagu = db.prepare("SELECT COALESCE(SUM(pagu_allocated), 0) AS amt FROM units WHERE status = 'aktif'").get().amt;
     const totalCair = db.prepare("SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get().amt;
 
@@ -106,7 +106,7 @@ router.get('/', requireAuth, (req, res) => {
   if (role === ROLES.YAYASAN) {
     const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'proses'").get();
     const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get();
-    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status = 'disetujui'").get().amt;
+    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND status = 'disetujui'").get().amt;
 
     return res.json({
       role,
@@ -129,7 +129,7 @@ router.get('/', requireAuth, (req, res) => {
     const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'proses'").get();
     const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get();
     const tolakDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'ditolak'").get();
-    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status = 'disetujui'").get().amt;
+    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND status = 'disetujui'").get().amt;
 
     const pendingDisbursements = db.prepare(`
       SELECT d.*, s.code AS ref, s.title AS activity, u.name AS unit_name
@@ -172,13 +172,13 @@ router.get('/', requireAuth, (req, res) => {
 
   if (role === ROLES.REKTOR) {
     const totalPagu = db.prepare("SELECT COALESCE(SUM(pagu_allocated), 0) AS amt FROM units WHERE status = 'aktif'").get().amt;
-    const totalDiajukan = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status != 'draft'").get().amt;
-    const totalDisetujui = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status = 'disetujui'").get().amt;
-    const totalCair = db.prepare("SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get().amt;
+    const totalDiajukan = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND status != 'draft'").get().amt;
+    const totalDisetujui = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source='pagu' AND status = 'disetujui'").get().amt;
+    const totalCair = db.prepare("SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source='pagu' AND status = 'cair'").get().amt;
     const totalRealisasiLpj = db.prepare("SELECT COALESCE(SUM(realisasi_belanja), 0) AS amt FROM lpjs WHERE status = 'disetujui'").get().amt;
     const unitSummary = db.prepare(`
       SELECT u.id, u.code, u.name, u.pagu_allocated,
-             COALESCE(SUM(CASE WHEN s.status = 'disetujui' THEN s.total_amount ELSE 0 END), 0) AS disetujui
+             COALESCE(SUM(CASE WHEN s.status = 'disetujui' AND s.funding_source='pagu' THEN s.total_amount ELSE 0 END), 0) AS disetujui
       FROM units u
       LEFT JOIN submissions s ON s.unit_id = u.id
       GROUP BY u.id

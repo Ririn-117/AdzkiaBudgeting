@@ -53,9 +53,9 @@ function StatusCell({ s }) {
 export default function PengajuanList() {
   const toast = useToast();
 
-  const [rows, setRows] = useState(SUBMISSIONS);
+  const [rows, setRows] = useState([]);
   const [q, setQ] = useState('');
-  const [ta, setTa] = useState(DEFAULT_TA);
+  const [ta, setTa] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(1);
@@ -70,7 +70,7 @@ export default function PengajuanList() {
     setLoading(true);
     fetchSubmissions()
       .then((list) => {
-        if (active && list.length > 0) {
+        if (active) {
           setRows(list);
           setError(null);
         }
@@ -264,7 +264,7 @@ export default function PengajuanList() {
           </div>
           <select className="u-select" style={{ width: 'auto' }} value={ta} onChange={(e) => withReset(setTa)(e.target.value)} aria-label="Tahun akademik">
             <option value="">Semua TA</option>
-            {TA_OPTIONS.map((t) => <option key={t}>{t}</option>)}
+            {[...new Set(rows.map(r=>r.ta))].map((t) => <option key={t}>{t}</option>)}
           </select>
           <select className="u-select" style={{ width: 'auto' }} value={status} onChange={(e) => withReset(setStatus)(e.target.value)} aria-label="Status">
             <option value="">Semua Status</option>
