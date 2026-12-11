@@ -6,7 +6,7 @@ import {
   FileText, FileCheck2, Landmark, Printer, Receipt, ShieldCheck, TrendingUp, Wallet, Workflow, PiggyBank, ScrollText, Info,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { formatRupiah } from '../../utils/format';
+import { formatRupiah, formatRupiahCompact } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
 import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
@@ -123,11 +123,6 @@ export default function RektorDashboard() {
             <span className="chip"><ShieldCheck size={14} /> Sinkronisasi API SIMKEU & Database</span>
           </div>
           <h1>Selamat Datang,<br /><span>{name}</span></h1>
-          <p>
-            Evaluasi komprehensif aliran fiskal, ketepatan realisasi belanja, dan akuntabilitas pelaporan antar-satker.
-            Seluruh agregasi rincian program kerja mengacu pada Rencana Strategis (RENSTRA) Adzkia 2020–2025 dengan fokus
-            penguatan Tri Dharma Perguruan Tinggi, akreditasi, dan transformasi <i>Good University Governance</i>.
-          </p>
           <div className="rk-hero-actions">
             <button type="button" className="u-btn u-btn-primary" onClick={exportPdf}><Printer size={15} /> Cetak Ringkasan Eksekutif (PDF)</button>
             <button type="button" className="u-btn u-btn-outline" onClick={exportData}><Download size={15} /> Ekspor Data Konsolidasi (.xlsx)</button>
@@ -141,28 +136,17 @@ export default function RektorDashboard() {
         <aside className="rk-hero-card">
           <span>Total Pagu Universitas</span>
           <strong><RevealAmount value={totalPagu} /></strong>
-          <small>Akumulasi pagu dialokasikan pada seluruh unit kerja aktif dari backend.</small>
           <em className="pill">Serapan kas {pct(stats?.serapanPersen || 0)}%</em>
         </aside>
       </section>
 
       {/* KPI */}
       <section className="u-sum-grid">
-        <SummaryCard tone="navy" label="1. Total Usulan RKAT" icon={FileText} value={<RevealAmount value={totalDiajukan} />} sub={<>Dari Pagu <RevealAmount value={totalPagu} /></>}>
-          <p className="rk-kpi-def">Total nilai usulan non-draft yang diajukan seluruh unit kerja di sistem.</p>
-        </SummaryCard>
-        <SummaryCard tone="slate" label="2. Anggaran Disetujui" icon={FileCheck2} value={<RevealAmount value={totalDisetujui} />} sub={`Lolos Verifikasi: ${disetujuiPct.replace('.', ',')}%`}>
-          <p className="rk-kpi-def">Pagu resmi yang disahkan WR II sebagai batas maksimal plafon pengeluaran.</p>
-        </SummaryCard>
-        <SummaryCard tone="blue" label="3. Kas Dicairkan (SP2D)" icon={Wallet} value={<RevealAmount value={totalDicairkan} />} sub={`${kasPct.replace('.', ',')}% dari Pagu Disetujui`}>
-          <p className="rk-kpi-def">Likuiditas kas riil yang telah dicairkan Yayasan melalui proses pencairan.</p>
-        </SummaryCard>
-        <SummaryCard tone="green" label="4. Realisasi Sah (LPJ)" icon={CircleDollarSign} value={<RevealAmount value={totalRealisasiLpj} />} sub={`${lpjPct.replace('.', ',')}% dari Kas Dicairkan`}>
-          <p className="rk-kpi-def">Nilai realisasi belanja pada LPJ yang telah disahkan BKPU.</p>
-        </SummaryCard>
-        <SummaryCard tone="maroon" label="5. Sisa Pagu Disetujui" icon={PiggyBank} value={<RevealAmount value={sisaPagu} />} sub={`${sisaPct.replace('.', ',')}% Belum Dicairkan`}>
-          <p className="rk-kpi-def">Selisih pagu disetujui yang belum dicairkan ke unit kerja.</p>
-        </SummaryCard>
+        <SummaryCard tone="navy" label="1. Total Usulan RKAT" icon={FileText} value={<RevealAmount value={totalDiajukan} />} sub={<>Dari Pagu <RevealAmount value={totalPagu} /></>} />
+        <SummaryCard tone="slate" label="2. Anggaran Disetujui" icon={FileCheck2} value={<RevealAmount value={totalDisetujui} />} sub={`Lolos Verifikasi: ${disetujuiPct.replace('.', ',')}%`} />
+        <SummaryCard tone="blue" label="3. Kas Dicairkan (SP2D)" icon={Wallet} value={<RevealAmount value={totalDicairkan} />} sub={`${kasPct.replace('.', ',')}% dari Pagu Disetujui`} />
+        <SummaryCard tone="green" label="4. Realisasi Sah (LPJ)" icon={CircleDollarSign} value={<RevealAmount value={totalRealisasiLpj} />} sub={`${lpjPct.replace('.', ',')}% dari Kas Dicairkan`} />
+        <SummaryCard tone="maroon" label="5. Sisa Pagu Disetujui" icon={PiggyBank} value={<RevealAmount value={sisaPagu} />} sub={`${sisaPct.replace('.', ',')}% Belum Dicairkan`} />
       </section>
 
       {/* Arus finansial + Pilar */}
@@ -170,8 +154,7 @@ export default function RektorDashboard() {
         <div className="card">
           <div className="rk-sec-title">
             <div>
-              <h2 className="u-h2" style={{ marginBottom: 0 }}><TrendingUp size={18} /> Progresi Arus Finansial Tri Fasilitator Institusi</h2>
-              <p>Komparasi komprehensif antara Pagu Disahkan, Aliran Likuiditas Kas, dan Kuitansi Sah</p>
+              <h2 className="u-h2" style={{ marginBottom: 0 }}><TrendingUp size={18} /> Progresi Arus Finansial Institusi</h2>
             </div>
             <span className="u-badge u-badge-sky">Contoh</span>
           </div>
@@ -182,14 +165,6 @@ export default function RektorDashboard() {
                 <div className="rk-flow-track"><i style={{ width: `${f.percent}%` }} /></div>
               </div>
             ))}
-          </div>
-          <div className="rk-callout">
-            <Info size={18} />
-            <div>
-              <strong>Catatan Evaluasi Akuntabilitas Fiskal:</strong>
-              Selisih dana dicairkan terhadap realisasi LPJ sah saat ini sebesar {formatRupiah(Math.max(0, totalDicairkan - totalRealisasiLpj))} (dihitung dari ringkasan backend).
-              <br /><span className="rk-pill-ok">Kepatuhan Mandat Yayasan: Renstra Sesuai Target</span>
-            </div>
           </div>
         </div>
 
@@ -228,7 +203,6 @@ export default function RektorDashboard() {
         <div className="rk-sec-title">
           <div>
             <h2 className="u-h2" style={{ marginBottom: 0 }}>Panel Serapan per Fakultas & Satuan Kerja</h2>
-            <p>Data pagu dialokasikan dan anggaran disetujui per unit kerja dari backend</p>
           </div>
           <span className="u-badge u-badge-navy">{unitRows.length} Unit Kerja</span>
         </div>
@@ -249,8 +223,8 @@ export default function RektorDashboard() {
               ) : unitRows.map((u) => (
                 <tr key={u.id}>
                   <td className="rk-unit-cell"><strong>{u.name}</strong><span>Kode: {u.note}</span></td>
-                  <td className="num">{formatRupiah(u.pagu)}</td>
-                  <td className="num strong">{formatRupiah(u.disetujui)}</td>
+                  <td className="num" title={formatRupiah(u.pagu)}>{formatRupiahCompact(u.pagu)}</td>
+                  <td className="num strong" title={formatRupiah(u.disetujui)}>{formatRupiahCompact(u.disetujui)}</td>
                   <td>
                     <div className="rk-daya">
                       <div className={`u-bar ${u.daya < 50 ? 'maroon' : 'green'}`}><i style={{ width: `${Math.min(100, u.daya)}%` }} /></div>
@@ -264,8 +238,8 @@ export default function RektorDashboard() {
             <tfoot>
               <tr>
                 <td className="rk-total-label">Konsolidasi Universitas ({unitRows.length} Unit)</td>
-                <td className="num">{formatRupiah(totalPagu)}</td>
-                <td className="num">{formatRupiah(totalDisetujui)}</td>
+                <td className="num" title={formatRupiah(totalPagu)}>{formatRupiahCompact(totalPagu)}</td>
+                <td className="num" title={formatRupiah(totalDisetujui)}>{formatRupiahCompact(totalDisetujui)}</td>
                 <td>Serapan kas {pct(stats?.serapanPersen || 0)}%</td>
                 <td><StatusBadge tone="green">Terkonsolidasi</StatusBadge></td>
               </tr>
@@ -278,8 +252,7 @@ export default function RektorDashboard() {
       <section className="card">
         <div className="rk-sec-title">
           <div>
-            <h2 className="u-h2" style={{ marginBottom: 0 }}><BellRing size={18} /> Early Warning System (EWS) • Perhatian Rektor</h2>
-            <p>Notifikasi anomali, keterlambatan pelaporan SPJ, atau usulan strategis berskala besar yang butuh perhatian supervisi pimpinan.</p>
+            <h2 className="u-h2" style={{ marginBottom: 0 }}><BellRing size={18} /> Early Warning System (EWS)</h2>
           </div>
           <span className="u-badge u-badge-sky">Contoh</span>
         </div>

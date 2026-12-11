@@ -73,6 +73,16 @@ export function AuthProvider({ children }) {
     return next.user;
   }, []);
 
+  // Perbarui sebagian data user (mis. foto profil) agar sidebar/topbar ikut berubah.
+  const updateUser = useCallback((patch) => {
+    setSession((prev) => {
+      if (!prev?.user) return prev;
+      const next = { ...prev, user: { ...prev.user, ...patch } };
+      saveSession(next, isRemembered());
+      return next;
+    });
+  }, []);
+
   const logout = useCallback(() => {
     if (getSession()?.token) {
       logoutRequest().catch(() => {});
@@ -97,8 +107,9 @@ export function AuthProvider({ children }) {
       login,
       selectRole,
       logout,
+      updateUser,
     };
-  }, [session, login, selectRole, logout]);
+  }, [session, login, selectRole, logout, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

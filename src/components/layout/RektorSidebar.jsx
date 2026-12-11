@@ -5,6 +5,7 @@ import { REKTOR_MENU } from '../../constants/rektorMenu';
 import { LOGO_SRC } from '../../config/appConfig';
 import { useRektorNotifications } from '../../context/RektorNotificationContext';
 import { PERIOD, REKTOR_PROFILE } from '../../data/rektorData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function RektorSidebar({ user, open, onClose, onLogout }) {
   const { unreadCount } = useRektorNotifications();
@@ -55,7 +56,7 @@ export default function RektorSidebar({ user, open, onClose, onLogout }) {
 
         <div className="sidebar-user">
           <div className="sidebar-user-top">
-            <div className="avatar">{name.replace(/^(Prof\.|Dr\.|H\.|\s)+/g, '').trim()[0]?.toUpperCase() ?? 'R'}</div>
+            <UserAvatar className="avatar">{name.replace(/^(Prof\.|Dr\.|H\.|\s)+/g, '').trim()[0]?.toUpperCase() ?? 'R'}</UserAvatar>
             <div><strong>{name}</strong><span>{REKTOR_PROFILE.title}</span></div>
           </div>
           <div className="sidebar-user-bottom">

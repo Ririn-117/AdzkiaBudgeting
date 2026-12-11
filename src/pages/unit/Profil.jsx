@@ -19,6 +19,7 @@ import {
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../context/AuthContext';
 
 const TABS = [
   ['bio', 'Biodata & Unit Kerja', UserRound],
@@ -53,6 +54,7 @@ function mapSessionRow(s) {
 
 export default function Profil() {
   const toast = useToast();
+  const { updateUser } = useAuth();
   const photoRef = useRef(null);
   const sigRef = useRef(null);
 
@@ -152,6 +154,7 @@ export default function Profil() {
       if (type === 'photo') {
         const res = await uploadProfilePhotoRequest(f);
         setter(res?.photo_url || URL.createObjectURL(f));
+        if (res?.photo_url) updateUser({ photo_url: res.photo_url });
       } else {
         const res = await uploadProfileSignatureRequest(f);
         setter(res?.signature_url || URL.createObjectURL(f));

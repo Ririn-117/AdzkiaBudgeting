@@ -1,19 +1,19 @@
 /* ===== STYLES KHUSUS PORTAL YAYASAN ===== */
 
 :root {
-  --yys-maroon: #7a0c16;
-  --yys-maroon-dark: #5c0810;
-  --yys-maroon-light: #fef2f2;
+  --yys-maroon: #1e3a8a;
+  --yys-maroon-dark: #172554;
+  --yys-maroon-light: #eff6ff;
   --yys-navy: #1e3a8a;
-  --yys-navy-dark: #162456;
+  --yys-navy-dark: #172554;
   --yys-slate: #475569;
   --yys-bg: #f8fafc;
   --yys-card-bg: #ffffff;
   --yys-border: #e2e8f0;
-  --yys-soft-blue: #e0e9fe;
-  --yys-bar-navy: #455a7f;
-  --yys-bar-maroon: #7a0c16;
-  --yys-bar-cyan: #9bc5fb;
+  --yys-soft-blue: #eff6ff;
+  --yys-bar-navy: #334155;
+  --yys-bar-maroon: #1e3a8a;
+  --yys-bar-cyan: #60a5fa;
 }
 
 .yys-page {
@@ -122,24 +122,12 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
-.yys-kpi-card.border-top-red {
-  border-top: 3px solid #b91c1c;
-}
-
-.yys-kpi-card.border-top-maroon {
-  border-top: 3px solid #7a0c16;
-}
-
-.yys-kpi-card.border-top-blue {
-  border-top: 3px solid #2563eb;
-}
-
-.yys-kpi-card.border-top-green {
-  border-top: 3px solid #16a34a;
-}
-
+.yys-kpi-card.border-top-red,
+.yys-kpi-card.border-top-maroon,
+.yys-kpi-card.border-top-blue,
+.yys-kpi-card.border-top-green,
 .yys-kpi-card.border-top-purple {
-  border-top: 3px solid #7c3aed;
+  border-top: 1px solid var(--yys-border);
 }
 
 .yys-kpi-top {
@@ -632,14 +620,14 @@
 /* ===== TWO COLUMNS AREA (DASHBOARD) ===== */
 .yys-bottom-grid {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 1.1rem;
   align-items: start;
 }
 
 @media (min-width: 1200px) {
   .yys-bottom-grid {
-    grid-template-columns: 1fr 370px;
+    grid-template-columns: minmax(0, 1fr) 370px;
   }
 }
 
@@ -695,15 +683,16 @@
 .yys-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.78rem;
+  font-size: 0.84375rem;
 }
 
 .yys-table th {
   background: #f8fafc;
   color: #475569;
-  font-weight: 700;
-  font-size: 0.7rem;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   padding: 0.75rem 1rem;
   text-align: left;
   border-bottom: 1px solid #e2e8f0;
@@ -712,7 +701,7 @@
 .yys-table td {
   padding: 0.85rem 1rem;
   border-bottom: 1px solid #f1f5f9;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .yys-table tr:hover td {
@@ -1166,7 +1155,7 @@
 /* ===== DETAIL LEMBAR KEPUTUSAN ===== */
 .yys-detail-grid {
   display: grid;
-  grid-template-columns: 1fr 360px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 1.25rem;
   align-items: start;
 }
@@ -1583,7 +1572,7 @@
 /* ===== MONITORING KHUSUS (MATRIKS + DONUT + KONSOLIDASI) ===== */
 .yys-monitoring-split {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 1.1rem;
   align-items: start;
 }
@@ -1754,8 +1743,8 @@
 }
 
 .yys-sidebar-user {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   padding: 0.75rem;
   margin-top: auto;
@@ -1770,43 +1759,45 @@
 
 .yys-user-name {
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
   display: block;
 }
 
 .yys-user-role {
-  font-size: 0.72rem;
-  color: #94a3b8;
+  font-size: 0.74rem;
+  color: #bfdbfe;
   display: block;
 }
 
 .yys-user-tag {
-  font-size: 0.68rem;
-  color: #38bdf8;
+  font-size: 0.7rem;
+  color: #93c5fd;
   font-weight: 600;
   display: block;
 }
 
 .yys-btn-logout {
   width: 100%;
-  background: #ffffff;
-  color: #991b1b;
-  border: 1px solid #fee2e2;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 6px;
   padding: 0.45rem;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s;
 }
 
 .yys-btn-logout:hover {
-  background: #fee2e2;
+  background: rgba(239, 68, 68, 0.25);
+  color: #ffffff;
+  border-color: rgba(252, 165, 165, 0.5);
 }
 
 .yys-topbar-pill {
@@ -2059,7 +2050,7 @@
 /* ===== NOTIFIKASI LAYOUT & CARDS ===== */
 .yys-notif-layout {
   display: grid;
-  grid-template-columns: 1fr 350px;
+  grid-template-columns: minmax(0, 1fr) 350px;
   gap: 1.25rem;
   align-items: start;
 }

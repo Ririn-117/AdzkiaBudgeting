@@ -5,3 +5,6 @@ uploads/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Keluaran pengujian fungsional (dibuat ulang setiap run)
+tests/Pengujian/hasil/

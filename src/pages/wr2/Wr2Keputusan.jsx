@@ -86,7 +86,7 @@ export default function Wr2Keputusan() {
 
           <section className="card">
             <div className="bk-sec-head tight"><h2>Audit Beban Pagu Anggaran Unit</h2><span className="u-hint">Sumber: Buku Besar RKAT Terpusat</span></div>
-            <div className="bk-tiles" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+            <div className="bk-tiles" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
               <div><span>Total Pagu Induk 2025</span><b>{formatRupiah(d.pagu.induk)}</b><small>Mata Anggaran {sub.mak.replace('MAK: ', '')}</small></div>
               <div><span>Realisasi s/d Hari Ini</span><b>{formatRupiah(real)}</b><small>{((real / d.pagu.induk) * 100).toFixed(2)}% Terserap</small></div>
               <div><span>Pengajuan Ini</span><b style={{ color: '#7a0c16' }}>{formatRupiah(sub.amount)}</b><small>{((sub.amount / d.pagu.induk) * 100).toFixed(2)}% dari Total Pagu</small></div>

@@ -9,13 +9,8 @@ import {
   CalendarDays,
   CheckCircle2,
   CircleDollarSign,
-  Clock,
   GraduationCap,
-  Headset,
   History,
-  Mail,
-  MapPin,
-  MessageSquare,
   PiggyBank,
   Send,
   ShieldCheck,
@@ -25,7 +20,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { formatRupiah } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
-import { ALERTS, DEADLINE, HELPDESK, PIPELINE, PROFILE } from '../../data/unitDummy';
+import { ALERTS, DEADLINE, PIPELINE, PROFILE } from '../../data/unitDummy';
 import { api } from '../../services/api';
 import { formatDateTimeLabel } from '../../services/unitService';
 import './unit.css';
@@ -233,34 +228,6 @@ export default function UnitDashboard() {
             ))}
           </ul>
         )}
-      </section>
-
-      {/* Helpdesk */}
-      <section className="card">
-        <div className="help-head">
-          <div className="help-icon"><Headset size={22} /></div>
-          <div>
-            <h2>Helpdesk & Bantuan Anggaran</h2>
-            <p className="muted">{HELPDESK.office}</p>
-          </div>
-        </div>
-        <p className="help-text">
-          Butuh konsultasi terkait nomenklatur akun belanja, format RAB, atau kendala pencairan dana termin?
-        </p>
-        <div className="help-row help-wa">
-          <MessageSquare size={18} />
-          <span>WhatsApp Hotline BKPU</span>
-          <strong>{HELPDESK.whatsapp}</strong>
-        </div>
-        <div className="help-row help-mail">
-          <Mail size={18} />
-          <span>Email Layanan Anggaran</span>
-          <strong className="mono">{HELPDESK.email}</strong>
-        </div>
-        <div className="help-foot">
-          <span><MapPin size={14} /> {HELPDESK.address}</span>
-          <span><Clock size={14} /> {HELPDESK.hours}</span>
-        </div>
       </section>
     </div>
   );

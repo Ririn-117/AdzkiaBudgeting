@@ -12,6 +12,7 @@ import { api } from '../../services/api';
 import { fetchSessionsRequest, getMeRequest, revokeSessionRequest } from '../../services/authService';
 import { deleteNotificationRequest, fetchNotifications, markAllNotificationsReadRequest, markNotificationReadRequest } from '../../services/notificationService';
 import { formatRupiah } from '../../utils/format';
+import RevealAmount from '../../components/ui/RevealAmount';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 
 function EmptyState({ title = 'Belum ada data', text = 'Tambahkan data pertama untuk mulai mengelola entri ini.' }) {
@@ -904,7 +905,7 @@ export function AdminCategories() {
       <section className="admin-pillar-grid">
         {['Pilar Pendidikan', 'Sekretariat / BSDM', 'Sosial & Kemaslahatan'].map((p) => {
           const list = sumPillar(p);
-          return <article className="card" key={p}><span>{p}</span><strong>{formatRupiah(list.reduce((a, x) => a + Number(x.plafon || 0), 0))}</strong><small>{list.length} sub-akun belanja</small></article>;
+          return <article className="card" key={p}><span>{p}</span><strong><RevealAmount value={list.reduce((a, x) => a + Number(x.plafon || 0), 0)} /></strong><small>{list.length} sub-akun belanja</small></article>;
         })}
       </section>
       <section className="card">
@@ -943,7 +944,7 @@ export function AdminUnits() {
   const totalPagu = units.reduce((a, u) => a + Number(u.pagu_allocated || 0), 0);
 
   return <div className="upage"><PageHeader title="Master Data Unit Kerja & Program Studi" subtitle="Kelola satuan kerja, pejabat penanggung jawab, dan rekening operasional." accent actions={<><button className="u-btn u-btn-outline"><Download size={15} /> Ekspor</button><button className="u-btn u-btn-primary" onClick={() => setOpen(true)}><Plus size={15} /> Tambah Satuan Kerja</button></>} />
-    <section className="admin-stat-grid admin-stat-grid-4"><Stat icon={Building2} label="Total Satuan Kerja" value={String(units.length)} /><Stat icon={CheckCircle2} label="Unit Aktif" value={String(units.filter((u) => u.status === 'aktif').length)} tone="green" /><Stat icon={CircleDollarSign} label="Alokasi Plafon" value={formatRupiah(totalPagu)} tone="navy" /><Stat icon={UsersRound} label="Program Studi" value={String(units.filter((u) => u.type === 'Program Studi').length)} tone="slate" /></section>
+    <section className="admin-stat-grid admin-stat-grid-4"><Stat icon={Building2} label="Total Satuan Kerja" value={String(units.length)} /><Stat icon={CheckCircle2} label="Unit Aktif" value={String(units.filter((u) => u.status === 'aktif').length)} tone="green" /><Stat icon={CircleDollarSign} label="Alokasi Plafon" value={<RevealAmount value={totalPagu} />} tone="navy" /><Stat icon={UsersRound} label="Program Studi" value={String(units.filter((u) => u.type === 'Program Studi').length)} tone="slate" /></section>
     <section className="card">
       <div className="u-filters"><label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" placeholder="Cari kode unit, prodi, atau pejabat..." /></label><select className="u-select"><option>Semua Induk</option></select><select className="u-select"><option>Semua Status</option></select></div>
       {units.length === 0 ? <EmptyState title="Belum ada satuan kerja" text="Tambahkan unit kerja atau program studi pertama." /> :

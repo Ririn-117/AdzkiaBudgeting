@@ -92,7 +92,7 @@ export default function Wr2Notifikasi() {
         {TABS.map(([k, label]) => (<button key={k} type="button" role="tab" aria-selected={tab === k} className={`u-tab ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{label} <em className={k === 'menunggu' ? 'alert' : ''}>{count(k)}</em></button>))}
       </div>
 
-      <div className="bk-two">
+      <div>
         <div className="bk-col">
           {notifsError && (
             <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
@@ -139,35 +139,6 @@ export default function Wr2Notifikasi() {
             );
           })}
         </div>
-
-        <aside className="bk-col">
-          <section className="card">
-            <div className="bk-sec-head tight"><h2><MessageSquare size={20} /> Saluran WhatsApp</h2><span className={`u-badge ${wa ? 'u-badge-green' : 'u-badge-gray'}`}>{wa ? 'Aktif' : 'Nonaktif'}</span></div>
-            <p className="u-hint">Notifikasi mendesak dan ringkasan usulan bernilai tinggi (&gt; Rp {new Intl.NumberFormat('id-ID').format(OTP_THRESHOLD)}) otomatis diteruskan ke nomor dinas Wakil Rektor II via gateway WhatsApp Rektorat.</p>
-            <div className="bk-channels"><div>
-              <div>{editing ? <input className="u-input" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Nomor WhatsApp" /> : <b>{phone}</b>}<small>Nomor Resmi Pimpinan</small>{phoneErr && <p className="u-err">{phoneErr}</p>}</div>
-              {editing ? <button type="button" className="u-btn u-btn-sm u-btn-primary" onClick={savePhone}>Simpan</button> : <button type="button" className="u-iconbtn" aria-label="Ubah nomor" onClick={() => setEditing(true)}><Pencil size={16} /></button>}
-              <Toggle checked={wa} onChange={setWa} label="Saluran WhatsApp" />
-            </div></div>
-            <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Notifikasi Darurat SLA</span><b>Aktif Segera</b></p>
-            <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Ringkasan Harian</span><b>Setiap 08:00 WIB</b></p>
-          </section>
-
-          <section className="card">
-            <div className="bk-sec-head tight"><h2><ShieldCheck size={20} /> Keamanan TTE BSrE</h2><span className="u-badge u-badge-sky">Tersertifikasi</span></div>
-            <p className="u-hint">Tanda Tangan Elektronik terintegrasi langsung dengan Balai Sertifikasi Elektronik (BSrE) BSSN untuk penerbitan SK Anggaran dan Disposisi Keuangan yang sah.</p>
-            <dl className="u-kv"><div><dt>Subjek Sertifikat</dt><dd>Dr. H. M. Alfian, M.Si</dd></div><div><dt>Penerbit</dt><dd>BSrE - BSSN RI</dd></div><div><dt>Masa Berlaku</dt><dd>Hingga 14 Nov 2026</dd></div></dl>
-            <p className="u-hint"><Lock size={13} /> Integritas Kriptografi RSA 4096-bit Valid</p>
-          </section>
-
-          <section className="card">
-            <h2 className="u-h2"><KeyRound size={20} /> Protokol Otentikasi</h2>
-            <div className="bk-note-box" style={{ display: 'block' }}><b>Ambang Verifikasi Lanjutan: &gt; Rp {new Intl.NumberFormat('id-ID').format(OTP_THRESHOLD)}</b><br />Setiap disposisi atau persetujuan di atas batas ini mewajibkan masukan token OTP dinamis pimpinan.</div>
-            <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.8rem' }}><span>Token Fisik / Authenticator</span><b style={{ color: '#2447a3' }}>Tersinkron</b></p>
-            <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Waktu Sesi Otorisasi</span><b>15 Menit Aktif</b></p>
-            <button type="button" className="u-btn u-btn-soft u-btn-block" onClick={() => setOtpTest(true)}>Uji Token Otorisasi WR II</button>
-          </section>
-        </aside>
       </div>
 
       <Modal open={cmp} wide title="Bandingkan Versi: Honorarium Narasumber" onClose={() => setCmp(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setCmp(false)}>Tutup</button>}>

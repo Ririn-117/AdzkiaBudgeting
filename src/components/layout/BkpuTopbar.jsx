@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bell, Building2, ChevronRight, Clock, Menu, ShieldCheck, User } from 'lucide-react';
 import { useBkpu } from '../../context/BkpuContext';
 import { BASE } from '../../data/bkpuData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function BkpuTopbar({ user, onMenuClick }) {
   const { unreadCount } = useBkpu();
@@ -31,7 +32,7 @@ export default function BkpuTopbar({ user, onMenuClick }) {
           <strong>{user?.name}</strong>
           <span>BKPU</span>
         </div>
-        <div className="avatar maroon"><User size={18} /></div>
+        <UserAvatar className="avatar maroon"><User size={18} /></UserAvatar>
       </div>
     </header>
   );

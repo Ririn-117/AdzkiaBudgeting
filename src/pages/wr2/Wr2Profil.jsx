@@ -5,6 +5,7 @@ import { WR2 } from '../../data/wr2Data';
 import { Toggle } from '../../components/wr2/shared';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../context/AuthContext';
 import {
   changePasswordRequest,
   fetchSessionsRequest,
@@ -31,6 +32,7 @@ function mapSession(s) {
 
 export default function Wr2Profil() {
   const toast = useToast();
+  const { updateUser } = useAuth();
   const photoRef = useRef(null);
   const sigRef = useRef(null);
   const [tab, setTab] = useState('bio');
@@ -124,6 +126,7 @@ export default function Wr2Profil() {
       if (type === 'photo') {
         const res = await uploadProfilePhotoRequest(f);
         setter(res?.photo_url || URL.createObjectURL(f));
+        if (res?.photo_url) updateUser({ photo_url: res.photo_url });
       } else {
         const res = await uploadProfileSignatureRequest(f);
         setter(res?.signature_url || URL.createObjectURL(f));
@@ -224,7 +227,7 @@ export default function Wr2Profil() {
               </section>
             </>
           )}
-          {tab === 'akses' && (<section className="card"><h2 className="u-h2"><Gavel size={20} /> Kewenangan & Ambang Otorisasi</h2><table className="u-table" style={{ minWidth: 420 }}><thead><tr><th>Nilai Usulan</th><th>Ketentuan</th></tr></thead><tbody><tr><td>Sampai Rp 20.000.000</td><td>Diputuskan WR II (TTE)</td></tr><tr><td>&gt; Rp 20.000.000</td><td>WR II + verifikasi OTP</td></tr><tr><td>&gt; Rp 100.000.000</td><td>Paraf pengantar WR II + keputusan Rektor</td></tr></tbody></table></section>)}
+          {tab === 'akses' && (<section className="card"><h2 className="u-h2"><Gavel size={20} /> Kewenangan & Ambang Otorisasi</h2><table className="u-table" style={{ minWidth: 420 }}><thead><tr><th>Nilai Usulan</th><th>Ketentuan</th></tr></thead><tbody><tr><td>Sampai Rp20 juta</td><td>Diputuskan WR II (TTE)</td></tr><tr><td>&gt; Rp20 juta</td><td>WR II + verifikasi OTP</td></tr><tr><td>&gt; Rp100 juta</td><td>Paraf pengantar WR II + keputusan Rektor</td></tr></tbody></table></section>)}
           {tab === 'tte' && (
             <section className="card">
               <h2 className="u-h2"><PenLine size={20} /> Tanda Tangan Elektronik (TTE)</h2>
@@ -250,7 +253,6 @@ export default function Wr2Profil() {
             <div className="bk-panel-head"><span className="bk-ico blue"><ShieldAlert size={20} /></span><div><h2>Protokol Keamanan Otorisasi</h2><p>Proteksi berlapis tindakan pengesahan anggaran</p></div></div>
             <div className="u-pref-list">{prefRows.map(([k, t, d]) => (<label key={k} className="u-pref-card"><div><strong>{t}</strong><p>{d}</p></div><Toggle checked={prefs[k]} onChange={(v) => setPrefs({ ...prefs, [k]: v })} label={t} /></label>))}</div>
           </section>
-          <div className="wr2-photo"><small>PUSAT ADMINISTRASI & KEUANGAN</small><b>Gedung Rektorat Universitas Adzkia</b></div>
         </aside>
       </div>
 

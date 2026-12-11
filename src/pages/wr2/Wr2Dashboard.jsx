@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, ClipboardCheck, Printer, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
-import { formatRupiah } from '../../utils/format';
+import { formatRupiah, formatRupiahCompact } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
 import { BASE, FAC_PAGU, OTP_THRESHOLD, TA, WR2 } from '../../data/wr2Data';
 import { sum } from '../../components/wr2/shared';
@@ -97,90 +97,95 @@ export default function Wr2Dashboard() {
             <p><span className="u-badge u-badge-maroon">PRIORITAS EKSEKUTIF SEGERA</span> <b>{prio.length} Pengajuan Melampaui SLA Standar WR2</b></p>
             <p className="bk-alert-text">{prio.map((s) => s.id).join(' & ')} Siap Otorisasi Final</p>
           </div>
-          {prio.map((s, i) => (
-            <Link key={s.id} to={`${BASE}/pengajuan/${s.id}`} className={`u-btn ${i === 0 ? 'u-btn-primary' : 'u-btn-navy'}`}>
-              {s.unit} • {formatRupiah(s.amount)} — {i === 0 ? 'Disposisi Sekarang' : 'Tinjau Berkas'}
-            </Link>
-          ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {prio.map((s, i) => (
+              <Link
+                key={s.id}
+                to={`${BASE}/pengajuan/${s.id}`}
+                className={`u-btn u-btn-sm ${i === 0 ? 'u-btn-primary' : 'u-btn-navy'}`}
+                title={`${s.unit} • ${formatRupiah(s.amount)}`}
+              >
+                {s.unit} • {formatRupiahCompact(s.amount)} — {i === 0 ? 'Disposisi' : 'Tinjau'}
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
-      <div className="bk-two">
+      <section className="card">
+        <div className="bk-sec-head tight">
+          <div><h2><ClipboardCheck size={20} /> Daftar Pengajuan Menunggu Keputusan WR2</h2></div>
+          <span className="u-badge u-badge-sky">Total {queue.length} Usulan Tertunda</span>
+        </div>
+        <div className="u-scroll">
+          <table className="u-table" style={{ minWidth: 760 }}>
+            <thead><tr><th>No. Usulan & Unit</th><th>Nama Kegiatan & Kategori</th><th className="num">Total Anggaran</th><th>Verifikasi BKPU</th><th className="center">Lama Tunggu</th><th className="center">Aksi</th></tr></thead>
+            <tbody>
+              {[...queue].sort((a, b) => b.wait - a.wait).map((s) => (
+                <tr key={s.id}>
+                  <td><span className="u-id">{s.id}</span><span className="u-cell-sub">{s.unit} - {s.fc}</span><span className="u-badge u-badge-sky">{s.category}</span></td>
+                  <td style={{ maxWidth: 260 }}><span className="u-cell-title">{s.title}</span><span className="u-cell-sub">Pelaksanaan: {s.entry}</span></td>
+                  <td className="num strong" title={formatRupiah(s.amount)}>{formatRupiahCompact(s.amount)}<span className="u-cell-sub">{s.mak.replace('MAK: ', 'Pos Akun ')}</span></td>
+                  <td><span className="u-badge u-badge-green"><CheckCircle2 size={12} /> SBM Sesuai</span></td>
+                  <td className="center"><span className={`u-badge ${s.wait >= 2 ? 'u-badge-red' : 'u-badge-sky'}`}>{s.wait} Hari</span></td>
+                  <td className="center"><Link to={`${BASE}/pengajuan/${s.id}`} className="u-btn u-btn-primary u-btn-sm">Tinjau Usulan</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {queue.length === 0 && <div className="u-empty"><strong>Tidak ada antrean</strong>Semua usulan telah diputuskan.</div>}
+        </div>
+        <div className="u-tfoot-bar">
+          <span>Total Anggaran Tertahan: <b title={formatRupiah(sum(queue, 'amount'))}>{formatRupiahCompact(sum(queue, 'amount'))}</b> • {queue.length} Kegiatan</span>
+          <Link to={`${BASE}/menunggu`} className="u-link">Buka Konsol Disposisi Multi-Pengajuan <ArrowRight size={13} /></Link>
+        </div>
+      </section>
+
+      <div className="wr2-three">
         <section className="card">
-          <div className="bk-sec-head tight">
-            <div><h2><ClipboardCheck size={20} /> Daftar Pengajuan Menunggu Keputusan WR2</h2><p className="u-hint">Urutan berdasarkan urgensi pelaksanaan kegiatan dan lama tunggu telaah di meja pimpinan.</p></div>
-            <span className="u-badge u-badge-sky">Total {queue.length} Usulan Tertunda</span>
-          </div>
-          <div className="u-scroll">
-            <table className="u-table" style={{ minWidth: 760 }}>
-              <thead><tr><th>No. Usulan & Unit</th><th>Nama Kegiatan & Kategori</th><th className="num">Total Anggaran</th><th>Verifikasi BKPU</th><th>Lama Tunggu</th><th>Aksi Disposisi</th></tr></thead>
-              <tbody>
-                {[...queue].sort((a, b) => b.wait - a.wait).map((s) => (
-                  <tr key={s.id}>
-                    <td><span className="u-id">{s.id}</span><span className="u-cell-sub">{s.unit} - {s.fc}</span><span className="u-badge u-badge-sky">{s.category}</span></td>
-                    <td style={{ maxWidth: 260 }}><span className="u-cell-title">{s.title}</span><span className="u-cell-sub">Pelaksanaan: {s.entry}</span></td>
-                    <td className="num strong">{formatRupiah(s.amount)}<span className="u-cell-sub">{s.mak.replace('MAK: ', 'Pos Akun ')}</span></td>
-                    <td><span className="u-badge u-badge-green"><CheckCircle2 size={12} /> SBM Sesuai</span><span className="u-cell-sub">Telaah BKPU Clear</span></td>
-                    <td><span className={`u-badge ${s.wait >= 2 ? 'u-badge-red' : 'u-badge-sky'}`}>{s.wait} Hari</span></td>
-                    <td><Link to={`${BASE}/pengajuan/${s.id}`} className="u-btn u-btn-primary u-btn-sm">Tinjau Usulan</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {queue.length === 0 && <div className="u-empty"><strong>Tidak ada antrean</strong>Semua usulan telah diputuskan.</div>}
-          </div>
-          <div className="u-tfoot-bar">
-            <span>Total Anggaran Tertahan: <b>{formatRupiah(sum(queue, 'amount'))}</b> • {queue.length} Kegiatan Terpilih</span>
-            <Link to={`${BASE}/menunggu`} className="u-link">Buka Konsol Disposisi Multi-Pengajuan <ArrowRight size={13} /></Link>
-          </div>
+          <div className="bk-sec-head tight"><h2>Serapan Pagu Fakultas</h2><span className="u-badge u-badge-sky">Contoh</span></div>
+          {FAC_PAGU.map(([name, p, real, pagu]) => (
+            <div key={name} className="wr2-fac">
+              <p><b>{name}</b><b>{p}%</b></p>
+              <div className="u-bar"><i style={{ width: `${p}%` }} /></div>
+              <small>Terserap: {real} <span>Pagu: {pagu}</span></small>
+            </div>
+          ))}
+          <Link to={`${BASE}/laporan`} className="u-btn u-btn-soft u-btn-block">Lihat Analitik Ledger Lengkap</Link>
         </section>
 
-        <aside className="bk-col">
-          <section className="card">
-            <div className="bk-sec-head tight"><h2>Serapan Pagu Fakultas</h2><span className="u-badge u-badge-sky">Contoh</span></div>
-            {FAC_PAGU.map(([name, p, real, pagu]) => (
-              <div key={name} className="wr2-fac">
-                <p><b>{name}</b><b>{p}%</b></p>
-                <div className="u-bar"><i style={{ width: `${p}%` }} /></div>
-                <small>Terserap: {real} <span>Pagu: {pagu}</span></small>
-              </div>
+        <section className="card">
+          <h2 className="u-h2">Komposisi Pengajuan</h2>
+          <div className="wr2-stack">{stack.map(([c, n]) => <i key={c} style={{ background: c, width: `${pct(n)}%` }} />)}</div>
+          <ul className="wr2-legend">
+            <li><i style={{ background: '#3f5a8a' }} /> Disetujui <b>{ok.length} ({pct(ok.length)}%)</b></li>
+            <li><i style={{ background: '#1e3a8a' }} /> Menunggu <b>{queue.length} ({pct(queue.length)}%)</b></li>
+            <li><i style={{ background: '#9bb5ee' }} /> Revisi <b>{fix.length} ({pct(fix.length)}%)</b></li>
+            <li><i style={{ background: '#dc2626' }} /> Ditolak <b>{rej.length} ({pct(rej.length)}%)</b></li>
+          </ul>
+        </section>
+
+        <section className="card">
+          <div className="bk-sec-head tight"><h2>Log Disposisi WR2</h2><span className="u-hint"><i className="bk-live-dot" /> Real-time</span></div>
+          <ul className="u-timeline">
+            {logs.slice(0, 3).map((l) => (
+              <li key={l.id} className={l.tone === 'maroon' ? 'tl-maroon' : ''}>
+                <i />
+                <div><div className="u-tl-head"><strong>{l.title}</strong><time>{l.time}</time></div><p>{l.text}</p></div>
+              </li>
             ))}
-            <Link to={`${BASE}/laporan`} className="u-btn u-btn-soft u-btn-block">Lihat Analitik Ledger Lengkap</Link>
-          </section>
-
-          <section className="card">
-            <h2 className="u-h2">Komposisi Pengajuan</h2>
-            <div className="wr2-stack">{stack.map(([c, n]) => <i key={c} style={{ background: c, width: `${pct(n)}%` }} />)}</div>
-            <ul className="wr2-legend">
-              <li><i style={{ background: '#3f5a8a' }} /> Disetujui <b>{ok.length} Usulan ({pct(ok.length)}%)</b></li>
-              <li><i style={{ background: '#7a0c16' }} /> Menunggu <b>{queue.length} Usulan ({pct(queue.length)}%)</b></li>
-              <li><i style={{ background: '#9bb5ee' }} /> Perlu Revisi <b>{fix.length} Usulan ({pct(fix.length)}%)</b></li>
-              <li><i style={{ background: '#b4121f' }} /> Ditolak <b>{rej.length} Usulan ({pct(rej.length)}%)</b></li>
-            </ul>
-          </section>
-
-          <section className="card">
-            <div className="bk-sec-head tight"><h2>Log Disposisi WR2</h2><span className="u-hint"><i className="bk-live-dot" /> Real-time</span></div>
-            <ul className="u-timeline">
-              {logs.slice(0, 3).map((l) => (
-                <li key={l.id} className={l.tone === 'maroon' ? 'tl-maroon' : ''}>
-                  <i />
-                  <div><div className="u-tl-head"><strong>{l.title}</strong><time>{l.time}</time></div><p>{l.text}</p></div>
-                </li>
-              ))}
-            </ul>
-            <Link to={`${BASE}/riwayat`} className="u-btn u-btn-soft u-btn-block">Buka Seluruh Riwayat Disposisi</Link>
-          </section>
-        </aside>
+          </ul>
+          <Link to={`${BASE}/riwayat`} className="u-btn u-btn-soft u-btn-block">Buka Seluruh Riwayat Disposisi</Link>
+        </section>
       </div>
 
       <Modal open={ambang} title="Ambang Otorisasi" onClose={() => setAmbang(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setAmbang(false)}>Tutup</button>}>
         <table className="u-table" style={{ minWidth: 0 }}>
           <thead><tr><th>Nilai Usulan</th><th>Ketentuan</th></tr></thead>
           <tbody>
-            <tr><td>Sampai Rp 20.000.000</td><td>Diputuskan WR II (TTE)</td></tr>
-            <tr><td>&gt; Rp 20.000.000</td><td>WR II + verifikasi OTP</td></tr>
-            <tr><td>&gt; Rp 100.000.000</td><td>Paraf pengantar WR II + keputusan Rektor</td></tr>
+            <tr><td>Sampai Rp20 juta</td><td>Diputuskan WR II (TTE)</td></tr>
+            <tr><td>&gt; Rp20 juta</td><td>WR II + verifikasi OTP</td></tr>
+            <tr><td>&gt; Rp100 juta</td><td>Paraf pengantar WR II + keputusan Rektor</td></tr>
           </tbody>
         </table>
       </Modal>

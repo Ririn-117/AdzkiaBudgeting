@@ -5,6 +5,7 @@ import { BKPU_MENU } from '../../constants/bkpuMenu';
 import { LOGO_SRC } from '../../config/appConfig';
 import { useBkpu } from '../../context/BkpuContext';
 import { TA } from '../../data/bkpuData';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function BkpuSidebar({ user, open, onClose, onLogout }) {
   const { queue, lpjQueue, unreadCount } = useBkpu();
@@ -46,7 +47,7 @@ export default function BkpuSidebar({ user, open, onClose, onLogout }) {
 
         <div className="sidebar-user">
           <div className="sidebar-user-top">
-            <div className="avatar maroon"><User size={18} /></div>
+            <UserAvatar className="avatar maroon"><User size={18} /></UserAvatar>
             <div>
               <strong>{user?.name}</strong>
               <span>Verifikator Anggaran BKPU</span>

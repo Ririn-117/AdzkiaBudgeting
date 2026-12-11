@@ -2,6 +2,7 @@
 import { AlarmClock, ArrowLeftRight, ChevronRight, Landmark, Menu } from 'lucide-react';
 import { ROLE_LABELS } from '../../constants/roles';
 import { DEADLINE, PROFILE } from '../../data/unitDummy';
+import UserAvatar from '../ui/UserAvatar';
 
 export default function Topbar({ user, onMenuClick }) {
   const initial = (user?.name ?? '?').trim()[0]?.toUpperCase();
@@ -35,7 +36,7 @@ export default function Topbar({ user, onMenuClick }) {
       </div>
 
       <div className="user-chip">
-        <div className="avatar">{initial}</div>
+        <UserAvatar className="avatar">{initial}</UserAvatar>
         <div className="user-meta">
           <strong>{PROFILE.shortName}</strong>
           <span>{PROFILE.unitCode}</span>
