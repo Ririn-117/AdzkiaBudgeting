@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import {
   Activity, Building2, CheckCircle2, CircleDollarSign, Clock3, Download,
-  KeyRound, Laptop, LockKeyhole, Plus, Save, Search, Server,
-  Settings, ShieldCheck, UserPlus, UsersRound, Eye,
+  KeyRound, Laptop, LockKeyhole, Pencil, Plus, Save, Search, Server,
+  Settings, ShieldCheck, Trash2, UserPlus, UsersRound, Eye,
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
@@ -35,6 +35,7 @@ const ROLE_UI_TO_KEY = {
   BKPU: 'bkpu',
   'WR II': 'wakil_rektor_2',
   Yayasan: 'yayasan',
+  'Bendahara Kampus': 'bendahara_kampus',
   Rektor: 'rektor',
   Administrator: 'administrator',
 };
@@ -44,6 +45,7 @@ const ROLE_KEY_TO_UI = {
   bkpu: 'BKPU',
   wakil_rektor_2: 'WR II',
   yayasan: 'Yayasan',
+  bendahara_kampus: 'Bendahara Kampus',
   rektor: 'Rektor',
   administrator: 'Administrator',
 };
@@ -339,7 +341,8 @@ export function AdminRoles() {
     ['Unit / Prodi', 'Submitter', 'Menginput pengajuan dan bukti realisasi', 'unit_prodi'],
     ['BKPU', 'Verifikator', 'Menelaah administrasi dan kepatuhan SBM', 'bkpu'],
     ['Wakil Rektor II', 'Otorisator', 'Menyetujui usulan dan pencairan', 'wakil_rektor_2'],
-    ['Yayasan', 'Otorisator Kas', 'Mengontrol pencairan dan likuiditas', 'yayasan'],
+    ['Yayasan', 'Otorisator Kas', 'Mengontrol pencairan dan likuiditas (Akademik, Non Akademik, Internal)', 'yayasan'],
+    ['Bendahara Kampus', 'Rekap & ACC Pencairan', 'Merekap pencairan anggaran kampus dan memberikan ACC pencairan dana', 'bendahara_kampus'],
     ['Rektor', 'Executive View', 'Memantau laporan secara konsolidasi', 'rektor'],
     ['Administrator', 'System Access', 'Mengelola akun, referensi, dan audit log', 'administrator'],
   ];
@@ -391,51 +394,481 @@ export function AdminRoles() {
       <PageHeader title="Role dan Matriks Hak Akses" subtitle="Kelola klasifikasi role, wewenang, dan pemisahan kewenangan sistem." accent
         actions={<button className="u-btn u-btn-primary" onClick={saveMatrix}><Save size={15} /> Simpan Matriks</button>} />
       <section className="admin-role-grid">{roles.map(([name, type, desc]) => <article className="card admin-role-card" key={name}><div className="admin-role-icon"><ShieldCheck size={20} /></div><span className="u-badge u-badge-navy">{type}</span><h3>{name}</h3><p>{desc}</p></article>)}</section>
-      <section className="card"><h3 className="u-h2">Matriks Granular Hak Akses</h3><div className="u-scroll"><table className="u-table"><thead><tr><th>Modul Sistem</th><th>Unit / Prodi</th><th>BKPU</th><th>WR II</th><th>Yayasan</th><th>Rektor</th><th>Admin</th></tr></thead><tbody>{modules.map((mod) => <tr key={mod}><td><b>{mod}</b></td>{roleKeys.map((rk) => <td key={rk}><input type="checkbox" checked={Boolean(matrix[`${mod}::${rk}`])} onChange={() => toggleCell(mod, rk)} /></td>)}</tr>)}</tbody></table></div></section>
+      <section className="card"><h3 className="u-h2">Matriks Granular Hak Akses</h3><div className="u-scroll"><table className="u-table"><thead><tr><th>Modul Sistem</th><th>Unit / Prodi</th><th>BKPU</th><th>WR II</th><th>Yayasan</th><th>Bendahara</th><th>Rektor</th><th>Admin</th></tr></thead><tbody>{modules.map((mod) => <tr key={mod}><td><b>{mod}</b></td>{roleKeys.map((rk) => <td key={rk}><input type="checkbox" checked={Boolean(matrix[`${mod}::${rk}`])} onChange={() => toggleCell(mod, rk)} /></td>)}</tr>)}</tbody></table></div></section>
     </div>
   );
 }
 
+const DEFAULT_MANDATORY_EXPENSES = [
+  { name: 'Listrik', percentage: 10 },
+  { name: 'Air', percentage: 5 },
+  { name: 'Gaji & Tunjangan', percentage: 20 },
+  { name: 'Internet & Operasional Wajib', percentage: 5 },
+];
+
 export function AdminPeriods() {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [periods, setPeriods] = useState([]);
-  const [form, setForm] = useState({ code: '', academic_year: '', semester: 'Genap', status: 'aktif', start_date: '', end_date: '', rkat_deadline: '', lpj_deadline: '' });
+  const [units, setUnits] = useState([]);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const emptyForm = {
+    code: '',
+    academic_year: '',
+    semester: 'Genap',
+    status: 'aktif',
+    start_date: '',
+    end_date: '',
+    submission_start_date: '',
+    submission_end_date: '',
+    disbursement_start_date: '',
+    disbursement_end_date: '',
+    rkat_deadline: '',
+    lpj_deadline: '',
+    total_pagu: '',
+  };
+  const [form, setForm] = useState(emptyForm);
+  const [mandatoryItems, setMandatoryItems] = useState(DEFAULT_MANDATORY_EXPENSES);
+  const [unitPercents, setUnitPercents] = useState({});
 
   const load = () => {
     api.get('/master/periods').then((res) => setPeriods(res?.periods || [])).catch(() => {});
+    api.get('/master/units').then((res) => setUnits(res?.units || [])).catch(() => {});
   };
   useEffect(() => { load(); }, []);
 
+  const openCreateModal = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setMandatoryItems(DEFAULT_MANDATORY_EXPENSES.map((m) => ({ ...m })));
+    const initPercents = {};
+    units.forEach((u) => { initPercents[u.id] = ''; });
+    setUnitPercents(initPercents);
+    setOpen(true);
+  };
+
+  const openEditModal = (p) => {
+    setEditingId(p.id);
+    setForm({
+      code: p.code || '',
+      academic_year: p.academic_year || '',
+      semester: p.semester || 'Genap',
+      status: String(p.status || 'aktif').toLowerCase(),
+      start_date: p.start_date || '',
+      end_date: p.end_date || '',
+      submission_start_date: p.submission_start_date || p.start_date || '',
+      submission_end_date: p.submission_end_date || p.rkat_deadline || '',
+      disbursement_start_date: p.disbursement_start_date || p.start_date || '',
+      disbursement_end_date: p.disbursement_end_date || p.lpj_deadline || '',
+      rkat_deadline: p.rkat_deadline || '',
+      lpj_deadline: p.lpj_deadline || '',
+      total_pagu: p.total_pagu ? String(p.total_pagu) : '',
+    });
+    const mList = Array.isArray(p.mandatory_expenses) && p.mandatory_expenses.length > 0
+      ? p.mandatory_expenses.map((m) => ({ name: m.name, percentage: m.percentage }))
+      : DEFAULT_MANDATORY_EXPENSES.map((m) => ({ ...m }));
+    setMandatoryItems(mList);
+
+    const mapP = {};
+    units.forEach((u) => { mapP[u.id] = ''; });
+    for (const a of p.unit_allocations || []) {
+      mapP[a.unit_id] = String(a.percentage ?? '');
+    }
+    setUnitPercents(mapP);
+    setOpen(true);
+  };
+
+  const totalPaguNum = Math.max(0, Number(form.total_pagu || 0));
+  const mandatoryTotalPct = Number(
+    mandatoryItems.reduce((acc, m) => acc + Math.max(0, Number(m.percentage || 0)), 0).toFixed(2)
+  );
+  const mandatoryTotalAmt = mandatoryItems.reduce(
+    (acc, m) => acc + Math.round((totalPaguNum * Math.max(0, Number(m.percentage || 0))) / 100),
+    0
+  );
+  const distributableAmt = Math.max(0, totalPaguNum - mandatoryTotalAmt);
+
+  const unitTotalPct = Number(
+    units.reduce((acc, u) => acc + Math.max(0, Number(unitPercents[u.id] || 0)), 0).toFixed(2)
+  );
+  const unitTotalDistributedAmt = units.reduce(
+    (acc, u) => acc + Math.round((distributableAmt * Math.max(0, Number(unitPercents[u.id] || 0))) / 100),
+    0
+  );
+  const remainingUndistributedAmt = Math.max(0, distributableAmt - unitTotalDistributedAmt);
+
+  const addMandatoryRow = () => {
+    setMandatoryItems((prev) => [...prev, { name: '', percentage: 0 }]);
+  };
+
+  const updateMandatoryRow = (idx, field, val) => {
+    setMandatoryItems((prev) => prev.map((item, i) => (i === idx ? { ...item, [field]: val } : item)));
+  };
+
+  const removeMandatoryRow = (idx) => {
+    setMandatoryItems((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const distributeEvenly = () => {
+    if (!units.length) return;
+    const base = Math.floor((100 / units.length) * 100) / 100;
+    const next = {};
+    let running = 0;
+    units.forEach((u, idx) => {
+      if (idx === units.length - 1) {
+        next[u.id] = String(Number(Math.max(0, 100 - running).toFixed(2)));
+      } else {
+        next[u.id] = String(base);
+        running += base;
+      }
+    });
+    setUnitPercents(next);
+  };
+
   const handleSave = async () => {
-    if (!form.code || !form.academic_year || !form.start_date || !form.end_date) return;
+    if (!form.code.trim() || !form.academic_year.trim() || !form.start_date || !form.end_date) {
+      toast.error('Kode periode, tahun akademik, tanggal mulai, dan tanggal selesai wajib diisi.');
+      return;
+    }
+    if (totalPaguNum <= 0) {
+      toast.error('Jumlah anggaran / total pagu wajib diisi lebih dari 0.');
+      return;
+    }
+    if (!form.submission_start_date || !form.submission_end_date) {
+      toast.error('Periode pengajuan (tanggal mulai & selesai) wajib diisi.');
+      return;
+    }
+    if (!form.disbursement_start_date || !form.disbursement_end_date) {
+      toast.error('Periode pencairan (tanggal mulai & selesai) wajib diisi.');
+      return;
+    }
+    if (mandatoryTotalPct > 100) {
+      toast.error(`Total persentase belanja wajib (${mandatoryTotalPct}%) melebihi 100%.`);
+      return;
+    }
+    if (unitTotalPct > 100) {
+      toast.error(`Total persentase distribusi unit (${unitTotalPct}%) melebihi 100%.`);
+      return;
+    }
+
+    const payload = {
+      ...form,
+      status: String(form.status || 'aktif').toLowerCase(),
+      total_pagu: totalPaguNum,
+      rkat_deadline: form.rkat_deadline || form.submission_end_date || form.end_date,
+      lpj_deadline: form.lpj_deadline || form.disbursement_end_date || form.end_date,
+      mandatory_expenses: mandatoryItems
+        .map((m) => ({ name: String(m.name || '').trim(), percentage: Number(m.percentage || 0) }))
+        .filter((m) => m.name && m.percentage > 0),
+      unit_allocations: units.map((u) => ({
+        unit_id: u.id,
+        percentage: Math.max(0, Number(unitPercents[u.id] || 0)),
+      })),
+    };
+
+    setSaving(true);
     try {
-      await api.post('/master/periods', {
-        ...form,
-        status: form.status.toLowerCase(),
-        rkat_deadline: form.rkat_deadline || form.end_date,
-        lpj_deadline: form.lpj_deadline || form.end_date,
-      });
+      if (editingId) {
+        await api.put(`/master/periods/${editingId}`, payload);
+        toast.success('Periode anggaran dan distribusi pagu unit berhasil diperbarui.');
+      } else {
+        await api.post('/master/periods', payload);
+        toast.success('Periode anggaran berhasil disimpan dan pagu tiap unit telah disinkronkan.');
+      }
       setOpen(false);
       load();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      toast.error(err?.message || 'Gagal menyimpan periode anggaran.');
+    } finally {
+      setSaving(false);
     }
   };
+
+  const filteredPeriods = periods.filter((p) => {
+    const matchQ = !q || `${p.code} ${p.academic_year} ${p.label}`.toLowerCase().includes(q.toLowerCase());
+    const matchSt = !statusFilter || String(p.status).toLowerCase() === statusFilter;
+    return matchQ && matchSt;
+  });
 
   const activePeriod = periods.find((p) => p.status === 'aktif');
 
   return (
     <div className="upage">
-      <PageHeader title="Pengelolaan Periode Anggaran" subtitle="Atur siklus fiskal, tenggat RKAT, batas realisasi, dan pelaporan LPJ." accent
-        actions={<button className="u-btn u-btn-primary" onClick={() => setOpen(true)}><Plus size={15} /> Tambah Periode Anggaran</button>} />
-      <section className="admin-stat-grid admin-stat-grid-4"><Stat icon={CalendarRangeIcon} label="Periode Terdaftar" value={String(periods.length)} /><Stat icon={CircleDollarSign} label="Periode Aktif" value={activePeriod?.label || '-'} /><Stat icon={Building2} label="Batas RKAT" value={activePeriod?.rkat_deadline || '-'} tone="navy" /><Stat icon={Activity} label="Status" value={activePeriod ? 'Aktif' : 'Belum aktif'} tone="green" /></section>
-      <section className="card">
-        <div className="u-filters"><label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" placeholder="Cari kode atau tahun periode..." /></label><select className="u-select"><option>Semua Status</option></select></div>
-        {periods.length === 0 ? <EmptyState title="Belum ada periode anggaran" text="Tambahkan periode anggaran untuk menentukan siklus fiskal." /> :
-          <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode</th><th>Tahun Akademik</th><th>Semester</th><th>Rentang</th><th>Batas RKAT</th><th>Batas LPJ</th><th>Status</th></tr></thead><tbody>{periods.map((p) => <tr key={p.id}><td><b>{p.code}</b></td><td>{p.academic_year}</td><td>{p.semester}</td><td>{p.start_date} s/d {p.end_date}</td><td>{p.rkat_deadline}</td><td>{p.lpj_deadline}</td><td><span className={`u-badge ${p.status === 'aktif' ? 'u-badge-green' : 'u-badge-sky'}`}>{p.status}</span></td></tr>)}</tbody></table></div>}
+      <PageHeader
+        title="Pengelolaan Periode Anggaran"
+        subtitle="Atur siklus fiskal, total pagu, periode pengajuan & pencairan, potongan belanja wajib, serta distribusi persentase ke tiap unit."
+        accent
+        actions={<button className="u-btn u-btn-primary" onClick={openCreateModal}><Plus size={15} /> Tambah Periode Anggaran</button>}
+      />
+      <section className="admin-stat-grid admin-stat-grid-4">
+        <Stat icon={CalendarRangeIcon} label="Periode Terdaftar" value={String(periods.length)} />
+        <Stat icon={CircleDollarSign} label="Periode Aktif" value={activePeriod?.label || '-'} sub={activePeriod?.total_pagu ? formatRupiah(activePeriod.total_pagu) : 'Belum ada pagu'} />
+        <Stat icon={Building2} label="Pagu Distribusi Unit" value={activePeriod?.distributable_amount ? formatRupiah(activePeriod.distributable_amount) : '-'} sub={activePeriod?.mandatory_total_percent ? `Setelah belanja wajib ${activePeriod.mandatory_total_percent}%` : 'Periode aktif'} tone="navy" />
+        <Stat icon={Activity} label="Status" value={activePeriod ? 'Aktif' : 'Belum aktif'} sub={activePeriod?.submission_end_date ? `Pengajuan s/d ${activePeriod.submission_end_date}` : ''} tone="green" />
       </section>
-      <Modal open={open} onClose={() => setOpen(false)} title="Tambah Periode Anggaran" wide footer={<FormActions onCancel={() => setOpen(false)} onSubmit={handleSave} submitLabel="Simpan Periode" />}>
-        <div className="u-grid-2"><Field label="Kode Periode" required><input className="u-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="TA-2025-2-GENAP" /></Field><Field label="Tahun Akademik" required><input className="u-input" value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} placeholder="2025/2026" /></Field><Field label="Semester Fiskal" required><select className="u-select" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}><option>Ganjil</option><option>Genap</option></select></Field><Field label="Status" required><select className="u-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option>Draf</option><option>Aktif</option><option>Terkunci</option><option>Diarsipkan</option></select></Field><Field label="Tanggal Mulai" required><input className="u-input" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} /></Field><Field label="Tanggal Selesai" required><input className="u-input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} /></Field><Field label="Batas Entri RKAT" required><input className="u-input" type="date" value={form.rkat_deadline} onChange={(e) => setForm({ ...form, rkat_deadline: e.target.value })} /></Field><Field label="Batas Akhir LPJ" required><input className="u-input" type="date" value={form.lpj_deadline} onChange={(e) => setForm({ ...form, lpj_deadline: e.target.value })} /></Field></div>
+      <section className="card">
+        <div className="u-filters">
+          <label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau tahun periode..." /></label>
+          <select className="u-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="">Semua Status</option>
+            <option value="aktif">Aktif</option>
+            <option value="draf">Draf</option>
+            <option value="terkunci">Terkunci</option>
+            <option value="diarsipkan">Diarsipkan</option>
+          </select>
+        </div>
+        {filteredPeriods.length === 0 ? <EmptyState title="Belum ada periode anggaran" text="Tambahkan periode anggaran untuk menentukan siklus fiskal dan distribusi pagu." /> :
+          <div className="u-scroll">
+            <table className="u-table">
+              <thead>
+                <tr>
+                  <th>Kode & Tahun</th>
+                  <th className="num">Total Pagu</th>
+                  <th>Belanja Wajib</th>
+                  <th>Pagu Unit</th>
+                  <th>Periode Pengajuan</th>
+                  <th>Periode Pencairan</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPeriods.map((p) => (
+                  <tr key={p.id}>
+                    <td>
+                      <b>{p.code}</b>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{p.academic_year} • {p.semester}</div>
+                    </td>
+                    <td className="num"><b>{formatRupiah(p.total_pagu || 0)}</b></td>
+                    <td>
+                      <b>{p.mandatory_total_percent || 0}%</b>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{formatRupiah(p.mandatory_total_amount || 0)}</div>
+                    </td>
+                    <td>
+                      <b>{formatRupiah(p.distributable_amount || 0)}</b>
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{(p.unit_allocations || []).filter((a) => Number(a.percentage) > 0).length} unit teralokasi</div>
+                    </td>
+                    <td style={{ fontSize: '0.84rem' }}>{p.submission_start_date || p.start_date} s/d {p.submission_end_date || p.rkat_deadline}</td>
+                    <td style={{ fontSize: '0.84rem' }}>{p.disbursement_start_date || p.start_date} s/d {p.disbursement_end_date || p.lpj_deadline}</td>
+                    <td><span className={`u-badge ${p.status === 'aktif' ? 'u-badge-green' : 'u-badge-sky'}`}>{p.status}</span></td>
+                    <td>
+                      <button type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => openEditModal(p)}>
+                        <Pencil size={13} /> Kelola
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>}
+      </section>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={editingId ? 'Edit Periode Anggaran & Distribusi Pagu' : 'Tambah Periode Anggaran & Distribusi Pagu'}
+        wide
+        footer={
+          <FormActions
+            onCancel={() => setOpen(false)}
+            onSubmit={handleSave}
+            submitLabel={saving ? 'Menyimpan...' : editingId ? 'Simpan Perubahan' : 'Simpan Periode & Distribusikan'}
+          />
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          {/* 1. Informasi Periode & Total Pagu */}
+          <div>
+            <h4 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', color: '#0f172a', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.35rem' }}>
+              1. Informasi Periode, Total Pagu, Jadwal Pengajuan & Pencairan
+            </h4>
+            <div className="u-grid-2">
+              <Field label="Kode Periode" required>
+                <input className="u-input" value={form.code} disabled={Boolean(editingId)} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="TA-2025-2-GENAP" />
+              </Field>
+              <Field label="Tahun Akademik" required>
+                <input className="u-input" value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} placeholder="2025/2026" />
+              </Field>
+              <Field label="Semester Fiskal" required>
+                <select className="u-select" value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}>
+                  <option value="Ganjil">Ganjil</option>
+                  <option value="Genap">Genap</option>
+                </select>
+              </Field>
+              <Field label="Status Periode" required hint="Status Aktif otomatis menerapkan pagu hasil distribusi ke seluruh unit.">
+                <select className="u-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                  <option value="aktif">Aktif</option>
+                  <option value="draf">Draf</option>
+                  <option value="terkunci">Terkunci</option>
+                  <option value="diarsipkan">Diarsipkan</option>
+                </select>
+              </Field>
+              <Field label="Tanggal Mulai Periode" required>
+                <input className="u-input" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+              </Field>
+              <Field label="Tanggal Selesai Periode" required>
+                <input className="u-input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+              </Field>
+              <Field label="Jumlah Anggaran / Total Pagu (Rp)" required hint={totalPaguNum > 0 ? `Terbaca: ${formatRupiah(totalPaguNum)}` : 'Masukkan total anggaran periode dalam Rupiah'}>
+                <input
+                  className="u-input"
+                  type="number"
+                  min="0"
+                  step="1000000"
+                  value={form.total_pagu}
+                  onChange={(e) => setForm({ ...form, total_pagu: e.target.value })}
+                  placeholder="Contoh: 5000000000"
+                />
+              </Field>
+              <Field label="Batas Akhir LPJ">
+                <input className="u-input" type="date" value={form.lpj_deadline} onChange={(e) => setForm({ ...form, lpj_deadline: e.target.value })} />
+              </Field>
+              <Field label="Mulai Periode Pengajuan" required>
+                <input className="u-input" type="date" value={form.submission_start_date} onChange={(e) => setForm({ ...form, submission_start_date: e.target.value })} />
+              </Field>
+              <Field label="Selesai Periode Pengajuan" required>
+                <input className="u-input" type="date" value={form.submission_end_date} onChange={(e) => setForm({ ...form, submission_end_date: e.target.value, rkat_deadline: form.rkat_deadline || e.target.value })} />
+              </Field>
+              <Field label="Mulai Periode Pencairan" required>
+                <input className="u-input" type="date" value={form.disbursement_start_date} onChange={(e) => setForm({ ...form, disbursement_start_date: e.target.value })} />
+              </Field>
+              <Field label="Selesai Periode Pencairan" required>
+                <input className="u-input" type="date" value={form.disbursement_end_date} onChange={(e) => setForm({ ...form, disbursement_end_date: e.target.value })} />
+              </Field>
+            </div>
+          </div>
+
+          {/* 2. Belanja Wajib (Dipotong Terlebih Dahulu) */}
+          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '0.5rem' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#0f172a' }}>2. Pemotongan Belanja Wajib (% dari Total Pagu)</h4>
+                <small style={{ color: '#64748b' }}>Anggaran dipotong terlebih dahulu untuk kebutuhan wajib (listrik, air, gaji, dll) sebelum dibagikan ke unit.</small>
+              </div>
+              <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={addMandatoryRow}>
+                <Plus size={14} /> Tambah Pos
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              {mandatoryItems.map((item, idx) => {
+                const itemAmt = Math.round((totalPaguNum * Math.max(0, Number(item.percentage || 0))) / 100);
+                return (
+                  <div key={idx} style={{ display: 'grid', gridTemplateColumns: '1fr 110px 150px 36px', gap: '0.5rem', alignItems: 'center' }}>
+                    <input
+                      className="u-input"
+                      value={item.name}
+                      onChange={(e) => updateMandatoryRow(idx, 'name', e.target.value)}
+                      placeholder="Nama belanja wajib (mis. Listrik)"
+                    />
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        className="u-input"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        value={item.percentage}
+                        onChange={(e) => updateMandatoryRow(idx, 'percentage', e.target.value)}
+                        style={{ paddingRight: '1.7rem' }}
+                      />
+                      <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontSize: '0.85rem' }}>%</span>
+                    </div>
+                    <div style={{ textAlign: 'right', fontWeight: 600, fontSize: '0.86rem', color: '#334155' }}>
+                      {formatRupiah(itemAmt)}
+                    </div>
+                    <button type="button" className="u-iconbtn" title="Hapus pos" onClick={() => removeMandatoryRow(idx)}>
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px dashed #cbd5e1', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem', fontSize: '0.85rem' }}>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Total Pagu Awal</span>
+                <strong>{formatRupiah(totalPaguNum)}</strong>
+              </div>
+              <div>
+                <span style={{ color: mandatoryTotalPct > 100 ? '#b4121f' : '#64748b', display: 'block' }}>
+                  Potongan Belanja Wajib ({mandatoryTotalPct}%)
+                </span>
+                <strong style={{ color: mandatoryTotalPct > 100 ? '#b4121f' : '#b45309' }}>- {formatRupiah(mandatoryTotalAmt)}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Sisa untuk Distribusi Unit ({Number(Math.max(0, 100 - mandatoryTotalPct).toFixed(2))}%)</span>
+                <strong style={{ color: '#15803d' }}>{formatRupiah(distributableAmt)}</strong>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Distribusi ke Unit / Prodi (% dari Sisa Anggaran) */}
+          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '0.5rem' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '0.95rem', color: '#0f172a' }}>3. Distribusi Anggaran ke Unit / Prodi (% dari Sisa Anggaran Unit)</h4>
+                <small style={{ color: '#64748b' }}>Tentukan persentase tiap unit dari sisa pagu ({formatRupiah(distributableAmt)}). Nilai ini akan otomatis tampil di masing-masing unit.</small>
+              </div>
+              <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={distributeEvenly}>
+                Bagi Rata ({units.length} Unit)
+              </button>
+            </div>
+
+            <div style={{ maxHeight: 240, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.45rem', paddingRight: 4 }}>
+              {units.map((u) => {
+                const pct = Math.max(0, Number(unitPercents[u.id] || 0));
+                const uAmt = Math.round((distributableAmt * pct) / 100);
+                return (
+                  <div key={u.id} style={{ display: 'grid', gridTemplateColumns: '1fr 110px 160px', gap: '0.5rem', alignItems: 'center', background: '#fff', padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#0f172a' }}>{u.name}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{u.code} • {u.type}</div>
+                    </div>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        className="u-input"
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        value={unitPercents[u.id] ?? ''}
+                        onChange={(e) => setUnitPercents((prev) => ({ ...prev, [u.id]: e.target.value }))}
+                        placeholder="0"
+                        style={{ paddingRight: '1.7rem' }}
+                      />
+                      <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: '#64748b', fontSize: '0.85rem' }}>%</span>
+                    </div>
+                    <div style={{ textAlign: 'right', fontWeight: 700, fontSize: '0.86rem', color: '#1e3a8a' }}>
+                      {formatRupiah(uAmt)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: '0.75rem', paddingTop: '0.65rem', borderTop: '1px dashed #cbd5e1', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.5rem', fontSize: '0.85rem' }}>
+              <div>
+                <span style={{ color: unitTotalPct > 100 ? '#b4121f' : '#64748b', display: 'block' }}>Total Persentase Unit</span>
+                <strong style={{ color: unitTotalPct > 100 ? '#b4121f' : unitTotalPct === 100 ? '#15803d' : '#0f172a' }}>
+                  {unitTotalPct}% / 100%
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Total Terdistribusi ke Unit</span>
+                <strong style={{ color: '#1e3a8a' }}>{formatRupiah(unitTotalDistributedAmt)}</strong>
+              </div>
+              <div>
+                <span style={{ color: '#64748b', display: 'block' }}>Sisa Belum Terdistribusi</span>
+                <strong>{formatRupiah(remainingUndistributedAmt)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
       </Modal>
     </div>
   );

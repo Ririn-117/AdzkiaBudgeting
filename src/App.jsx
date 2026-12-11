@@ -65,6 +65,14 @@ import YayasanLaporan from './pages/yayasan/YayasanLaporan';
 import YayasanRiwayat from './pages/yayasan/YayasanRiwayat';
 import YayasanNotifikasi from './pages/yayasan/YayasanNotifikasi';
 import YayasanProfil from './pages/yayasan/YayasanProfil';
+import BendaharaLayout from './layouts/BendaharaLayout';
+import {
+  BendaharaDashboard,
+  BendaharaAccPencairan,
+  BendaharaRekapPencairan,
+  BendaharaNotifikasi,
+  BendaharaProfil,
+} from './pages/bendahara/BendaharaPages';
 import RektorLayout from './layouts/RektorLayout';
 import RektorDashboard from './pages/rektor/RektorDashboard';
 import MonitoringAnggaran from './pages/rektor/MonitoringAnggaran';
@@ -187,6 +195,22 @@ export default function App() {
         <Route path="riwayat" element={<YayasanRiwayat />} />
         <Route path="notifikasi" element={<YayasanNotifikasi />} />
         <Route path="profil" element={<YayasanProfil />} />
+      </Route>
+
+      {/* Role Bendahara Kampus */}
+      <Route
+        path="/dashboard/bendahara"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.BENDAHARA_KAMPUS]}>
+            <BendaharaLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<BendaharaDashboard />} />
+        <Route path="acc" element={<BendaharaAccPencairan />} />
+        <Route path="rekap" element={<BendaharaRekapPencairan />} />
+        <Route path="notifikasi" element={<BendaharaNotifikasi />} />
+        <Route path="profil" element={<BendaharaProfil />} />
       </Route>
 
       {/* Role Rektor (read-only) */}

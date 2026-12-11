@@ -140,12 +140,24 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
     icon: 'wallet',
   });
 
+  createNotification({
+    roleTarget: ROLES.BENDAHARA_KAMPUS,
+    category: 'keuangan',
+    tag: 'ANTREAN ACC',
+    tagTone: 'navy',
+    refCode: `Ref: ${code}`,
+    title: `Menunggu ACC Bendahara: ${sub.title}`,
+    body: `Permohonan pencairan ${terminPart} senilai **Rp ${nominal.toLocaleString('id-ID')}** (${sub.code}) menunggu ACC Bendahara Kampus.`,
+    accent: 'navy',
+    icon: 'wallet',
+  });
+
   logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Pencairan', action: 'request', title: `Pengajuan pencairan ${code}`, detail: `Rp ${nominal.toLocaleString('id-ID')}`, ipAddress: req.ip });
   res.status(201).json({ disbursement: findDisbursement(info.lastInsertRowid) });
 });
 
-// POST /api/disbursements/:idOrCode/process (Yayasan / BKPU / WR2 issues SP2D & disburses)
-router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.BKPU, ROLES.WAKIL_REKTOR_2, ROLES.ADMINISTRATOR), uploadEvidence.single('proof'), (req, res) => {
+// POST /api/disbursements/:idOrCode/process (Yayasan / Bendahara Kampus / BKPU / WR2 issues SP2D & ACC / disburses)
+router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.BENDAHARA_KAMPUS, ROLES.BKPU, ROLES.WAKIL_REKTOR_2, ROLES.ADMINISTRATOR), uploadEvidence.single('proof'), (req, res) => {
   let row = findDisbursement(req.params.idOrCode);
   if (!row && req.body?.title) {
     const db = getDb();

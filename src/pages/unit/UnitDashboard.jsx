@@ -51,7 +51,8 @@ export default function UnitDashboard() {
   const { user } = useAuth();
   const fullName = user?.name ?? PROFILE.fullName;
 
-  const [budget, setBudget] = useState({ pagu: 0, diajukan: 0, disetujui: 0, dicairkan: 0, sisa: 0 });
+  const [budget, setBudget] = useState({ pagu: 0, allocationPercent: null, diajukan: 0, disetujui: 0, dicairkan: 0, sisa: 0 });
+  const [activePeriod, setActivePeriod] = useState(null);
   const [pipeline, setPipeline] = useState(PIPELINE.map((p) => ({ ...p, amount: 0, countLabel: '0 Pengajuan' })));
   const [totalUsulan, setTotalUsulan] = useState(0);
   const [activities, setActivities] = useState([]);
@@ -61,9 +62,11 @@ export default function UnitDashboard() {
     api.get('/dashboard')
       .then((data) => {
         if (!data) return;
+        if (data.period) setActivePeriod(data.period);
         if (data.budget) {
           setBudget({
             pagu: Number(data.budget.pagu ?? 0),
+            allocationPercent: data.budget.allocationPercent ?? null,
             diajukan: Number(data.budget.diajukan ?? 0),
             disetujui: Number(data.budget.disetujui ?? 0),
             dicairkan: Number(data.budget.dicairkan ?? 0),
@@ -112,7 +115,7 @@ export default function UnitDashboard() {
       <section className="card hero">
         <div className="hero-chips">
           <span className="chip"><GraduationCap size={14} /> {user?.unit_name || PROFILE.prodiLong}</span>
-          <span className="chip"><CalendarDays size={14} /> Periode Aktif: TA 2024/2025 Genap</span>
+          <span className="chip"><CalendarDays size={14} /> Periode Aktif: {activePeriod?.label || 'TA 2024/2025 Genap'}</span>
         </div>
         <h1>
           Selamat Datang kembali,
@@ -120,7 +123,13 @@ export default function UnitDashboard() {
           <span className="accent">{fullName}</span>
         </h1>
         <p className="hero-deadline">
-          <AlarmClock size={16} /> Tenggat Pengajuan: Sisa {DEADLINE.daysLeft} Hari ({DEADLINE.date})
+          <AlarmClock size={16} />{' '}
+          {activePeriod?.submission_start_date && activePeriod?.submission_end_date
+            ? `Periode Pengajuan: ${activePeriod.submission_start_date} s/d ${activePeriod.submission_end_date}`
+            : `Tenggat Pengajuan: Sisa ${DEADLINE.daysLeft} Hari (${activePeriod?.rkat_deadline || DEADLINE.date})`}
+          {activePeriod?.disbursement_start_date && activePeriod?.disbursement_end_date
+            ? ` • Periode Pencairan: ${activePeriod.disbursement_start_date} s/d ${activePeriod.disbursement_end_date}`
+            : ''}
         </p>
         <p className="hero-sub">
           Kelola usulan program studi, pantau realisasi belanja, dan lengkapi laporan LPJ tepat waktu.
@@ -131,7 +140,12 @@ export default function UnitDashboard() {
       <section className="stat-grid">
         <StatCard
           tone="navy" label="Total Pagu Anggaran" icon={Wallet}
-          value={<RevealAmount value={budget.pagu} />} footIcon={ShieldCheck} foot="Alokasi Resmi RKAT 2025"
+          value={<RevealAmount value={budget.pagu} />} footIcon={ShieldCheck}
+          foot={
+            budget.allocationPercent !== null
+              ? `Alokasi ${budget.allocationPercent}% Pagu Unit • ${activePeriod?.label || 'RKAT Aktif'}`
+              : `Alokasi Resmi ${activePeriod?.label || 'RKAT 2025'}`
+          }
         />
         <StatCard
           tone="slate" label="Total Diajukan" icon={Send}

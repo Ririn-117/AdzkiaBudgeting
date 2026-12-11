@@ -85,7 +85,37 @@ CREATE TABLE IF NOT EXISTS budget_periods (
   end_date VARCHAR(32) NOT NULL,
   rkat_deadline VARCHAR(32) NOT NULL,
   lpj_deadline VARCHAR(32) NOT NULL,
+  total_pagu DOUBLE NOT NULL DEFAULT 0,
+  submission_start_date VARCHAR(32) NOT NULL DEFAULT '',
+  submission_end_date VARCHAR(32) NOT NULL DEFAULT '',
+  disbursement_start_date VARCHAR(32) NOT NULL DEFAULT '',
+  disbursement_end_date VARCHAR(32) NOT NULL DEFAULT '',
+  mandatory_total_percent DOUBLE NOT NULL DEFAULT 0,
+  mandatory_total_amount DOUBLE NOT NULL DEFAULT 0,
+  distributable_amount DOUBLE NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS period_mandatory_expenses (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  period_id INT NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  percentage DOUBLE NOT NULL DEFAULT 0,
+  amount DOUBLE NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_pme_period FOREIGN KEY (period_id) REFERENCES budget_periods(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS period_unit_allocations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  period_id INT NOT NULL,
+  unit_id INT NOT NULL,
+  percentage DOUBLE NOT NULL DEFAULT 0,
+  amount DOUBLE NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_period_unit (period_id, unit_id),
+  CONSTRAINT fk_pua_period FOREIGN KEY (period_id) REFERENCES budget_periods(id) ON DELETE CASCADE,
+  CONSTRAINT fk_pua_unit FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS budget_categories (
@@ -325,4 +355,25 @@ CREATE TABLE IF NOT EXISTS password_resets (
 export function initSchema() {
   const db = getDb();
   db.exec(MYSQL_SCHEMA_DDL);
+
+  // Safe migration for existing budget_periods table
+  const newColumns = [
+    ['total_pagu', 'DOUBLE NOT NULL DEFAULT 0'],
+    ['submission_start_date', "VARCHAR(32) NOT NULL DEFAULT ''"],
+    ['submission_end_date', "VARCHAR(32) NOT NULL DEFAULT ''"],
+    ['disbursement_start_date', "VARCHAR(32) NOT NULL DEFAULT ''"],
+    ['disbursement_end_date', "VARCHAR(32) NOT NULL DEFAULT ''"],
+    ['mandatory_total_percent', 'DOUBLE NOT NULL DEFAULT 0'],
+    ['mandatory_total_amount', 'DOUBLE NOT NULL DEFAULT 0'],
+    ['distributable_amount', 'DOUBLE NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, def] of newColumns) {
+    const exists = db.prepare(
+      `SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'budget_periods' AND COLUMN_NAME = ?`
+    ).get(col);
+    if (!exists || Number(exists.cnt) === 0) {
+      db.exec(`ALTER TABLE budget_periods ADD COLUMN ${col} ${def};`);
+    }
+  }
 }

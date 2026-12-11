@@ -4,6 +4,7 @@ export const ROLES = {
   BKPU: 'bkpu',
   WAKIL_REKTOR_2: 'wakil_rektor_2',
   YAYASAN: 'yayasan',
+  BENDAHARA_KAMPUS: 'bendahara_kampus',
   REKTOR: 'rektor',
   ADMINISTRATOR: 'administrator',
 };
@@ -13,6 +14,7 @@ export const ROLE_LABELS = {
   [ROLES.BKPU]: 'BKPU',
   [ROLES.WAKIL_REKTOR_2]: 'Wakil Rektor II',
   [ROLES.YAYASAN]: 'Yayasan',
+  [ROLES.BENDAHARA_KAMPUS]: 'Bendahara Kampus',
   [ROLES.REKTOR]: 'Rektor',
   [ROLES.ADMINISTRATOR]: 'Administrator',
 };

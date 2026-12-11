@@ -36,6 +36,10 @@ const ROLE_META = {
     desc: 'Pengawasan likuiditas kas dan otorisasi pencairan dana SP2D.',
     icon: Wallet,
   },
+  [ROLES.BENDAHARA_KAMPUS]: {
+    desc: 'Rekapitulasi pencairan anggaran kampus dan ACC pencairan dana unit.',
+    icon: Wallet,
+  },
   [ROLES.REKTOR]: {
     desc: 'Pemantauan eksekutif konsolidasi anggaran universitas (read-only).',
     icon: Crown,

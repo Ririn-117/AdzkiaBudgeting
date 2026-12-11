@@ -22,7 +22,11 @@ router.get('/', requireAuth, (req, res) => {
     const unit = req.user.unit_id
       ? db.prepare('SELECT * FROM units WHERE id = ?').get(req.user.unit_id)
       : null;
-    const pagu = unit?.pagu_allocated || 450000000;
+    const periodAllocation = activePeriod && req.user.unit_id
+      ? db.prepare('SELECT percentage, amount FROM period_unit_allocations WHERE period_id = ? AND unit_id = ?').get(activePeriod.id, req.user.unit_id)
+      : null;
+    const pagu = periodAllocation ? Number(periodAllocation.amount || 0) : (unit?.pagu_allocated ?? 450000000);
+    const allocationPercent = periodAllocation ? Number(periodAllocation.percentage || 0) : null;
 
     const subs = db.prepare('SELECT status, total_amount FROM submissions WHERE (? IS NULL OR unit_id = ?)').all(req.user.unit_id, req.user.unit_id);
     const sumStatus = (st) => subs.filter((s) => s.status === st);
@@ -45,7 +49,7 @@ router.get('/', requireAuth, (req, res) => {
       role,
       period: activePeriod,
       unreadNotifications: unreadNotifs,
-      budget: { pagu, diajukan, disetujui, dicairkan, sisa: pagu - diajukan },
+      budget: { pagu, allocationPercent, diajukan, disetujui, dicairkan, sisa: pagu - diajukan },
       totalUsulan: subs.length,
       pipeline,
       activities: recentLogs,
@@ -121,6 +125,51 @@ router.get('/', requireAuth, (req, res) => {
     });
   }
 
+  if (role === ROLES.BENDAHARA_KAMPUS) {
+    const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'proses'").get();
+    const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get();
+    const tolakDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'ditolak'").get();
+    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status = 'disetujui'").get().amt;
+
+    const pendingDisbursements = db.prepare(`
+      SELECT d.*, s.code AS ref, s.title AS activity, u.name AS unit_name
+      FROM disbursements d
+      JOIN submissions s ON s.id = d.submission_id
+      LEFT JOIN units u ON u.id = d.unit_id
+      WHERE d.status = 'proses'
+      ORDER BY d.requested_at ASC
+    `).all();
+
+    const unitRecap = db.prepare(`
+      SELECT u.id AS unit_id, u.code AS unit_code, u.name AS unit_name, u.pagu_allocated,
+             COALESCE(SUM(CASE WHEN d.status = 'proses' THEN d.amount ELSE 0 END), 0) AS total_proses,
+             COALESCE(SUM(CASE WHEN d.status = 'cair' THEN d.amount ELSE 0 END), 0) AS total_cair,
+             COUNT(d.id) AS jumlah_transaksi
+      FROM units u
+      LEFT JOIN disbursements d ON d.unit_id = u.id
+      GROUP BY u.id
+      ORDER BY total_cair DESC, u.name ASC
+    `).all();
+
+    return res.json({
+      role,
+      period: activePeriod,
+      unreadNotifications: unreadNotifs,
+      stats: {
+        anggaranDisetujui: approvedTotal,
+        menungguAcc: prosesDisb.cnt,
+        nilaiMenungguAcc: prosesDisb.amt,
+        totalDicairkan: cairDisb.amt,
+        jumlahDicairkan: cairDisb.cnt,
+        totalDitolak: tolakDisb.cnt,
+        sisaKewajibanCair: Math.max(0, approvedTotal - cairDisb.amt),
+      },
+      pendingDisbursements,
+      unitRecap,
+      activities: recentLogs,
+    });
+  }
+
   if (role === ROLES.REKTOR) {
     const totalPagu = db.prepare("SELECT COALESCE(SUM(pagu_allocated), 0) AS amt FROM units WHERE status = 'aktif'").get().amt;
     const totalDiajukan = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE status != 'draft'").get().amt;
@@ -167,7 +216,7 @@ router.get('/', requireAuth, (req, res) => {
       totalUsers,
       activeUsers,
       activePercent: totalUsers > 0 ? Math.round((activeUsers / totalUsers) * 100) : 0,
-      systemRoles: 6,
+      systemRoles: 7,
       logs24h,
     },
     roleDistribution: roleDist,
