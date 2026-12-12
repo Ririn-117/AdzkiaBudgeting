@@ -143,7 +143,7 @@ export default function Verifikasi() {
         </div>
         <div className="u-scroll">
           <table className="u-table" style={{ minWidth: 1100 }}>
-            <thead><tr><th style={{ width: 34 }} /><th>No. Usulan & Tgl</th><th>Unit / Pemohon</th><th>Program Kerja & PIC</th><th className="num">Total Anggaran</th><th>SLA Telaah BKPU</th><th>Dokumen TOR</th><th>Status Berkas</th><th>Aksi Verifikasi</th></tr></thead>
+            <thead><tr><th style={{ width: 34 }} /><th>No. Usulan & Tgl</th><th>Unit / Pemohon</th><th>Program Kerja & PIC</th><th className="num">Total Anggaran</th><th>SLA Telaah BKPU</th><th>Status Berkas</th><th>Aksi Verifikasi</th></tr></thead>
             <tbody>
               {view.map((s) => (
                 <tr key={s.id} className={s.slaDay >= 3 ? 'row-err' : selected.includes(s.id) ? 'row-sel' : ''}>
@@ -153,19 +153,16 @@ export default function Verifikasi() {
                   <td style={{ maxWidth: 260 }}><Link to={`${BASE}/pengajuan/${s.id}`} className="u-cell-title u-title-link">{s.title}</Link><span className="u-cell-sub">PIC: {s.pic}</span></td>
                   <td className="num strong">{formatRupiah(s.amount)}<span className="u-cell-sub">{s.category}</span></td>
                   <td><SlaChip day={s.slaDay} /></td>
-                  <td><DocChip docs={s.docs} missing={s.missingDoc} /></td>
+
                   <td>
                     {s.resubmit ? <span className="u-badge u-badge-blue"><RefreshCw size={12} /> Revisi Dikirim Ulang</span>
                       : s.stage === 'ditelaah' ? <span className="u-badge u-badge-violet">Sedang Ditelaah</span>
-                      : s.missingDoc ? <span className="u-badge u-badge-gray">Dokumen Belum Lengkap</span>
                       : <span className="u-badge u-badge-sky"><Hourglass size={12} /> Menunggu Telaah</span>}
                   </td>
                   <td>
                     <div className="u-actions">
                       <Link to={`${BASE}/pengajuan/${s.id}`} className="u-btn u-btn-primary u-btn-sm"><FileClock size={14} /> Periksa Usulan</Link>
-                      {s.missingDoc
-                        ? <button type="button" className="u-iconbtn" aria-label="Minta kelengkapan" onClick={() => toast.push(`Permintaan kelengkapan ${s.missingDoc} dikirim ke ${s.pic} (simulasi).`)}><MessageSquare size={17} /></button>
-                        : <Link to={`${BASE}/pengajuan/${s.id}`} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link>}
+                      <Link to={`${BASE}/pengajuan/${s.id}`} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link>
                     </div>
                   </td>
                 </tr>

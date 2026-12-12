@@ -1,3 +1,4 @@
+import financeRoutes from './routes/finance.routes.js';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import express from 'express';
 import cors from 'cors';
@@ -41,6 +42,7 @@ export function createApp() {
   app.use('/api/imports', importsRoutes);
   app.use('/api/disbursements', disbursementsRoutes);
   app.use('/api/lpjs', lpjsRoutes);
+  app.use('/api/finance', financeRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/admin', adminRoutes);

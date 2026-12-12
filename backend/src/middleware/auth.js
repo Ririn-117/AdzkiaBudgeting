@@ -18,7 +18,7 @@ export function requireAuth(req, res, next) {
     const user = db.prepare(`
       SELECT u.id, u.username, u.email, u.name, u.nidn, u.rank, u.employment_status,
              u.phone, u.role, u.unit_id, u.status, u.twofa_enabled, u.whatsapp_notif,
-             u.revisi_notif, u.photo_url, u.signature_url,
+             u.revisi_notif, u.photo_url, u.signature_url, u.yayasan_category,
              un.code AS unit_code, un.name AS unit_name, un.parent_faculty, un.pagu_allocated,
              un.bsi_account, un.bsi_bank_name
       FROM users u

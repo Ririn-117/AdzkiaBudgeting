@@ -1,3 +1,4 @@
+import { CATEGORIES } from '../utils/financeRules.js';
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb, runTransaction } from '../database/db.js';
@@ -412,7 +413,7 @@ router.get('/categories', requireAuth, (req, res) => {
 
 router.post('/categories', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
   const { code, name, pillar, spend_category, plafon, status } = req.body || {};
-  if (!code || !name) return res.status(400).json({ message: 'Kode akun dan nama kategori wajib diisi.' });
+  if (!code || !CATEGORIES.includes(name)) return res.status(400).json({ message: 'Kode akun dan nama kategori wajib diisi.' });
   const db = getDb();
   const info = db.prepare(`
     INSERT INTO budget_categories (code, name, pillar, spend_category, plafon, status)
@@ -424,6 +425,7 @@ router.post('/categories', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.B
 router.put('/categories/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
   const db = getDb();
   const { name, pillar, spend_category, plafon, status } = req.body || {};
+  if (name !== undefined && !CATEGORIES.includes(name)) return res.status(400).json({message:"Kategori tidak valid."});
   const info = db.prepare(`
     UPDATE budget_categories
     SET name = COALESCE(?, name), pillar = COALESCE(?, pillar),

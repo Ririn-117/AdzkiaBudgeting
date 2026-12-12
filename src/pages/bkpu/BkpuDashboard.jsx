@@ -200,11 +200,11 @@ export default function BkpuDashboard() {
                       <td><span className="u-id">{l.id}</span><span className="u-cell-sub"><b>{l.unit}</b><br />Tanggal: {l.date}</span></td>
                       <td style={{ maxWidth: 220 }}><span className="u-cell-title">{l.title}</span><span className="u-cell-sub">Ref: {l.ref}</span></td>
                       <td className="num">{formatRupiah(l.pagu)}</td>
-                      <td className="num strong">{formatRupiah(l.real)}<span className="u-cell-sub">{l.silpa ? `Sisa Kas: ${formatRupiah(l.silpa)}` : 'Serap 100%'}</span></td>
+                      <td className="num strong">{formatRupiah(l.real)}<span className="u-cell-sub">{l.silpa ? `Sisa Dana / Substitusi: ${formatRupiah(l.silpa)}` : 'Serap 100%'}</span></td>
                       <td>{l.fiscal.tone === 'warn'
                         ? <><StatusBadge tone="red">Perlu Kelengkapan</StatusBadge><span className="u-cell-sub" style={{ color: '#b4121f' }}>{l.fiscal.note}</span></>
                         : <><StatusBadge tone="sky" icon={CheckCircle2}>Lengkap 100%</StatusBadge><span className="u-cell-sub">Siap Uji Fisik Bukti</span></>}</td>
-                      <td><Link to={`${BASE}/lpj/${l.id}`} className={`u-btn u-btn-sm ${l.stage === 'revisi' ? 'u-btn-soft' : 'u-btn-primary'}`}>{l.stage === 'revisi' ? 'Tinjau Catatan' : 'Periksa LPJ'}</Link></td>
+                      <td><Link to={`${BASE}/lpj/${l.activityId||l.id}`} className={`u-btn u-btn-sm ${l.stage === 'revisi' ? 'u-btn-soft' : 'u-btn-primary'}`}>{l.stage === 'revisi' ? 'Tinjau Catatan' : 'Periksa LPJ'}</Link></td>
                     </tr>
                   ))}
                 </tbody>

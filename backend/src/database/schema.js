@@ -1,5 +1,7 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { getDb } from './db.js';
+import { migrateSubstitution } from './substitutionMigration.js';
+import { migratePaguDisbursement } from './paguDisbursementMigration.js';
 
 export const MYSQL_SCHEMA_DDL = `
 CREATE TABLE IF NOT EXISTS units (
@@ -376,4 +378,6 @@ export function initSchema() {
       db.exec(`ALTER TABLE budget_periods ADD COLUMN ${col} ${def};`);
     }
   }
+  migrateSubstitution(db);
+  migratePaguDisbursement(db);
 }

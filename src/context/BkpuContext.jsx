@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BASE, INITIAL_LOGS, INITIAL_LPJS, INITIAL_SUBMISSIONS } from '../data/bkpuData';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { updateLpj } from '../services/lpjService';
 import { formatShortDate } from '../services/unitService';
@@ -42,7 +43,7 @@ const stamp = () => {
 
 function mapDbSubmissionToBkpu(s) {
   let stage = 'antrean';
-  if (s.workflow_stage === 'wr2_review' || s.status === 'disetujui') stage = 'wr2';
+  if (['wr2_review','yayasan_review'].includes(s.workflow_stage) || s.status === 'disetujui') stage = 'wr2';
   else if (s.status === 'revisi') stage = 'perbaikan';
   else if (s.status === 'ditolak') stage = 'ditolak';
 
@@ -52,7 +53,7 @@ function mapDbSubmissionToBkpu(s) {
     faculty: 'Fak. Tarbiyah & Keguruan',
     title: s.title,
     pic: s.pic,
-    category: s.category || 'Honor & Konsumsi',
+    category: s.category || 'Non Akademik',
     amount: Number(s.total_amount || 0),
     date: formatShortDate(s.submitted_at || s.created_at),
     time: '09:30',
@@ -64,10 +65,11 @@ function mapDbSubmissionToBkpu(s) {
 }
 
 export function BkpuProvider({ children }) {
-  const [submissions, setSubmissions] = useState(INITIAL_SUBMISSIONS);
+  const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [lpjs, setLpjs] = useState(INITIAL_LPJS);
+  const [lpjs, setLpjs] = useState([]);
+  const { pathname } = useLocation();
   const [logs, setLogs] = useState(INITIAL_LOGS);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
@@ -95,14 +97,7 @@ export function BkpuProvider({ children }) {
         const dbList = res.submissions
           .filter((s) => s.status !== 'draft')
           .map(mapDbSubmissionToBkpu);
-        if (dbList.length === 0) return;
-        setSubmissions((prev) => {
-          const byId = new Map(dbList.map((x) => [x.id, x]));
-          const updatedPrev = prev.map((p) => (byId.has(p.id) ? { ...p, ...byId.get(p.id) } : p));
-          const existingIds = new Set(prev.map((p) => p.id));
-          const newOnes = dbList.filter((x) => !existingIds.has(x.id));
-          return [...newOnes, ...updatedPrev];
-        });
+        setSubmissions(dbList);
         setError(null);
       })
       .catch((e) => {
@@ -115,7 +110,7 @@ export function BkpuProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -187,28 +182,22 @@ export function BkpuProvider({ children }) {
       });
   }, []);
 
-  // type: 'approve' | 'revise'
-  const decideLpj = useCallback((lpj, type, note) => {
-    const stage = type === 'approve' ? 'sah' : 'revisi';
-    const t = stamp();
-
-    api.post(`/lpjs/${encodeURIComponent(lpj.id)}/verify`, {
-      decision: type === 'approve' ? 'approve' : 'revisi',
-      note: note || '',
-      title: lpj.title,
-      amount: lpj.real,
-    }).catch(() => {});
-
-    setLpjs((prev) => prev.map((l) => (l.id === lpj.id ? { ...l, stage, decisionNote: note } : l)));
-    setLogs((prev) => [
-      {
-        id: `${lpj.id}-${Date.now()}`, ref: lpj.id, kind: 'AUDIT LPJ', month: t.month, date: `${t.date} • ${t.time}`,
-        title: lpj.title, sub: lpj.cat, unit: lpj.unit, amount: lpj.real, result: type === 'approve' ? 'sah' : 'catatan',
-        note: note || 'Bukti transaksi dan kepatuhan pajak lengkap. BAP diterbitkan.', flag: null,
-        verifier: 'Ahmad Zaky, S.E.', role: 'BKPU Anggaran', to: `${BASE}/lpj/${lpj.id}`,
-      },
-      ...prev,
-    ]);
+  useEffect(() => {
+    let active = true;
+    api.get('/finance/activities').then(({rows}) => {
+      if (!active) return;
+      setLpjs(rows.filter(r=>r.lpj).map(r=>({
+        id:r.lpj.code, activityId:r.id, unit:r.unit_name, title:r.title, ref:r.code,
+        cat:r.category, pagu:r.paid, real:Number(r.lpj.realisasi_belanja), silpa:Number(r.lpj.silpa_amount),
+        date:formatShortDate(r.lpj.submitted_at||r.lpj.created_at),
+        stage:({verifikasi:'antrean',revisi:'revisi',disetujui:'sah',draft:'draft'})[r.lpj.status]||'draft',
+        fiscal:{tone:r.lpj.status==='revisi'?'warn':'pending',note:r.lpj.doc_note||''},
+      })));
+    }).catch(()=>{if(active)setLpjs([]);});
+    return ()=>{active=false;};
+  },[pathname]);
+  const decideLpj = useCallback(async (lpj,type,note) => {
+    await api.post(`/finance/activities/${lpj.activityId||encodeURIComponent(lpj.id)}/verify`,{decision:type==='approve'?'approve':'revisi',note:note||''});
   }, []);
 
   const setNotifRead = useCallback(async (id, read = true) => {
