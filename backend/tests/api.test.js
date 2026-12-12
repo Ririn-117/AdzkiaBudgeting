@@ -135,7 +135,7 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
       token: unitToken,
       body: {
         title: 'Pelatihan Kurikulum Merdeka PGMI',
-        category: 'Akademik & Kurikulum',
+        category: 'Akademik',
         pic: 'Dr. Rahmat Hidayat, M.Pd',
         start_date: '2025-05-01',
         end_date: '2025-05-02',
@@ -227,8 +227,9 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
 
   it('Disbursement & LPJ Flow: Termin 1 -> Cair -> LPJ -> Verifikasi SPI -> Termin 2', async () => {
     const unitToken = await loginAs('unit', 'unit_prodi');
-    const yayasanToken = await loginAs('yayasan', 'yayasan');
+    const yayasanToken = await loginAs('yayasan.akademik', 'yayasan');
     const bkpuToken = await loginAs('bkpu', 'bkpu');
+    const bendaharaToken = await loginAs('bendahara', 'bendahara_kampus');
 
     // Request Termin 1 on approved PGMI-2025-006 (total 41,500,000)
     const req1 = await api('/api/disbursements', {
@@ -237,12 +238,39 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
       body: { submission_code: 'PGMI-2025-006', termin: 'Termin 1 - Uang Muka 50%', amount: 20000000 },
     });
     assert.equal(req1.status, 201);
+    assert.equal(req1.data.disbursement.status, 'menunggu_bkpu');
     const disb1Code = req1.data.disbursement.code;
 
-    // Yayasan processes SP2D -> cair
-    const proc1 = await api(`/api/disbursements/${disb1Code}/process`, {
+    // Yayasan cannot even see/process before BKPU assigns the category
+    const earlyYayasan = await api(`/api/disbursements/${disb1Code}/process`, {
       method: 'POST',
       token: yayasanToken,
+      body: { decision: 'cair' },
+    });
+    assert.equal(earlyYayasan.status, 403);
+
+    // BKPU verifies and routes to Yayasan Akademik
+    const bkpuVerify = await api(`/api/disbursements/${disb1Code}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'approve', yayasan_category: 'Akademik' },
+    });
+    assert.equal(bkpuVerify.status, 200);
+    assert.equal(bkpuVerify.data.disbursement.status, 'menunggu_yayasan');
+
+    // Yayasan ACC -> waiting final Bendahara ACC (not yet cair)
+    const yayasanAcc = await api(`/api/disbursements/${disb1Code}/process`, {
+      method: 'POST',
+      token: yayasanToken,
+      body: { decision: 'cair' },
+    });
+    assert.equal(yayasanAcc.status, 200);
+    assert.equal(yayasanAcc.data.disbursement.status, 'menunggu_bendahara');
+
+    // Bendahara final ACC -> cair
+    const proc1 = await api(`/api/disbursements/${disb1Code}/process`, {
+      method: 'POST',
+      token: bendaharaToken,
       body: { decision: 'cair' },
     });
     assert.equal(proc1.status, 200);
@@ -294,7 +322,7 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
       ['unit', 'unit_prodi'],
       ['bkpu', 'bkpu'],
       ['wr2', 'wakil_rektor_2'],
-      ['yayasan', 'yayasan'],
+      ['yayasan.akademik', 'yayasan'],
       ['rektor', 'rektor'],
       ['admin', 'administrator'],
     ];
@@ -319,7 +347,7 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const unitToken = await loginAs('unit', 'unit_prodi');
     const bkpuToken = await loginAs('bkpu', 'bkpu');
     const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
-    const yayasanToken = await loginAs('yayasan', 'yayasan');
+    const yayasanToken = await loginAs('yayasan.akademik', 'yayasan');
     const rektorToken = await loginAs('rektor', 'rektor');
 
     // Role checks (403 Forbidden)
@@ -428,6 +456,14 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
       body: { decision: 'cair' },
     });
     assert.equal(unitProc.status, 403);
+
+    // WR II has no disbursement authority either
+    const wr2Proc = await api('/api/disbursements/SP2D-DUMMY/process', {
+      method: 'POST',
+      token: wr2Token,
+      body: { decision: 'cair' },
+    });
+    assert.equal(wr2Proc.status, 403);
     assert.ok(yayasanToken);
   });
 
@@ -443,7 +479,7 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
       token: unitToken,
       body: {
         title: 'Workshop Penulisan Artikel Ilmiah',
-        category: 'Penelitian',
+        category: 'Akademik',
         pic: 'Dr. Rahmat Hidayat',
         submitNow: true,
         items: [{ name: 'Honor Narasumber', qty: 1, unit: 'Sesi', price: 3000000 }],

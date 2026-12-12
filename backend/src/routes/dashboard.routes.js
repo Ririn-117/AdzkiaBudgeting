@@ -61,6 +61,7 @@ router.get('/', requireAuth, (req, res) => {
     const lpjQueue = db.prepare("SELECT COUNT(*) AS cnt FROM lpjs WHERE status = 'verifikasi'").get().cnt;
     const revisiCount = db.prepare("SELECT COUNT(*) AS cnt FROM submissions WHERE funding_source = 'pagu' AND status = 'revisi'").get().cnt;
     const totalVerified = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source = 'pagu' AND workflow_stage IN ('wr2_review', 'approved')").get();
+    const pcQueue = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'menunggu_bkpu'").get();
 
     return res.json({
       role,
@@ -73,8 +74,11 @@ router.get('/', requireAuth, (req, res) => {
         sedangRevisiUnit: revisiCount,
         lolosVerifikasi: totalVerified.cnt,
         nilaiLolosVerifikasi: totalVerified.amt,
+        antreanPencairan: pcQueue.cnt,
+        nilaiAntreanPencairan: pcQueue.amt,
       },
       pendingSubmissions: db.prepare("SELECT s.*, u.name AS unit_name FROM submissions s LEFT JOIN units u ON u.id = s.unit_id WHERE s.workflow_stage = 'bkpu_review' ORDER BY s.submitted_at ASC").all(),
+      pendingDisbursements: db.prepare("SELECT d.*, s.code AS ref, s.title AS activity, u.name AS unit_name FROM disbursements d JOIN submissions s ON s.id = d.submission_id LEFT JOIN units u ON u.id = d.unit_id WHERE d.funding_source = 'pagu' AND d.status = 'menunggu_bkpu' ORDER BY d.requested_at ASC").all(),
       pendingLpjs: db.prepare("SELECT * FROM lpjs WHERE status = 'verifikasi' ORDER BY submitted_at ASC").all(),
       activities: recentLogs,
     });
@@ -104,8 +108,9 @@ router.get('/', requireAuth, (req, res) => {
   }
 
   if (role === ROLES.YAYASAN) {
-    const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'proses'").get();
-    const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'cair'").get();
+    const yayasanCat = req.user.yayasan_category || '';
+    const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'menunggu_yayasan' AND yayasan_category = ?").get(yayasanCat);
+    const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'cair' AND yayasan_category = ?").get(yayasanCat);
     const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source = 'pagu' AND status = 'disetujui'").get().amt;
 
     return res.json({
@@ -120,13 +125,14 @@ router.get('/', requireAuth, (req, res) => {
         jumlahTransaksiCair: cairDisb.cnt,
         sisaKewajibanCair: Math.max(0, approvedTotal - cairDisb.amt),
       },
-      pendingDisbursements: db.prepare("SELECT d.*, s.code AS ref, s.title AS activity FROM disbursements d JOIN submissions s ON s.id = d.submission_id WHERE d.funding_source = 'pagu' AND d.status = 'proses' ORDER BY d.requested_at ASC").all(),
+      pendingDisbursements: db.prepare("SELECT d.*, s.code AS ref, s.title AS activity FROM disbursements d JOIN submissions s ON s.id = d.submission_id WHERE d.funding_source = 'pagu' AND d.status = 'menunggu_yayasan' AND d.yayasan_category = ? ORDER BY d.requested_at ASC").all(yayasanCat),
       activities: recentLogs,
     });
   }
 
   if (role === ROLES.BENDAHARA_KAMPUS) {
-    const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'proses'").get();
+    const bendaharaQueue = "(d.status = 'menunggu_bendahara' OR (d.funding_source = 'substitusi' AND d.status = 'proses'))";
+    const prosesDisb = db.prepare(`SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements d WHERE ${bendaharaQueue}`).get();
     const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'cair'").get();
     const tolakDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE status = 'ditolak'").get();
     const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions s WHERE s.status = 'disetujui' AND (s.funding_source = 'pagu' OR EXISTS (SELECT 1 FROM disbursements d WHERE d.submission_id=s.id AND d.status IN ('proses','cair')))").get().amt;
@@ -136,13 +142,13 @@ router.get('/', requireAuth, (req, res) => {
       FROM disbursements d
       JOIN submissions s ON s.id = d.submission_id
       LEFT JOIN units u ON u.id = d.unit_id
-      WHERE d.status = 'proses'
+      WHERE ${bendaharaQueue}
       ORDER BY d.requested_at ASC
     `).all();
 
     const unitRecap = db.prepare(`
       SELECT u.id AS unit_id, u.code AS unit_code, u.name AS unit_name, u.pagu_allocated,
-             COALESCE(SUM(CASE WHEN d.status = 'proses' THEN d.amount ELSE 0 END), 0) AS total_proses,
+             COALESCE(SUM(CASE WHEN d.status NOT IN ('cair','ditolak') THEN d.amount ELSE 0 END), 0) AS total_proses,
              COALESCE(SUM(CASE WHEN d.status = 'cair' THEN d.amount ELSE 0 END), 0) AS total_cair,
              COUNT(d.id) AS jumlah_transaksi
       FROM units u

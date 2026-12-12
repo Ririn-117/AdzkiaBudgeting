@@ -72,14 +72,17 @@ export function YayasanProvider({ children }) {
     api.get('/disbursements')
       .then((res) => {
         if (!active || !Array.isArray(res?.disbursements)) return;
+        // Hanya pengajuan pagu yang sudah lolos verifikasi BKPU dan masuk
+        // kategori Yayasan akun yang sedang login (filter juga ditegakkan backend).
         const dbPending = res.disbursements
-          .filter((d) => d.status === 'proses')
+          .filter((d) => d.status === 'menunggu_yayasan')
           .map((d) => ({
             id: d.code,
             ref: d.ref || d.code,
-            unit: d.unit_name || 'Prodi S1 PGMI',
-            fakultas: 'Fakultas Tarbiyah & Keguruan',
-            pilar: 'Pilar Pendidikan',
+            unit: d.unit_name || 'Unit',
+            fakultas: '-',
+            pilar: d.yayasan_category || '-',
+            kategoriPilar: d.yayasan_category || d.submission_category || '-',
             program: d.activity || 'Kegiatan RKAT',
             pic: 'Kaprodi / PIC Unit',
             paguTotal: Number(d.approved_amount || d.amount || 0),
@@ -88,14 +91,9 @@ export function YayasanProvider({ children }) {
             rekening: `${d.bank_name || 'BSI VA'} (${d.bank_account || '8871092831'})`,
             tglMasuk: formatShortDate(d.requested_at || d.created_at),
             prioritas: 'Normal',
-            status: 'Menunggu Otorisasi Yayasan',
+            status: 'Menunggu ACC Yayasan',
           }));
-        if (dbPending.length === 0) return;
-        setPending((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const newItems = dbPending.filter((d) => !existingIds.has(d.id));
-          return [...newItems, ...prev];
-        });
+        setPending(dbPending);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -119,17 +117,20 @@ export function YayasanProvider({ children }) {
     return () => { active = false; };
   }, []);
 
-  // Approve a request
-  const approveRequest = (id, note = 'Disetujui Ketua Yayasan via TTE Digital.') => {
+  // Approve a request — ACC Yayasan; status baru ditentukan backend
+  // berdasarkan tahap transaksi (menunggu_yayasan -> menunggu_bendahara).
+  const approveRequest = async (id, note = 'Di-ACC Yayasan via TTE Digital.') => {
     const item = pending.find((p) => p.id === id);
-    if (!item) return;
+    if (!item) return false;
 
-    api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
-      decision: 'cair',
-      note: note || '',
-      title: item.program,
-      amount: item.nilaiDiminta,
-    }).catch(() => {});
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'cair',
+        note: note || '',
+      });
+    } catch {
+      return false;
+    }
 
     setPending((prev) => prev.filter((p) => p.id !== id));
     setLogs((prev) => [
@@ -150,22 +151,23 @@ export function YayasanProvider({ children }) {
       ...prev,
       menungguPersetujuan: Math.max(0, prev.menungguPersetujuan - 1),
       totalNilaiMenunggu: Math.max(0, prev.totalNilaiMenunggu - item.nilaiDiminta),
-      telahDicairkan: prev.telahDicairkan + item.nilaiDiminta,
-      alokasiKasBebas: Math.max(0, prev.alokasiKasBebas - item.nilaiDiminta),
     }));
+    return true;
   };
 
   // Reject / Return a request
-  const rejectRequest = (id, note = 'Diminta perbaikan rincian anggaran.') => {
+  const rejectRequest = async (id, note = 'Diminta perbaikan rincian anggaran.') => {
     const item = pending.find((p) => p.id === id);
-    if (!item) return;
+    if (!item) return false;
 
-    api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
-      decision: 'ditolak',
-      note: note || '',
-      title: item.program,
-      amount: item.nilaiDiminta,
-    }).catch(() => {});
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'ditolak',
+        note: note || '',
+      });
+    } catch {
+      return false;
+    }
 
     setPending((prev) => prev.filter((p) => p.id !== id));
     setLogs((prev) => [
@@ -187,6 +189,7 @@ export function YayasanProvider({ children }) {
       menungguPersetujuan: Math.max(0, prev.menungguPersetujuan - 1),
       totalNilaiMenunggu: Math.max(0, prev.totalNilaiMenunggu - item.nilaiDiminta),
     }));
+    return true;
   };
 
   const markNotificationRead = useCallback(async (id, read = true) => {

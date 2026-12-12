@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import {
-  Bell, ClipboardCheck, ClipboardList, FileText, FolderOpen, History, LayoutDashboard, UserCircle,
+  Bell, ClipboardCheck, ClipboardList, FileText, FolderOpen, History, LayoutDashboard, UserCircle, Wallet,
 } from 'lucide-react';
 
 const B = '/dashboard/bkpu';
@@ -19,6 +19,7 @@ export const BKPU_MENU = [
     heading: 'Verifikasi LPJ',
     items: [
       { label: 'Menunggu Pemeriksaan', to: `${B}/lpj/antrean`, icon: ClipboardCheck, badge: 'lpj' },
+      { label: 'Verifikasi Pencairan Pagu', to: `${B}/pencairan`, icon: Wallet },
       { label: 'Persetujuan Pencairan Substitusi', to: `${B}/substitusi`, icon: ClipboardCheck },
       { label: 'Semua LPJ', to: `${B}/lpj`, icon: FolderOpen, end: true },
     ],

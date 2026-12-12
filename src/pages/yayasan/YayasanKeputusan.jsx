@@ -54,7 +54,7 @@ export default function YayasanKeputusan() {
     );
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!verified) {
       toast.push('Harap centang konfirmasi verifikasi likuiditas kas.', 'error');
@@ -62,20 +62,23 @@ export default function YayasanKeputusan() {
     }
 
     if (tindakan === 'tolak') {
-      rejectRequest(item.id, catatan || 'Permintaan pencairan ditolak oleh Ketua Yayasan.');
+      const ok = await rejectRequest(item.id, catatan || 'Permintaan pencairan ditolak oleh Ketua Yayasan.');
+      if (!ok) { toast.push('Gagal memproses penolakan. Silakan coba lagi.', 'error'); return; }
       toast.push(`Permintaan ${item.id} telah ditolak & dikembalikan.`, 'info');
       navigate(`${BASE}/menunggu`);
       return;
     }
 
-    approveRequest(item.id, catatan);
-    toast.push(`Instruksi Kasir SP2D untuk ${item.id} berhasil disahkan & diterbitkan!`);
+    const ok = await approveRequest(item.id, catatan);
+    if (!ok) { toast.push('Gagal memproses ACC Yayasan. Silakan coba lagi.', 'error'); return; }
+    toast.push(`ACC Yayasan untuk ${item.id} berhasil disimpan — menunggu ACC akhir Bendahara Kampus.`);
     navigate(`${BASE}/menunggu`);
   };
 
-  const handleTolakDirect = () => {
-    rejectRequest(item.id, catatan || 'Permintaan pencairan ditolak oleh Ketua Yayasan.');
-    toast.push(`Permintaan ${item.id} dikembalikan ke WR II / Prodi.`, 'info');
+  const handleTolakDirect = async () => {
+    const ok = await rejectRequest(item.id, catatan || 'Permintaan pencairan ditolak oleh Ketua Yayasan.');
+    if (!ok) { toast.push('Gagal memproses penolakan. Silakan coba lagi.', 'error'); return; }
+    toast.push(`Permintaan ${item.id} dikembalikan ke Unit / BKPU.`, 'info');
     navigate(`${BASE}/menunggu`);
   };
 
@@ -138,7 +141,7 @@ export default function YayasanKeputusan() {
               </div>
               <div style={{ textAlign: 'right' }}>
                 <span className="yys-pill-badge blue" style={{ textTransform: 'uppercase', fontSize: '0.7rem' }}>
-                  {item.kategoriPilar === 'Sosial & Pengabdian' ? 'SOSIAL DAN PENGABDIAN' : 'PENDIDIKAN DAN PENGEMBANGAN'}
+                  {String(item.kategoriPilar || '-').toUpperCase()}
                 </span>
                 <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: 3 }}>
                   Kategori Yayasan {item.kodeKategori || '#YYS-EDU-04'}

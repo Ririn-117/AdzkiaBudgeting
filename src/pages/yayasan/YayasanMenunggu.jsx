@@ -259,8 +259,9 @@ export default function YayasanMenunggu() {
             onChange={(e) => setSelectedCategory(e.target.value)}
           >
             <option value="">Semua Kategori Yayasan</option>
-            <option value="Pendidikan & Pengemb.">Pendidikan & Pengemb.</option>
-            <option value="Sosial & Pengabdian">Sosial & Pengabdian</option>
+            <option value="Akademik">Akademik</option>
+            <option value="Non Akademik">Non Akademik</option>
+            <option value="Internal">Internal</option>
           </select>
 
           <select

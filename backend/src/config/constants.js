@@ -38,6 +38,9 @@ export const WORKFLOW_STAGE = {
 };
 
 export const DISBURSEMENT_STATUS = {
+  MENUNGGU_BKPU: 'menunggu_bkpu',
+  MENUNGGU_YAYASAN: 'menunggu_yayasan',
+  MENUNGGU_BENDAHARA: 'menunggu_bendahara',
   PROSES: 'proses',
   CAIR: 'cair',
   DITOLAK: 'ditolak',

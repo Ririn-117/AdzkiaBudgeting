@@ -30,7 +30,7 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     async function login(identifier,role){return (await request('/auth/login',null,{identifier,password:'password123',role})).token;}
     const unit=await login('unit','unit_prodi'),bkpu=await login('bkpu','bkpu'),bendahara=await login('bendahara','bendahara_kampus');
     // Regression: existing administrator API and regular Yayasan workflow remain usable.
-    const admin=await login('admin','administrator'),yayasan=await login('yayasan.akademik','yayasan');
+    const admin=await login('admin','administrator'),yayasan=await login('yayasan.akademik','yayasan'),yayasanInternal=await login('yayasan.internal','yayasan');
     const newUnit=(await request('/master/units',admin,{code:'REG-UNIT',name:'Program Studi Regresi'},201)).unit;
     assert.equal(newUnit.name,'Program Studi Regresi');
     const draft=(await request('/master/periods',admin,{code:'REG-PERIOD',academic_year:'2026/2027',semester:'Genap',status:'draf',label:'Periode Regresi',start_date:start,end_date:end,total_pagu:1000000,mandatory_expenses:[],unit_allocations:[{unit_id:newUnit.id,percentage:100}]},201)).period;
@@ -42,13 +42,30 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     const pay=async(id)=>request(`/disbursements/${id}/process`,bendahara,{decision:'cair'});
     const approve=async(id)=>request(`/finance/activities/${id}/verify`,bkpu,{decision:'approve'});
     const d1=(await request('/disbursements',unit,{submission_id:sid,termin:'Termin 1 - Uang Muka',amount:500000},201)).disbursement;
-    assert.ok(db.prepare("SELECT id FROM notifications WHERE role_target='yayasan' AND ref_code=?").get(`Ref: ${d1.code}`));
-    assert.ok(db.prepare("SELECT id FROM notifications WHERE role_target='bendahara_kampus' AND ref_code=?").get(`Ref: ${d1.code}`));
-    await request(`/disbursements/${d1.id}/process`,yayasan,{decision:'proses'});
+    assert.equal(d1.status,'menunggu_bkpu');
+    // Pengajuan pagu hanya menotifikasi BKPU — tidak langsung ke Yayasan/Bendahara.
+    assert.ok(db.prepare("SELECT id FROM notifications WHERE role_target='bkpu' AND ref_code=?").get(`Ref: ${d1.code}`));
+    assert.equal(db.prepare("SELECT id FROM notifications WHERE role_target='yayasan' AND ref_code=?").get(`Ref: ${d1.code}`),undefined);
+    assert.equal(db.prepare("SELECT id FROM notifications WHERE role_target='bendahara_kampus' AND ref_code=?").get(`Ref: ${d1.code}`),undefined);
+    // Tahap 1: BKPU memverifikasi & menentukan kategori Yayasan.
+    await request(`/disbursements/${d1.id}/verify`,unit,{decision:'approve'},403);
+    await request(`/disbursements/${d1.id}/process`,bkpu,{decision:'cair'},403);
+    await request(`/disbursements/${d1.id}/verify`,bkpu,{decision:'approve',yayasan_category:'Akademik'});
+    assert.equal(db.prepare('SELECT status FROM disbursements WHERE id=?').get(d1.id).status,'menunggu_yayasan');
+    // Yayasan kategori lain tidak boleh ACC.
+    await request(`/disbursements/${d1.id}/process`,yayasanInternal,{decision:'cair'},403);
+    // Tahap 2: Yayasan Akademik memberi ACC -> menunggu ACC akhir Bendahara.
+    const yAcc=await request(`/disbursements/${d1.id}/process`,yayasan,{decision:'cair'});
+    assert.equal(yAcc.disbursement.status,'menunggu_bendahara');
+    assert.equal(db.prepare('SELECT status FROM disbursements WHERE id=?').get(d1.id).status,'menunggu_bendahara');
+    // Bendahara belum bisa memproses ulang tahap Yayasan; hanya ACC akhir.
     await pay(d1.id);
+    assert.equal(db.prepare('SELECT status FROM disbursements WHERE id=?').get(d1.id).status,'cair');
     await request('/disbursements',unit,{submission_id:sid,termin:'Termin 2 - Pelunasan',amount:500000},400);
     const l1=await submitLpj(sid,[{item_id:item1,amount:200000},{item_id:item2,amount:200000}],false);
     const d2=(await request('/disbursements',unit,{submission_id:sid,termin:'Termin 2 - Pelunasan',amount:500000},201)).disbursement;
+    await request(`/disbursements/${d2.id}/verify`,bkpu,{decision:'approve',yayasan_category:'Akademik'});
+    await request(`/disbursements/${d2.id}/process`,yayasan,{decision:'cair'});
     await pay(d2.id);
     const l2=await submitLpj(sid,[{item_id:item1,amount:450000},{item_id:item2,amount:350000}],true);
     assert.equal(l1.code,l2.code,'one LPJ per activity');

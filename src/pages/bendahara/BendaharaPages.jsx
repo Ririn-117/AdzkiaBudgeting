@@ -54,6 +54,8 @@ function EmptyState({ title = 'Belum ada data', text = 'Belum ada transaksi penc
 function StatusBadge({ status }) {
   if (status === 'cair') return <span className="u-badge u-badge-green">ACC / Dicairkan</span>;
   if (status === 'menunggu_bkpu') return <span className="u-badge u-badge-sky">Menunggu BKPU</span>;
+  if (status === 'menunggu_yayasan') return <span className="u-badge u-badge-sky">Menunggu ACC Yayasan</span>;
+  if (status === 'menunggu_bendahara') return <span className="u-badge u-badge-amber">Menunggu ACC Akhir</span>;
   if (status === 'ditolak') return <span className="u-badge u-badge-red">Ditolak</span>;
   return <span className="u-badge u-badge-amber">Menunggu ACC</span>;
 }
@@ -206,8 +208,16 @@ export function BendaharaAccPencairan() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
-    api.get('/disbursements?status=proses&size=10000')
-      .then((res) => setRows(res?.disbursements || []))
+    // Antrean ACC akhir Bendahara: pagu yang sudah di-ACC Yayasan
+    // (menunggu_bendahara) dan substitusi yang sudah disetujui BKPU (proses).
+    api.get('/disbursements?size=10000')
+      .then((res) => {
+        const all = res?.disbursements || [];
+        setRows(all.filter((r) =>
+          (r.funding_source === 'pagu' && r.status === 'menunggu_bendahara') ||
+          (r.funding_source === 'substitusi' && r.status === 'proses')
+        ));
+      })
       .catch(() => {});
   };
   useEffect(() => { load(); }, []);
@@ -256,8 +266,8 @@ export function BendaharaAccPencairan() {
   return (
     <div className="upage">
       <PageHeader
-        title="ACC Pencairan Anggaran"
-        subtitle="Tinjau dan berikan ACC persetujuan pencairan dana untuk setiap permohonan dari Unit/Prodi."
+        title="ACC Akhir Pencairan Anggaran"
+        subtitle="Periksa dan berikan ACC akhir pencairan dana pagu (setelah ACC Yayasan) serta pencairan substitusi (setelah persetujuan BKPU) untuk setiap permohonan dari Unit/Prodi."
         accent
       />
 
@@ -406,7 +416,7 @@ export function BendaharaRekapPencairan() {
       Nominal: Number(r.amount || 0),
       SP2D: r.sp2d_number || '-',
       Kuitansi: r.receipt_no || '-',
-      Status: r.status === 'cair' ? 'ACC / Dicairkan' : r.status === 'ditolak' ? 'Ditolak' : r.status === 'menunggu_bkpu' ? 'Menunggu BKPU' : 'Menunggu ACC',
+      Status: r.status === 'cair' ? 'ACC / Dicairkan' : r.status === 'ditolak' ? 'Ditolak' : r.status === 'menunggu_bkpu' ? 'Menunggu BKPU' : r.status === 'menunggu_yayasan' ? 'Menunggu ACC Yayasan' : r.status === 'menunggu_bendahara' ? 'Menunggu ACC Akhir' : 'Proses (Substitusi)',
     }));
 
   const columns = ['Kode','Referensi','Unit','Kegiatan','Termin','Sumber Anggaran','Nominal','SP2D','Kuitansi','Status'];
@@ -452,7 +462,9 @@ export function BendaharaRekapPencairan() {
           <select className="u-select" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua Status</option>
             <option value="menunggu_bkpu">Menunggu BKPU</option>
-            <option value="proses">Menunggu ACC</option>
+            <option value="menunggu_yayasan">Menunggu ACC Yayasan</option>
+            <option value="menunggu_bendahara">Menunggu ACC Akhir</option>
+            <option value="proses">Proses (Substitusi)</option>
             <option value="cair">ACC / Dicairkan</option>
             <option value="ditolak">Ditolak</option>
           </select>

@@ -142,20 +142,20 @@ export function seedIfEmpty({ force = false } = {}) {
     // 2. Users (matching authService.js MOCK_USERS)
     const passwordHash = bcrypt.hashSync('password123', 10);
     const insertUser = tx.prepare(`
-      INSERT INTO users (username, email, password_hash, name, nidn, \`rank\`, employment_status, phone, role, unit_id, status, twofa_enabled)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (username, email, password_hash, name, nidn, \`rank\`, employment_status, phone, role, unit_id, status, twofa_enabled, yayasan_category)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const usersData = [
-      ['unit', 'unit@adzkia.ac.id', passwordHash, 'Dr. Rahmat Hidayat, M.Pd', '1024088501 / 198508242011011002', 'Pembina (IV/a) / Lektor Kepala', 'Dosen Tetap Yayasan (TMT: 01-01-2011)', '+62 812-6789-0123', ROLES.UNIT_PRODI, pgmiUnit.id, 'aktif', 1],
-      ['bkpu', 'bkpu@adzkia.ac.id', passwordHash, 'Staf BKPU', '198803152015011001', 'Penata (III/c) / Verifikator Keuangan', 'Pegawai Tetap Yayasan', '+62 812-3456-7890', ROLES.BKPU, bapkUnit.id, 'aktif', 1],
-      ['wr2', 'wr2@adzkia.ac.id', passwordHash, 'Wakil Rektor II', '197804122005011003', 'Pembina Utama Muda (IV/c)', 'Dosen Tetap Yayasan', '+62 811-6677-8899', ROLES.WAKIL_REKTOR_2, null, 'aktif', 1],
-      ['yayasan.akademik', 'yayasan.akademik@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Akademik)', '197001012000011001', 'Yayasan - Bidang Akademik', 'Pengurus Yayasan Adzkia (Akademik)', '+62 811-2233-4455', ROLES.YAYASAN, null, 'aktif', 1],
-      ['yayasan.nonakademik', 'yayasan.nonakademik@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Non Akademik)', '197001022000011002', 'Yayasan - Bidang Non Akademik', 'Pengurus Yayasan Adzkia (Non Akademik)', '+62 811-2233-4456', ROLES.YAYASAN, null, 'aktif', 1],
-      ['yayasan.internal', 'yayasan.internal@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Internal)', '197001032000011003', 'Yayasan - Bidang Internal', 'Pengurus Yayasan Adzkia (Internal)', '+62 811-2233-4457', ROLES.YAYASAN, null, 'aktif', 1],
-      ['bendahara', 'bendahara@adzkia.ac.id', passwordHash, 'Bendahara Kampus', '198605152012012001', 'Bendahara Umum Kampus', 'Pegawai Tetap Yayasan', '+62 812-7788-9900', ROLES.BENDAHARA_KAMPUS, bapkUnit.id, 'aktif', 1],
-      ['rektor', 'rektor@adzkia.ac.id', passwordHash, 'Rektor', '196905201998031002', 'Guru Besar (IV/e)', 'Rektor Universitas Adzkia', '+62 811-1122-3344', ROLES.REKTOR, null, 'aktif', 1],
-      ['admin', 'admin@adzkia.ac.id', passwordHash, 'Administrator', '199007182018011005', 'Super Admin Tier 1', 'Staf Sistem Informasi (BPSI)', '+62 812-9988-7766', ROLES.ADMINISTRATOR, null, 'aktif', 1],
+      ['unit', 'unit@adzkia.ac.id', passwordHash, 'Dr. Rahmat Hidayat, M.Pd', '1024088501 / 198508242011011002', 'Pembina (IV/a) / Lektor Kepala', 'Dosen Tetap Yayasan (TMT: 01-01-2011)', '+62 812-6789-0123', ROLES.UNIT_PRODI, pgmiUnit.id, 'aktif', 1, null],
+      ['bkpu', 'bkpu@adzkia.ac.id', passwordHash, 'Staf BKPU', '198803152015011001', 'Penata (III/c) / Verifikator Keuangan', 'Pegawai Tetap Yayasan', '+62 812-3456-7890', ROLES.BKPU, bapkUnit.id, 'aktif', 1, null],
+      ['wr2', 'wr2@adzkia.ac.id', passwordHash, 'Wakil Rektor II', '197804122005011003', 'Pembina Utama Muda (IV/c)', 'Dosen Tetap Yayasan', '+62 811-6677-8899', ROLES.WAKIL_REKTOR_2, null, 'aktif', 1, null],
+      ['yayasan.akademik', 'yayasan.akademik@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Akademik)', '197001012000011001', 'Yayasan - Bidang Akademik', 'Pengurus Yayasan Adzkia (Akademik)', '+62 811-2233-4455', ROLES.YAYASAN, null, 'aktif', 1, 'Akademik'],
+      ['yayasan.nonakademik', 'yayasan.nonakademik@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Non Akademik)', '197001022000011002', 'Yayasan - Bidang Non Akademik', 'Pengurus Yayasan Adzkia (Non Akademik)', '+62 811-2233-4456', ROLES.YAYASAN, null, 'aktif', 1, 'Non Akademik'],
+      ['yayasan.internal', 'yayasan.internal@adzkia.ac.id', passwordHash, 'Pengurus Yayasan (Internal)', '197001032000011003', 'Yayasan - Bidang Internal', 'Pengurus Yayasan Adzkia (Internal)', '+62 811-2233-4457', ROLES.YAYASAN, null, 'aktif', 1, 'Internal'],
+      ['bendahara', 'bendahara@adzkia.ac.id', passwordHash, 'Bendahara Kampus', '198605152012012001', 'Bendahara Umum Kampus', 'Pegawai Tetap Yayasan', '+62 812-7788-9900', ROLES.BENDAHARA_KAMPUS, bapkUnit.id, 'aktif', 1, null],
+      ['rektor', 'rektor@adzkia.ac.id', passwordHash, 'Rektor', '196905201998031002', 'Guru Besar (IV/e)', 'Rektor Universitas Adzkia', '+62 811-1122-3344', ROLES.REKTOR, null, 'aktif', 1, null],
+      ['admin', 'admin@adzkia.ac.id', passwordHash, 'Administrator', '199007182018011005', 'Super Admin Tier 1', 'Staf Sistem Informasi (BPSI)', '+62 812-9988-7766', ROLES.ADMINISTRATOR, null, 'aktif', 1, null],
     ];
     for (const u of usersData) insertUser.run(...u);
 
