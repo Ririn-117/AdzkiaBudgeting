@@ -1,0 +1,326 @@
+
+> adzkia-budgeting-backend@1.0.0 test:unit
+> node --test tests/financeRules.test.js tests/submission-import.test.js tests/normalizedQueries.test.js tests/draftResume.test.js
+
+TAP version 13
+# Subtest: resume restores general fields and preserves RAB data in update payload
+ok 1 - resume restores general fields and preserves RAB data in update payload
+  ---
+  duration_ms: 1.540112
+  type: 'test'
+  ...
+# Subtest: resaving imported draft updates existing ID instead of creating another
+ok 2 - resaving imported draft updates existing ID instead of creating another
+  ---
+  duration_ms: 0.29151
+  type: 'test'
+  ...
+# Subtest: submitting imported draft updates then submits the same record
+ok 3 - submitting imported draft updates then submits the same record
+  ---
+  duration_ms: 1.700154
+  type: 'test'
+  ...
+# Subtest: failed update does not submit
+ok 4 - failed update does not submit
+  ---
+  duration_ms: 0.601908
+  type: 'test'
+  ...
+# Subtest: failed submit reports persisted changes without claiming submission success
+ok 5 - failed submit reports persisted changes without claiming submission success
+  ---
+  duration_ms: 0.388556
+  type: 'test'
+  ...
+# Subtest: 3 kategori anggaran
+ok 6 - 3 kategori anggaran
+  ---
+  duration_ms: 2.485258
+  type: 'test'
+  ...
+# Subtest: realisasi per item melebihi RAB diperbolehkan jika total tidak melampaui dana cair
+ok 7 - realisasi per item melebihi RAB diperbolehkan jika total tidak melampaui dana cair
+  ---
+  duration_ms: 0.392211
+  type: 'test'
+  ...
+# Subtest: total melebihi dana cair ditolak
+ok 8 - total melebihi dana cair ditolak
+  ---
+  duration_ms: 0.328005
+  type: 'test'
+  ...
+# Subtest: termin 1 menggunakan dana cair, bukan total RAB
+ok 9 - termin 1 menggunakan dana cair, bukan total RAB
+  ---
+  duration_ms: 0.173993
+  type: 'test'
+  ...
+# Subtest: zero valid
+ok 10 - zero valid
+  ---
+  duration_ms: 0.167302
+  type: 'test'
+  ...
+# Subtest: item kosong, asing dan duplikat ditolak
+ok 11 - item kosong, asing dan duplikat ditolak
+  ---
+  duration_ms: 0.242957
+  type: 'test'
+  ...
+# Subtest: realisasi non-bulat, negatif, kosong, bukan angka ditolak
+ok 12 - realisasi non-bulat, negatif, kosong, bukan angka ditolak
+  ---
+  duration_ms: 0.325872
+  type: 'test'
+  ...
+# Subtest: periode aktif inklusif tanggal awal dan akhir
+ok 13 - periode aktif inklusif tanggal awal dan akhir
+  ---
+  duration_ms: 0.247974
+  type: 'test'
+  ...
+# Subtest: periode arsip tidak dapat dicairkan
+ok 14 - periode arsip tidak dapat dicairkan
+  ---
+  duration_ms: 0.383438
+  type: 'test'
+  ...
+# Subtest: reservasi mencegah saldo ganda
+ok 15 - reservasi mencegah saldo ganda
+  ---
+  duration_ms: 0.499603
+  type: 'test'
+  ...
+# Subtest: penolakan melepaskan reservasi
+ok 16 - penolakan melepaskan reservasi
+  ---
+  duration_ms: 0.226962
+  type: 'test'
+  ...
+# Subtest: pencairan mengubah reservasi menjadi penggunaan
+ok 17 - pencairan mengubah reservasi menjadi penggunaan
+  ---
+  duration_ms: 0.139841
+  type: 'test'
+  ...
+# Subtest: sisa LPJ substitusi dikreditkan kembali
+ok 18 - sisa LPJ substitusi dikreditkan kembali
+  ---
+  duration_ms: 0.116035
+  type: 'test'
+  ...
+# Subtest: 32 physical tables and eight new tables
+ok 19 - 32 physical tables and eight new tables
+  ---
+  duration_ms: 1.251748
+  type: 'test'
+  ...
+# Subtest: read projections handle joins and nested subqueries
+ok 20 - read projections handle joins and nested subqueries
+  ---
+  duration_ms: 0.381515
+  type: 'test'
+  ...
+# Subtest: split expressions with nested functions and commas in quotes
+ok 21 - split expressions with nested functions and commas in quotes
+  ---
+  duration_ms: 0.600185
+  type: 'test'
+  ...
+# Subtest: user creation writes primary role separately and does not persist duplicate role
+ok 22 - user creation writes primary role separately and does not persist duplicate role
+  ---
+  duration_ms: 1.259208
+  type: 'test'
+  ...
+# Subtest: submission category becomes FK; removed input does not shift placeholders
+ok 23 - submission category becomes FK; removed input does not shift placeholders
+  ---
+  duration_ms: 0.65637
+  type: 'test'
+  ...
+# Subtest: item subtotal is computed, not persisted
+ok 24 - item subtotal is computed, not persisted
+  ---
+  duration_ms: 0.203266
+  type: 'test'
+  ...
+# Subtest: workflow update only writes stage, retains unrelated bound values
+ok 25 - workflow update only writes stage, retains unrelated bound values
+  ---
+  duration_ms: 0.852205
+  type: 'test'
+  ...
+# Subtest: pagu allocation persists percentage and composite key, not amount
+ok 26 - pagu allocation persists percentage and composite key, not amount
+  ---
+  duration_ms: 0.182655
+  type: 'test'
+  ...
+# Subtest: BKPU decision writes normalized approval and category
+ok 27 - BKPU decision writes normalized approval and category
+  ---
+  duration_ms: 1.098086
+  type: 'test'
+  ...
+# Subtest: Bendahara decision includes actor and does not write old status labels
+ok 28 - Bendahara decision includes actor and does not write old status labels
+  ---
+  duration_ms: 0.6233
+  type: 'test'
+  ...
+# Subtest: LPJ itemized update clears legacy snapshot and keeps actual amount paid
+ok 29 - LPJ itemized update clears legacy snapshot and keeps actual amount paid
+  ---
+  duration_ms: 0.38424
+  type: 'test'
+  ...
+# Subtest: substitution credit only stores LPJ reference
+ok 30 - substitution credit only stores LPJ reference
+  ---
+  duration_ms: 0.153562
+  type: 'test'
+  ...
+# Subtest: notifications store individual actions instead of JSON
+ok 31 - notifications store individual actions instead of JSON
+  ---
+  duration_ms: 0.346933
+  type: 'test'
+  ...
+# Subtest: bulk Excel stores groups, items, errors; not JSON
+ok 32 - bulk Excel stores groups, items, errors; not JSON
+  ---
+  duration_ms: 0.451761
+  type: 'test'
+  ...
+# Subtest: row locks target physical table, then view reads
+ok 33 - row locks target physical table, then view reads
+  ---
+  duration_ms: 0.42433
+  type: 'test'
+  ...
+# Subtest: editing a draft maps category FK and preserves all other update parameters
+ok 34 - editing a draft maps category FK and preserves all other update parameters
+  ---
+  duration_ms: 0.256727
+  type: 'test'
+  ...
+# Subtest: satu kegiatan, beberapa RAB
+ok 35 - satu kegiatan, beberapa RAB
+  ---
+  duration_ms: 1.873876
+  type: 'test'
+  ...
+# Subtest: bulk dua kegiatan tidak tercampur
+ok 36 - bulk dua kegiatan tidak tercampur
+  ---
+  duration_ms: 0.219441
+  type: 'test'
+  ...
+# Subtest: pilih satu dari bulk
+ok 37 - pilih satu dari bulk
+  ---
+  duration_ms: 0.222416
+  type: 'test'
+  ...
+# Subtest: kategori salah
+ok 38 - kategori salah
+  ---
+  duration_ms: 0.280914
+  type: 'test'
+  ...
+# Subtest: kategori belanja salah
+ok 39 - kategori belanja salah
+  ---
+  duration_ms: 0.161023
+  type: 'test'
+  ...
+# Subtest: tanggal terbalik dan tanggal tidak nyata
+ok 40 - tanggal terbalik dan tanggal tidak nyata
+  ---
+  duration_ms: 0.233552
+  type: 'test'
+  ...
+# Subtest: tanggal serial Excel lewat adapter
+ok 41 - tanggal serial Excel lewat adapter
+  ---
+  duration_ms: 0.189827
+  type: 'test'
+  ...
+# Subtest: ID pengajuan ganda
+ok 42 - ID pengajuan ganda
+  ---
+  duration_ms: 0.181704
+  type: 'test'
+  ...
+# Subtest: RAB yatim memblokir impor
+ok 43 - RAB yatim memblokir impor
+  ---
+  duration_ms: 0.420334
+  type: 'test'
+  ...
+# Subtest: kegiatan tanpa item tidak valid
+ok 44 - kegiatan tanpa item tidak valid
+  ---
+  duration_ms: 0.971966
+  type: 'test'
+  ...
+# Subtest: harga nol, negatif, bukan angka, dan volume nol ditolak
+ok 45 - harga nol, negatif, bukan angka, dan volume nol ditolak
+  ---
+  duration_ms: 0.267303
+  type: 'test'
+  ...
+# Subtest: tidak membuang item rusak; kegiatan lain masih dapat dipilih
+ok 46 - tidak membuang item rusak; kegiatan lain masih dapat dipilih
+  ---
+  duration_ms: 0.200192
+  type: 'test'
+  ...
+# Subtest: ID sudah diimpor tidak dapat dikonfirmasi ulang
+ok 47 - ID sudah diimpor tidak dapat dikonfirmasi ulang
+  ---
+  duration_ms: 0.131819
+  type: 'test'
+  ...
+# Subtest: sheet dan header salah ditolak
+ok 48 - sheet dan header salah ditolak
+  ---
+  duration_ms: 0.078398
+  type: 'test'
+  ...
+# Subtest: spasi kosong tidak dibaca sebagai baris kegiatan
+ok 49 - spasi kosong tidak dibaca sebagai baris kegiatan
+  ---
+  duration_ms: 0.07957
+  type: 'test'
+  ...
+# Subtest: pilihan kosong, ID ganda, dan tidak dikenal ditolak
+ok 50 - pilihan kosong, ID ganda, dan tidak dikenal ditolak
+  ---
+  duration_ms: 0.173542
+  type: 'test'
+  ...
+# Subtest: latar belakang pendek tidak valid
+ok 51 - latar belakang pendek tidak valid
+  ---
+  duration_ms: 0.08656
+  type: 'test'
+  ...
+# Subtest: konfirmasi format lama tidak diterima parser baru
+ok 52 - konfirmasi format lama tidak diterima parser baru
+  ---
+  duration_ms: 0.07305
+  type: 'test'
+  ...
+1..52
+# tests 52
+# suites 0
+# pass 52
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 128.704114

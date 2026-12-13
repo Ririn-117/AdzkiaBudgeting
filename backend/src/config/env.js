@@ -15,7 +15,7 @@ export const env = {
   dbPort: Number(process.env.DB_PORT || 3306),
   dbUser: process.env.DB_USER || 'root',
   dbPassword: process.env.DB_PASSWORD || '',
-  dbName: process.env.DB_NAME || 'adzkia_ebudgeting',
+  dbName: process.env.DB_NAME || 'adzkia_ebudgeting_3nf',
   dbPath: path.resolve(rootDir, process.env.DB_PATH || './data/ebudgeting.sqlite'),
   uploadDir: path.resolve(rootDir, process.env.UPLOAD_DIR || './uploads'),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',

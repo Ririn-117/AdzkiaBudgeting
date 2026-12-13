@@ -48,14 +48,14 @@ function mapDbSubmissionToBkpu(s) {
 
   return {
     id: s.code,
-    unit: s.unit_name || 'Prodi S1 PGMI',
-    faculty: 'Fak. Tarbiyah & Keguruan',
+    unit: s.unit_name || 'Unit tidak diketahui',
+    faculty: s.parent_faculty || '—',
     title: s.title,
     pic: s.pic,
     category: s.category || 'Non Akademik',
     amount: Number(s.total_amount || 0),
     date: formatShortDate(s.submitted_at || s.created_at),
-    time: '09:30',
+    time: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
     stage,
     slaDay: 1,
     docs: [3, 3],
@@ -69,7 +69,7 @@ export function BkpuProvider({ children }) {
   const [error, setError] = useState(null);
   const [lpjs, setLpjs] = useState([]);
   const { pathname } = useLocation();
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  const [logs, setLogs] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
@@ -90,7 +90,7 @@ export function BkpuProvider({ children }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    api.get('/submissions?size=200')
+    api.get('/submissions?size=1000000')
       .then((res) => {
         if (!active || !Array.isArray(res?.submissions)) return;
         const dbList = res.submissions

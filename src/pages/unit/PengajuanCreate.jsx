@@ -1,15 +1,17 @@
+import RupiahInput from '../../components/ui/RupiahInput';
 import { useFinance } from '../../components/finance/shared';
 import { useAuth } from '../../context/AuthContext';
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Banknote, CalendarDays, CheckCircle2, CloudUpload, Eye, FilePlus2,
   FileText, GraduationCap, ListChecks, PlusCircle, Save, Send, Trash2, UserRound, X, ClipboardList, Calculator, FileUp,
 } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
+import { draftForm } from '../../utils/submissionDraft';
 import { formatBytes } from '../../utils/csv';
 import { BASE, CATEGORY_OPTIONS, SPEND_CATEGORIES } from '../../data/unitData';
-import { createSubmission } from '../../services/unitService';
+import { createSubmission, fetchSubmissionDetail, saveExistingSubmission } from '../../services/unitService';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
@@ -39,13 +41,24 @@ function loadDraft() {
 }
 
 export default function PengajuanCreate() {
+  const [params] = useSearchParams();
+  const draftId = params.get('draft') || '';
+  return <PengajuanForm key={draftId || 'new'} draftId={draftId} />;
+}
+
+function PengajuanForm({ draftId }) {
   const navigate = useNavigate();
   const {user}=useAuth();
   const meta=useFinance('/dashboard');
-  const available=Math.max(0, Number(meta.data?.budget?.sisa ?? user?.pagu_allocated ?? 0));
+  const [existing, setExisting] = useState(null);
+  const [loadingDraft, setLoadingDraft] = useState(Boolean(draftId));
+  const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const available=Math.max(0, Number(meta.data?.budget?.sisa ?? user?.pagu_allocated ?? 0) + (existing?.status === 'revisi' ? existing.total : 0));
   const toast = useToast();
 
-  const [initial] = useState(loadDraft);
+  const [initial] = useState(() => draftId ? null : loadDraft());
   const [form, setForm] = useState(initial?.form ? {...initial.form, category: CATEGORY_OPTIONS.includes(initial.form.category)?initial.form.category:initial.form.category==='Akademik & Kurikulum'?'Akademik':initial.form.category?'Non Akademik':''} : {...EMPTY_FORM,pic:user?.name||''});
   const [items, setItems] = useState(initial?.items ?? []);
   const [errors, setErrors] = useState({});
@@ -56,14 +69,33 @@ export default function PengajuanCreate() {
   const [itemErr, setItemErr] = useState({});
 
   useEffect(() => {
+    if (!draftId) return;
+    let active = true;
+    fetchSubmissionDetail(draftId).then(({ submission, items: storedItems }) => {
+      if (!active) return;
+      if (submission.locked || !['draft', 'revisi'].includes(submission.status)) {
+        throw new Error('Pengajuan ini tidak dapat diedit karena sudah terkunci.');
+      }
+      setExisting(submission);
+      setForm(draftForm(submission));
+      setItems(storedItems);
+    }).catch(err => { if (active) setLoadError(err.message || 'Gagal memuat draft.'); })
+      .finally(() => { if (active) setLoadingDraft(false); });
+    return () => { active = false; };
+  }, [draftId]);
+
+  useEffect(() => {
+    if (draftId) return;
     const t = setTimeout(() => {
       try {
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, items }));
         setSavedAt(new Date());
-      } catch {} {}
+      } catch {
+        /* abaikan jika penyimpanan tidak tersedia */
+      }
     }, 600);
     return () => clearTimeout(t);
-  }, [form, items]);
+  }, [form, items, draftId]);
 
   const total = useMemo(() => items.reduce((a, i) => a + i.qty * i.price, 0), [items]);
   const remaining = available - total;
@@ -105,54 +137,57 @@ export default function PengajuanCreate() {
     return e;
   };
 
-  const saveDraft = async () => {
+  const persist = async (send) => {
+    if (saving.current || (draftId && !existing)) return;
+    if (send) {
+      const e = validate();
+      setErrors(e);
+      if (Object.keys(e).length) {
+        toast.push('Periksa kembali isian yang ditandai merah.', 'error');
+        return;
+      }
+    }
+    saving.current = true;
+    setBusy(true);
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, items }));
-      setSavedAt(new Date());
-    } catch {}
-    try {
-      const created = await createSubmission({
+      const payload = {
         ...form,
         name: form.name.trim() || 'Draft Usulan Kegiatan RKAT',
         category: form.category || CATEGORY_OPTIONS[0],
         pic: form.pic.trim() || user?.name || 'Unit',
         items,
-        submit: false,
-      });
-      try {
-        sessionStorage.removeItem(DRAFT_KEY);
-      } catch {} {}
-      toast.push(`Draft ${created.id} berhasil disimpan ke database.`);
+        submit: send,
+      };
+      const created = draftId
+        ? await saveExistingSubmission(draftId, payload)
+        : await createSubmission(payload);
+      if (!draftId) {
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
+      }
+      toast.push(send ? `Pengajuan ${created.id} berhasil dikirim ke BKPU dan tersimpan di database.` : `Draft ${created.id} berhasil disimpan ke database.`);
       navigate(`${BASE}/pengajuan`);
     } catch (err) {
-      toast.push(err?.message || 'Gagal menyimpan draft ke server.', 'error');
+      toast.push(err?.message || 'Gagal menyimpan pengajuan ke server.', 'error');
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   };
+  const saveDraft = () => persist(false);
+  const submit = () => persist(true);
 
-  const submit = async () => {
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length) {
-      toast.push('Periksa kembali isian yang ditandai merah.', 'error');
-      return;
-    }
-    try {
-      const created = await createSubmission({ ...form, items, submit: true });
-      try {
-        sessionStorage.removeItem(DRAFT_KEY);
-      } catch {} {}
-      toast.push(`Pengajuan ${created.id} berhasil dikirim ke BKPU dan tersimpan di database.`);
-      navigate(`${BASE}/pengajuan`);
-    } catch (err) {
-      toast.push(err?.message || 'Gagal mengirim pengajuan ke server.', 'error');
-    }
-  };
+  if (loadingDraft || loadError) return (
+    <div className="upage"><section className="card u-empty" role={loadError ? 'alert' : 'status'}>
+      <strong>{loadError || 'Memuat pengajuan dari database...'}</strong>
+      <Link className="u-btn u-btn-outline" to={`${BASE}/pengajuan`}>Kembali ke Daftar Pengajuan</Link>
+    </section></div>
+  );
 
   return (
     <div className="upage">
       <PageHeader
         crumbs={[{ label: 'Dashboard', to: BASE }, { label: 'Pengajuan Anggaran' }, { label: 'Form Pengajuan' }]}
-        title="Buat Pengajuan Anggaran Baru"
+        title={draftId ? `Lanjutkan Pengajuan ${draftId}` : "Buat Pengajuan Anggaran Baru"}
         subtitle="Lengkapi 2 bagian pengusulan anggaran kegiatan sesuai panduan RKAT Universitas Adzkia Padang."
         accent
         actions={
@@ -178,7 +213,7 @@ export default function PengajuanCreate() {
             <label className="u-label" htmlFor="periode">Periode Anggaran <small>Terkunci otomatis</small></label>
             <div className="u-iwrap">
               <CalendarDays size={17} className="ic" />
-              <input id="periode" className="u-input has-ic" readOnly value={meta.data?.period?.label||'Tidak ada periode aktif'} />
+              <input id="periode" className="u-input has-ic" readOnly value={existing?.ta || meta.data?.period?.label || 'Tidak ada periode aktif'} />
             </div>
           </div>
           <div className="u-field">
@@ -303,12 +338,12 @@ export default function PengajuanCreate() {
 
       <section className="card u-form-foot">
         <p className="u-autosave">
-          <i /> Perubahan draft otomatis tersimpan pada <b>{timeLabel} WIB</b>
+          <i /> {draftId ? 'Perubahan tersimpan ke database setelah menekan Simpan atau Ajukan.' : <>Perubahan draft otomatis tersimpan pada <b>{timeLabel} WIB</b></>}
         </p>
         <div className="u-foot-actions">
           <Link to={BASE} className="u-btn u-btn-soft"><ArrowLeft size={15} /> Kembali ke Dashboard</Link>
-          <button type="button" className="u-btn u-btn-outline" onClick={saveDraft}><Save size={15} /> Simpan sebagai Draft</button>
-          <button type="button" className="u-btn u-btn-primary" onClick={submit}><Send size={15} /> Ajukan Anggaran ke BKPU</button>
+          <button type="button" className="u-btn u-btn-outline" disabled={busy} onClick={saveDraft}><Save size={15} /> Simpan sebagai Draft</button>
+          <button type="button" className="u-btn u-btn-primary" disabled={busy} onClick={submit}><Send size={15} /> Ajukan Anggaran ke BKPU</button>
         </div>
       </section>
 
@@ -351,7 +386,7 @@ export default function PengajuanCreate() {
           </div>
           <div className="u-field">
             <label className="u-label" htmlFor="i-price">Harga satuan (Rp)</label>
-            <input id="i-price" type="number" min="0" className={`u-input ${itemErr.price ? 'invalid' : ''}`} value={itemForm.price} onChange={(e) => setItemForm({ ...itemForm, price: e.target.value })} />
+            <RupiahInput id="i-price" min="0" className={`u-input ${itemErr.price ? 'invalid' : ''}`} value={itemForm.price} onValueChange={(value) => setItemForm({ ...itemForm, price: value })} />
             {itemErr.price && <p className="u-err">{itemErr.price}</p>}
           </div>
         </div>

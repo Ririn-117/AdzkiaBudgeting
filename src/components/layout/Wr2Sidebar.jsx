@@ -1,3 +1,4 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { NavLink } from 'react-router-dom';
 import { Landmark, LogOut, User, X } from 'lucide-react';
 import { WR2_MENU } from '../../constants/wr2Menu';
@@ -7,6 +8,7 @@ import { WR2 } from '../../data/wr2Data';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function Wr2Sidebar({ open, onClose, onLogout }) {
+  const period = useActivePeriod();
   const { queue, unreadCount } = useWr2();
   const badges = { queue: queue.length, notif: unreadCount };
 
@@ -19,7 +21,7 @@ export default function Wr2Sidebar({ open, onClose, onLogout }) {
           <div><strong>E-Budgeting</strong><span>Univ. Adzkia Padang</span></div>
           <button className="sidebar-close" onClick={onClose} aria-label="Tutup menu"><X size={20} /></button>
         </div>
-        <div className="period-badge"><span>TA 2024/2025</span><em>GENAP (AKTIF)</em></div>
+        <div className="period-badge"><span>{period?.label || 'Tidak ada periode aktif'}</span></div>
         <nav className="sidebar-nav">
           {WR2_MENU.map((g) => (
             <div key={g.heading} className="nav-group">

@@ -8,6 +8,7 @@ import {
   REKENING_KAS,
   YAYASAN,
 } from '../data/yayasanData';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { formatShortDate } from '../services/unitService';
 import {
@@ -44,8 +45,11 @@ function mapYayasanNotification(n, i) {
 }
 
 export function YayasanProvider({ children }) {
-  const [pending, setPending] = useState(INITIAL_PENDING);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  const { pathname } = useLocation();
+  const [pending, setPending] = useState([]);
+  const [pendingError,setPendingError]=useState('');
+  const [pendingLoading,setPendingLoading]=useState(true);
+  const [logs, setLogs] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
@@ -68,7 +72,9 @@ export function YayasanProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    api.get('/disbursements')
+    setPendingLoading(true);
+    setPendingError('');
+    api.get('/disbursements?size=1000000')
       .then((res) => {
         if (!active || !Array.isArray(res?.disbursements)) return;
         const dbPending = res.disbursements
@@ -77,24 +83,35 @@ export function YayasanProvider({ children }) {
             id: d.code,
             ref: d.ref || d.code,
             unit: d.unit_name || 'Unit',
-            fakultas: '-',
+            fakultas: d.parent_faculty || '—',
+            faculty: d.parent_faculty || '—',
             pilar: d.yayasan_category || '-',
             kategoriPilar: d.yayasan_category || d.submission_category || '-',
             program: d.activity || 'Kegiatan RKAT',
-            pic: 'Kaprodi / PIC Unit',
-            paguTotal: Number(d.approved_amount || d.amount || 0),
+            pic: d.activity_pic || '—',
+            skWr2: d.submission_sk || '—',
+            rsk: d.ref || '—',
+            paguDisetujui: Number(d.approved || 0),
+            pencairanLalu: Number(d.paid_amount || 0),
+            pencairanLaluLabel: 'Rp '+Number(d.paid_amount || 0).toLocaleString('id-ID'),
+            sisaPagu: Math.max(0,Number(d.approved||0)-Number(d.paid_amount||0)-Number(d.amount||0)),
+            paguTotal: Number(d.approved || 0),
             nilaiDiminta: Number(d.amount || 0),
             termin: d.termin || 'Termin 1',
-            rekening: `${d.bank_name || 'BSI VA'} (${d.bank_account || '8871092831'})`,
+            rekening: `${d.bank_name || '—'} (${d.bank_account || '—'})`,
             tglMasuk: formatShortDate(d.requested_at || d.created_at),
+            date: formatShortDate(d.requested_at || d.created_at),
+            time: d.requested_at ? String(d.requested_at).replace('T',' ').slice(11,16) : '—',
+            rekeningTujuan: `${d.bank_name || '—'} (${d.bank_account || '—'})`,
             prioritas: 'Normal',
             status: 'Menunggu ACC Yayasan',
           }));
         setPending(dbPending);
       })
-      .catch(() => {});
+      .catch(e => {if(active){setPending([]);setPendingError(e.message);}})
+      .finally(()=>{if(active)setPendingLoading(false);});
     return () => { active = false; };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -215,6 +232,7 @@ export function YayasanProvider({ children }) {
     categories,
     chartData: CHART_DATA,
     pending,
+    pendingError, pendingLoading,
     logs,
     notifs,
     notifsLoading,

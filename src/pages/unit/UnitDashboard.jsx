@@ -19,7 +19,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { formatRupiah } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
-import { ALERTS, DEADLINE, PIPELINE, PROFILE } from '../../data/unitDummy';
+import { PIPELINE } from '../../data/unitDummy';
+import { unitIdentity } from '../../utils/unitIdentity';
 import { api } from '../../services/api';
 import { formatDateTimeLabel } from '../../services/unitService';
 import './unit.css';
@@ -43,7 +44,8 @@ function StatCard({ tone, label, icon: Icon, value, footIcon: FootIcon, foot, ch
 
 export default function UnitDashboard() {
   const { user } = useAuth();
-  const fullName = user?.name ?? PROFILE.fullName;
+  const identity = unitIdentity(user);
+  const fullName = identity.name;
 
   const [budget, setBudget] = useState({ pagu: 0, allocationPercent: null, diajukan: 0, disetujui: 0, dicairkan: 0, sisa: 0 });
   const [activePeriod, setActivePeriod] = useState(null);
@@ -56,7 +58,7 @@ export default function UnitDashboard() {
     api.get('/dashboard')
       .then((data) => {
         if (!data) return;
-        if (data.period) setActivePeriod(data.period);
+        setActivePeriod(data.period || null);
         if (data.budget) {
           setBudget({
             pagu: Number(data.budget.pagu ?? 0),
@@ -107,8 +109,8 @@ export default function UnitDashboard() {
 
       <section className="card hero">
         <div className="hero-chips">
-          <span className="chip"><GraduationCap size={14} /> {user?.unit_name || PROFILE.prodiLong}</span>
-          <span className="chip"><CalendarDays size={14} /> Periode Aktif: {activePeriod?.label || 'TA 2024/2025 Genap'}</span>
+          <span className="chip"><GraduationCap size={14} /> {identity.unitName}</span>
+          <span className="chip"><CalendarDays size={14} /> Periode Aktif: {activePeriod?.label || 'Tidak ada periode aktif'}</span>
         </div>
         <h1>
           Selamat Datang kembali,
@@ -119,13 +121,13 @@ export default function UnitDashboard() {
           <AlarmClock size={16} />{' '}
           {activePeriod?.submission_start_date && activePeriod?.submission_end_date
             ? `Periode Pengajuan: ${activePeriod.submission_start_date} s/d ${activePeriod.submission_end_date}`
-            : `Tenggat Pengajuan: Sisa ${DEADLINE.daysLeft} Hari (${activePeriod?.rkat_deadline || DEADLINE.date})`}
+            : `Tenggat Pengajuan: ${activePeriod?.rkat_deadline || 'Belum ditetapkan'}`}
           {activePeriod?.disbursement_start_date && activePeriod?.disbursement_end_date
             ? ` • Periode Pencairan: ${activePeriod.disbursement_start_date} s/d ${activePeriod.disbursement_end_date}`
             : ''}
         </p>
         <p className="hero-sub">
-          Kelola usulan program studi, pantau realisasi belanja, dan lengkapi laporan LPJ tepat waktu.
+          Kelola usulan unit kerja, pantau realisasi belanja, dan lengkapi laporan LPJ tepat waktu.
         </p>
       </section>
 
@@ -136,7 +138,7 @@ export default function UnitDashboard() {
           foot={
             budget.allocationPercent !== null
               ? `Alokasi ${budget.allocationPercent}% Pagu Unit • ${activePeriod?.label || 'RKAT Aktif'}`
-              : `Alokasi Resmi ${activePeriod?.label || 'RKAT 2025'}`
+              : `Alokasi Resmi ${activePeriod?.label || 'Periode belum ditetapkan'}`
           }
         />
         <StatCard
@@ -177,27 +179,7 @@ export default function UnitDashboard() {
         </div>
       </section>
 
-      <section className="card">
-        <div className="section-head">
-          <h2 className="warn-title"><BellRing size={20} /> Peringatan & Tenggat Kritis <span className="u-badge u-badge-sky" style={{ marginLeft: 8 }}>Contoh</span></h2>
-          <span className="live-dot" />
-        </div>
-        <div className="alert-list">
-          {ALERTS.map((a) => (
-            <div key={a.id} className={`alert-box alert-${a.tone}`}>
-              <strong><AlertCircle size={15} /> {a.title}</strong>
-              <p>
-                {a.before}
-                {a.highlight && <mark>{a.highlight}</mark>}
-                {a.after}
-              </p>
-              <Link to={a.to}>
-                {a.linkLabel} <ArrowRight size={14} />
-              </Link>
-            </div>
-          ))}
-        </div>
-      </section>
+      <section className="card"><div className="section-head"><h2 className="warn-title"><BellRing size={20}/> Tenggat & notifikasi</h2></div><p>Batas pengajuan: {activePeriod?.submission_end_date || activePeriod?.rkat_deadline || 'Belum ditetapkan'}</p><p>Batas LPJ: {activePeriod?.lpj_deadline || 'Belum ditetapkan'}</p><Link to="/dashboard/unit/notifikasi" className="u-link">Lihat notifikasi terbaru</Link></section>
 
       <section className="card">
         <div className="section-head">

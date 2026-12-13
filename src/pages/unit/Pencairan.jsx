@@ -1,3 +1,4 @@
+import RupiahInput from '../../components/ui/RupiahInput';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Banknote, CalendarDays, CheckCircle2, CreditCard, Download, Eye, History, Hourglass, Info, Landmark, PlusCircle, Search, Wallet } from 'lucide-react';
@@ -11,21 +12,23 @@ import { formatShortDate } from '../../services/unitService';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { Feedback, Table, Status, Field, money, sourceLabel, useFinance } from '../../components/finance/shared';
 import { BASE } from '../../data/unitData';
+import { useAuth } from '../../context/AuthContext';
+import { emptyRabItem, validRab, SubstitutionRabForm } from '../../components/finance/SubstitutionRab';
 
 const PAGE_SIZE = 5;
 const TERMINS = ['Termin 1 - Uang Muka', 'Termin 2 - Pelunasan', 'Termin Tunggal'];
-const blank = () => ({ name: '', spec: '', amount: '' });
-const initialRequest = () => ({ ref: '', termin: TERMINS[0], amount: '', title: '', reason: '', start: '', end: '', items: [blank()] });
+const initialRequest = (pic='') => ({ ref: '', termin: TERMINS[0], amount: '', title: '', reason: '', pic, start: '', end: '', items: [emptyRabItem()], document: null });
 const emptySummary = { disetujui: { amount: 0, programs: 0 }, dicairkan: { amount: 0, percent: 0 }, proses: { amount: 0 }, siap: { amount: 0 } };
 const proofUrl = path => `${API_URL.replace(/\/api$/, '')}${path}`;
 
 export default function Pencairan() {
   const toast = useToast();
+  const {user}=useAuth();
   const [params, setParams] = useSearchParams();
   const [source, setSource] = useState(params.get('sumber') === 'substitusi' ? 'substitusi' : 'pagu');
   const [reqOpen, setReqOpen] = useState(params.get('sumber') === 'substitusi');
   const [histOpen, setHistOpen] = useState(false);
-  const [req, setReq] = useState(initialRequest);
+  const [req, setReq] = useState(()=>initialRequest(user?.name||''));
   const [q, setQ] = useState(''), [status, setStatus] = useState(''), [ta, setTa] = useState(''), [filter, setFilter] = useState(''), [page, setPage] = useState(1);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const list = useFinance('/disbursements?size=10000');
@@ -37,7 +40,7 @@ export default function Pencairan() {
   const available = Number(substitution.data?.available || 0);
   const selected = subs.find(r => String(r.id) === req.ref);
   const used = rows.filter(r => r.submission_id === Number(req.ref) && r.status !== 'ditolak').reduce((a, r) => a + Number(r.amount), 0);
-  const total = req.items.reduce((a, r) => a + Number(r.amount || 0), 0);
+  const rabValid = validRab(req.items,available);
   const periods = [...new Set(rows.map(r => r.period_label).filter(Boolean))];
   const filtered = rows.filter(r => `${r.code} ${r.activity} ${r.ref}`.toLowerCase().includes(q.toLowerCase()) && (!status || status === r.status) && (!ta || ta === r.period_label) && (!filter || filter === r.funding_source));
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -60,13 +63,20 @@ export default function Pencairan() {
     setBusy(true); setMessage('');
     try {
       if (source === 'substitusi') {
-        await api.post('/finance/substitusi', { title: req.title, reason: req.reason, start_date: req.start, end_date: req.end, items: req.items });
+        if(!rabValid||!req.pic.trim()||!req.title.trim()||!req.reason.trim()||!substitution.data?.period) throw new Error('Lengkapi informasi kebutuhan dan RAB sesuai saldo tersedia.');
+        const payload={title:req.title,reason:req.reason,pic:req.pic,start_date:req.start,end_date:req.end,items:req.items};
+        if(req.document){
+          const form=new FormData();
+          for(const [key,value] of Object.entries(payload)) form.append(key,key==='items'?JSON.stringify(value):value);
+          form.append('document',req.document);
+          await api.post('/finance/substitusi',form);
+        } else await api.post('/finance/substitusi',payload);
       } else {
         if (!selected || Number(req.amount) <= 0 || Number(req.amount) > selected.total_amount - used) throw new Error('Pilih kegiatan dan isi nominal sesuai sisa RAB.');
         await api.post('/disbursements', { submission_id: Number(req.ref), termin: req.termin, amount: Number(req.amount), funding_source: 'pagu' });
       }
       toast.push('Pengajuan pencairan berhasil disimpan ke database.');
-      setReqOpen(false); setParams({}); setReq(initialRequest());
+      setReqOpen(false); setParams({}); setReq(initialRequest(user?.name||''));
       list.reload(); substitution.reload();
     } catch (err) { setMessage(err.message); }
     finally { setBusy(false); }
@@ -104,10 +114,10 @@ export default function Pencairan() {
       <div className="u-tfoot-bar"><span>Menampilkan <b>{filtered.length?1+(current-1)*PAGE_SIZE:0}-{Math.min(current*PAGE_SIZE,filtered.length)}</b> transaksi pencairan</span><Pagination page={current} pageCount={pageCount} onChange={setPage}/></div>
     </section>
     <div className="u-note"><Info size={20}/><div><strong>Ketentuan Pengajuan Termin Pencairan Dana</strong><p>Alur pencairan pagu: Unit mengajukan → verifikasi BKPU → ACC Yayasan sesuai kategori → ACC akhir Bendahara Kampus → dana cair. Termin 2 dapat diajukan setelah realisasi per item dan bukti Termin 1 dikirim. Pencairan substitusi memerlukan persetujuan BKPU sebelum Bendahara.</p></div></div>
-    <Modal open={reqOpen} wide={source==='substitusi'} title="Ajukan Pencairan Baru" onClose={close} footer={<><button type="button" className="u-btn u-btn-outline" disabled={busy} onClick={close}>Batal</button><button type="submit" form="request-disbursement" className="u-btn u-btn-primary" disabled={busy || (source==='substitusi' && (!substitution.data?.period || total<=0 || total>available))}><Banknote size={15}/> {busy?'Mengirim...':source==='substitusi'?'Ajukan ke BKPU':'Kirim Pengajuan'}</button></>}>
-      <form id="request-disbursement" onSubmit={submitRequest}>
+    <Modal open={reqOpen} wide={source==='substitusi'} maxWidth={source==='substitusi'?900:undefined} title="Ajukan Pencairan Baru" onClose={close} footer={<><button type="button" className="u-btn u-btn-outline" disabled={busy} onClick={close}>Batal</button><button type="submit" form="request-disbursement" className="u-btn u-btn-primary" disabled={busy || (source==='substitusi' && (!substitution.data?.period || !rabValid || !req.pic.trim() || substitution.loading || !!substitution.error))}><Banknote size={15}/> {busy?'Mengirim...':source==='substitusi'?'Ajukan ke BKPU':'Kirim Pengajuan'}</button></>}>
+      <form id="request-disbursement" onSubmit={submitRequest} style={source==='substitusi'?{display:'grid',gap:'0.8rem'}:undefined}>
         <Field label="Sumber Anggaran"><select className="u-select" value={source} onChange={changeSource}><option value="pagu">Pagu Alokasi Unit</option><option value="substitusi">Substitusi</option></select></Field>
-        {source==='pagu'?<><Feedback {...approved}/><Field label="Kegiatan yang disetujui"><select className="u-select" required value={req.ref} onChange={e=>setReq(old=>({...old,ref:e.target.value,amount:''}))}><option value="">Pilih kegiatan</option>{subs.map(s=><option key={s.id} value={s.id}>{s.code} - {s.title}</option>)}</select></Field>{selected&&<p className="u-hint">Sisa anggaran kegiatan: {money(selected.total_amount-used)}</p>}<Field label="Termin"><select className="u-select" value={req.termin} onChange={field('termin')}>{TERMINS.map(t=><option key={t}>{t}</option>)}</select></Field><Field label="Nominal pencairan (Rp)"><input className="u-input" type="number" min="1" step="1" required value={req.amount} onChange={field('amount')}/></Field></>:<><Feedback {...substitution}/><p className="u-hint">Saldo tersedia: {money(available)} · {substitution.data?.period?.label||'Tidak ada periode aktif'}</p><Field label="Nama kebutuhan baru"><input className="u-input" required maxLength="500" value={req.title} onChange={field('title')}/></Field><Field label="Alasan penggunaan substitusi"><textarea className="u-input" required value={req.reason} onChange={field('reason')}/></Field><div className="u-grid-2"><Field label="Tanggal mulai"><input className="u-input" required type="date" min={substitution.data?.period?.start_date} max={substitution.data?.period?.end_date} value={req.start} onChange={field('start')}/></Field><Field label="Tanggal selesai"><input className="u-input" required type="date" min={req.start||substitution.data?.period?.start_date} max={substitution.data?.period?.end_date} value={req.end} onChange={field('end')}/></Field></div><Table headers={['Nama Item','Spesifikasi Detail','Nominal (Rp)','Aksi']}>{req.items.map((i,n)=><tr key={n}>{['name','spec','amount'].map(k=><td key={k}><input className="u-input" aria-label={`${k} item ${n+1}`} required={k!=='spec'} type={k==='amount'?'number':'text'} min={k==='amount'?1:undefined} step={k==='amount'?1:undefined} value={i[k]} onChange={e=>setReq(old=>({...old,items:old.items.map((v,j)=>j===n?{...v,[k]:e.target.value}:v)}))}/></td>)}<td><button className="u-btn u-btn-outline u-btn-sm" type="button" disabled={req.items.length===1} onClick={()=>setReq(old=>({...old,items:old.items.filter((_,j)=>j!==n)}))}>Hapus</button></td></tr>)}</Table><div className="u-actions"><button className="u-btn u-btn-outline" type="button" onClick={()=>setReq(old=>({...old,items:[...old.items,blank()]}))}>Tambah Item</button><b>Total: {money(total)}</b></div></>}
+        {source==='pagu'?<><Feedback {...approved}/><Field label="Kegiatan yang disetujui"><select className="u-select" required value={req.ref} onChange={e=>setReq(old=>({...old,ref:e.target.value,amount:''}))}><option value="">Pilih kegiatan</option>{subs.map(s=><option key={s.id} value={s.id}>{s.code} - {s.title}</option>)}</select></Field>{selected&&<p className="u-hint">Sisa anggaran kegiatan: {money(selected.total_amount-used)}</p>}<Field label="Termin"><select className="u-select" value={req.termin} onChange={field('termin')}>{TERMINS.map(t=><option key={t}>{t}</option>)}</select></Field><Field label="Nominal pencairan (Rp)"><RupiahInput className="u-input" min="1" step="1" required value={req.amount} onValueChange={value=>setReq(old=>({...old,amount:value}))}/></Field></>:<><Feedback {...substitution}/><p className="u-hint">Saldo tersedia: {money(available)} · {substitution.data?.period?.label||'Tidak ada periode aktif'}</p><Field label="Nama kebutuhan baru"><input className="u-input" required maxLength="500" value={req.title} onChange={field('title')}/></Field><Field label="Alasan penggunaan substitusi"><textarea className="u-input" required rows={3} value={req.reason} onChange={field('reason')}/></Field><Field label="Penanggung jawab (PIC) *"><input className="u-input" required maxLength={255} value={req.pic} onChange={field('pic')}/></Field><div className="u-grid-2"><Field label="Tanggal mulai"><input className="u-input" required type="date" min={substitution.data?.period?.start_date} max={substitution.data?.period?.end_date} value={req.start} onChange={field('start')}/></Field><Field label="Tanggal selesai"><input className="u-input" required type="date" min={req.start||substitution.data?.period?.start_date} max={substitution.data?.period?.end_date} value={req.end} onChange={field('end')}/></Field></div><SubstitutionRabForm items={req.items} onChange={items=>setReq(old=>({...old,items}))} available={available} disabled={busy}/><Field label="Dokumen pendukung (opsional, PDF maks. 10 MB)"><input className="u-input" type="file" id="substitution-document" accept="application/pdf,.pdf" onChange={e=>{const file=e.target.files?.[0]||null;if(file&&(!/\.pdf$/i.test(file.name)||file.size>10*1024*1024)){e.target.value='';setMessage('Dokumen pendukung harus PDF maksimal 10 MB.');setReq(old=>({...old,document:null}));return;}setMessage('');setReq(old=>({...old,document:file}));}}/>{req.document&&<div style={{display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}><small style={{overflowWrap:'anywhere'}}>{req.document.name}</small><button type="button" className="u-btn u-btn-sm u-btn-outline" disabled={busy} onClick={()=>{setReq(old=>({...old,document:null}));const fileInput=document.getElementById('substitution-document');if(fileInput)fileInput.value='';}}>Hapus lampiran</button></div>}</Field></>}
         {message&&<p className="u-err" role="alert">{message}</p>}
       </form>
     </Modal>

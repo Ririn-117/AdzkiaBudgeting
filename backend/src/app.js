@@ -12,6 +12,7 @@ import importsRoutes from './routes/imports.routes.js';
 import disbursementsRoutes from './routes/disbursements.routes.js';
 import lpjsRoutes from './routes/lpjs.routes.js';
 import dashboardRoutes from './routes/dashboard.routes.js';
+import reportsRoutes from './routes/reports.routes.js';
 import notificationsRoutes from './routes/notifications.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api/lpjs', lpjsRoutes);
   app.use('/api/finance', financeRoutes);
   app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/reports', reportsRoutes);
   app.use('/api/notifications', notificationsRoutes);
   app.use('/api/admin', adminRoutes);
 

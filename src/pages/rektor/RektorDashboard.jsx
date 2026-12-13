@@ -1,3 +1,5 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -9,9 +11,7 @@ import { formatRupiah, formatRupiahCompact } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
 import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
-import {
-  EWS, FLOW, KPI, PERIOD, PILLARS, REKTOR_BASE, REKTOR_PROFILE,
-} from '../../data/rektorData';
+
 import PageHeader from '../../components/ui/PageHeader';
 import SummaryCard from '../../components/ui/SummaryCard';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -19,32 +19,23 @@ import { useToast } from '../../components/ui/Toast';
 import { DonutChart, Legend, ReadOnlyTag } from '../../components/rektor/RektorParts';
 import { api } from '../../services/api';
 
+import { REKTOR_BASE } from '../../data/rektorData';
 const EWS_ICON = { warn: AlarmClock, danger: Receipt, success: CheckCircle2 };
 const pct = (n) => Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 
 export default function RektorDashboard() {
   const { user } = useAuth();
   const toast = useToast();
-  const name = user?.name && user.name !== 'Rektor' ? user.name : REKTOR_PROFILE.name;
-  const [dashData, setDashData] = useState(null);
-  const [dashError, setDashError] = useState('');
-
-  const loadDashboard = () => {
-    api.get('/dashboard')
-      .then((res) => {
-        setDashData(res || null);
-        setDashError('');
-      })
-      .catch((err) => {
-        setDashError(err?.message || 'Gagal memuat ringkasan dashboard Rektor.');
-      });
-  };
-
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
-  const stats = dashData?.stats;
+  const name = user?.name || 'Rektor';
+  const live=useOriginalReport();
+  const r=live.report, active=(live.data?.periods||[]).find(p=>p.status==='aktif');
+  const PERIOD={ta:'Semua periode',semester:''};
+  const dashData={stats:{totalPagu:r.stats.pagu,totalDiajukan:r.stats.requested,totalDisetujui:r.stats.approved,totalDicairkan:r.stats.paid,totalRealisasiLpj:r.stats.real,serapanPersen:ratio(r.stats.paid,r.stats.pagu)},unitSummary:r.units.map(u=>({id:u.id,name:u.name,code:u.code,pagu_allocated:u.pagu,disetujui:u.approved}))};
+  const stats=dashData.stats, dashError=live.error,loadDashboard=live.reload;
+  const KPI={usulanProgram:r.subs.length};
+  const PILLARS=segments(r.ledger.filter(s=>s.approved>0),'category','approved');
+  const FLOW=[['Usulan RKAT',r.stats.requested,'navy'],['Disetujui WR II',r.stats.approved,'slate'],['Dana cair',r.stats.paid,'maroon'],['LPJ final sah',r.stats.real,'green']].map(([label,n,tone],i)=>({key:i,label,text:money(n),percent:ratio(n,Math.max(1,r.stats.requested,r.stats.approved,r.stats.paid,r.stats.real)),tone}));
+  const EWS=r.ledger.filter(s=>s.paid>0&&s.lpjStatus!=='Final disahkan').map(s=>({id:s.id,tone:'warn',tag:'LPJ belum final',unit:s.unit_name,title:s.title,text:'Dana cair '+money(s.paid)+' • LPJ final belum disahkan',to:'/dashboard/rektor/laporan-lpj',action:'Tinjau LPJ'}));
   const totalPagu = stats ? Number(stats.totalPagu || 0) : 0;
   const totalDiajukan = stats ? Number(stats.totalDiajukan || 0) : 0;
   const totalDisetujui = stats ? Number(stats.totalDisetujui || 0) : 0;
@@ -98,7 +89,7 @@ export default function RektorDashboard() {
   };
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <PageHeader
         crumbs={[{ label: 'Pengawasan' }, { label: 'Dashboard Eksekutif' }]}
         title="Dashboard Eksekutif"
@@ -118,7 +109,7 @@ export default function RektorDashboard() {
         <div>
           <div className="hero-chips" style={{ marginBottom: '0.9rem' }}>
             <span className="chip"><CalendarDays size={14} /> {dashData?.period?.name || `${PERIOD.ta} ${PERIOD.semester}`}</span>
-            <span className="chip"><ShieldCheck size={14} /> Sinkronisasi API SIMKEU & Database</span>
+            <span className="chip"><ShieldCheck size={14} /> Data transaksi sistem</span>
           </div>
           <h1>Selamat Datang,<br /><span>{name}</span></h1>
           <div className="rk-hero-actions">
@@ -152,7 +143,7 @@ export default function RektorDashboard() {
             <div>
               <h2 className="u-h2" style={{ marginBottom: 0 }}><TrendingUp size={18} /> Progresi Arus Finansial Institusi</h2>
             </div>
-            <span className="u-badge u-badge-sky">Contoh</span>
+            <span className="u-badge u-badge-sky">Data sistem</span>
           </div>
           <div className="rk-flow">
             {FLOW.map((f) => (
@@ -167,14 +158,14 @@ export default function RektorDashboard() {
         <div className="card">
           <div className="rk-sec-title">
             <div>
-              <h2 className="u-h2" style={{ marginBottom: 0 }}><Workflow size={18} /> Distribusi Anggaran Pilar Renstra</h2>
-              <p>Alokasi proporsional pagu SK per rumpun strategis</p>
+              <h2 className="u-h2" style={{ marginBottom: 0 }}><Workflow size={18} /> Distribusi Anggaran per Kategori</h2>
+              <p>Alokasi proporsional pagu SK per kategori kegiatan</p>
             </div>
-            <span className="u-badge u-badge-sky">Contoh</span>
+            <span className="u-badge u-badge-sky">Data sistem</span>
           </div>
           <div className="rk-donut-wrap">
             <DonutChart
-              label={String(KPI.usulanProgram)}
+              label={String(r.ledger.filter(s=>s.approved>0).length)}
               sub="Program"
               segments={PILLARS.map((p) => ({ key: p.key, percent: p.percent, color: p.color }))}
             />
@@ -185,7 +176,7 @@ export default function RektorDashboard() {
                 label: (
                   <span className="rk-pillar">
                     <span>{p.label} • {String(p.percent).replace('.', ',')}%</span>
-                    <small>Pagu: {formatRupiah(p.pagu)} • {p.proker} Proker</small>
+                    <small>Disetujui: {formatRupiah(p.pagu)} • {p.proker} Proker</small>
                   </span>
                 ),
               }))}
@@ -248,10 +239,10 @@ export default function RektorDashboard() {
           <div>
             <h2 className="u-h2" style={{ marginBottom: 0 }}><BellRing size={18} /> Early Warning System (EWS)</h2>
           </div>
-          <span className="u-badge u-badge-sky">Contoh</span>
+          <span className="u-badge u-badge-sky">Data sistem</span>
         </div>
         <div className="rk-ews">
-          {EWS.map((e) => {
+          {!EWS.length && <p className="u-hint">Tidak ada kegiatan dengan dana cair dan LPJ final belum disahkan.</p>}{EWS.map((e) => {
             const Icon = EWS_ICON[e.tone];
             return (
               <article key={e.id} className={`rk-ews-item ${e.tone}`}>
@@ -269,7 +260,7 @@ export default function RektorDashboard() {
             );
           })}
         </div>
-        <p className="rk-ews-foot"><ScrollText size={13} style={{ verticalAlign: '-2px' }} /> Sistem Pelaporan Terintegrasi SIMKEU v4.2 Adzkia • Mode Pengawasan Eksekutif</p>
+        <p className="rk-ews-foot"><ScrollText size={13} style={{ verticalAlign: '-2px' }} /> Sistem Pelaporan Adzkia • Mode Pengawasan Eksekutif</p>
       </section>
 
       <p className="rk-count-line"><Link to={`${REKTOR_BASE}/monitoring-anggaran`} className="u-link">Buka Monitoring Anggaran multidimensi <ArrowRight size={13} style={{ verticalAlign: '-2px' }} /></Link></p>

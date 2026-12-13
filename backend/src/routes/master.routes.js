@@ -242,12 +242,8 @@ router.post('/periods', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res
       INSERT INTO period_unit_allocations (period_id, unit_id, percentage, amount)
       VALUES (?, ?, ?, ?)
     `);
-    const updUnitPagu = tx.prepare('UPDATE units SET pagu_allocated = ? WHERE id = ?');
     for (const u of calc.unitList) {
       insUnitAlloc.run(periodId, u.unit_id, u.percentage, u.amount);
-      if (normalizedStatus === 'aktif') {
-        updUnitPagu.run(u.amount, u.unit_id);
-      }
     }
   });
 
@@ -373,13 +369,6 @@ router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, 
       }
     }
 
-    if (normalizedStatus === 'aktif') {
-      const activeAllocs = tx.prepare('SELECT unit_id, amount FROM period_unit_allocations WHERE period_id = ?').all(existing.id);
-      const updUnitPagu = tx.prepare('UPDATE units SET pagu_allocated = ? WHERE id = ?');
-      for (const a of activeAllocs) {
-        updUnitPagu.run(a.amount, a.unit_id);
-      }
-    }
   });
 
   logAudit({

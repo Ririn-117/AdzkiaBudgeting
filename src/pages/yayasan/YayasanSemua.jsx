@@ -1,3 +1,6 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
+import { DonutChart } from '../../components/rektor/RektorParts';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -26,162 +29,6 @@ import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { useToast } from '../../components/ui/Toast';
 import { BASE } from '../../data/yayasanData';
 
-const MOCK_SEMUA_PERMINTAAN = [
-  {
-    id: 'YYS-CAIR-2025-014',
-    tgl: '16 Feb 2025',
-    unit: 'PGMI FTK',
-    pic: 'Dr. Fauzan, M.Pd.',
-    picId: 'NIDN: 10129038',
-    kegiatan: 'Workshop Pembuatan Modul Digital & Asesmen Autentik Berbasis AI',
-    kegiatanShort: 'Workshop Pembuatan...',
-    skRef: 'SK WR2/04/II/2025',
-    mak: '5.2.1.08',
-    kategori: 'Pendidikan & Dev',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'purple',
-    nominal: 25000000,
-    terminInfo: 'Termin 1 (100%)',
-    realisasiKasir: 'Menunggu Putusan',
-    realisasiStatus: 'pending',
-    statusAlur: 'MENUNGGU OTORISASI',
-    statusTone: 'red',
-    actions: ['eye', 'decide'],
-  },
-  {
-    id: 'YYS-CAIR-2025-015',
-    tgl: '16 Feb 2025',
-    unit: 'Teknik Informatika',
-    pic: 'Rahmat Hidayat, M.Kom',
-    picId: 'NIDN: 10240985',
-    kegiatan: 'Upgrade Server Lab Jaringan & Cloud Computing',
-    kegiatanShort: 'Upgrade Server...',
-    skRef: 'SK WR2/06/II/2025',
-    mak: '5.3.2.01',
-    kategori: 'Pendidikan & Dev',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'purple',
-    nominal: 58000000,
-    terminInfo: 'Investasi Aset',
-    realisasiKasir: 'Menunggu Putusan',
-    realisasiStatus: 'pending',
-    statusAlur: 'MENUNGGU OTORISASI',
-    statusTone: 'red',
-    actions: ['eye', 'decide'],
-  },
-  {
-    id: 'YYS-CAIR-2025-013',
-    tgl: '14 Feb 2025',
-    unit: 'BAAK Rektorat',
-    pic: 'Hj. Nurul Indah, S.Sos',
-    picId: 'NIP: 19820311',
-    kegiatan: 'Pelaksanaan Wisuda Sarjana & Diploma Periode I',
-    kegiatanShort: 'Pelaksanaan Wisuda',
-    skRef: 'SK Rektor/12/I/2025',
-    mak: '5.1.2.04',
-    kategori: 'Sekretariat/BSDM',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'blue',
-    nominal: 18200000,
-    terminInfo: 'Lengkap SPJ',
-    realisasiKasir: 'Rp 18.200.000',
-    trxRef: 'BSI #TRX-0921',
-    realisasiStatus: 'done',
-    statusAlur: 'TELAH DICAIRKAN',
-    statusTone: 'green',
-    actions: ['doc', 'download'],
-  },
-  {
-    id: 'YYS-CAIR-2025-012',
-    tgl: '12 Feb 2025',
-    unit: 'Lembaga Mutu (LPM)',
-    pic: 'Dr. Ir. Hendri, M.T.',
-    picId: 'NIDN: 10041172',
-    kegiatan: 'Audit Mutu Internal & Akreditasi Program Studi',
-    kegiatanShort: 'Audit Mutu Internal...',
-    skRef: 'SK WR1/02/I/2025',
-    mak: '5.1.4.02',
-    kategori: 'Sekretariat/BSDM',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'blue',
-    nominal: 22000000,
-    terminInfo: 'Biaya Honor Asesor',
-    realisasiKasir: 'Rp 22.000.000',
-    trxRef: 'BSI #TRX-9884',
-    realisasiStatus: 'done',
-    statusAlur: 'TELAH DICAIRKAN',
-    statusTone: 'green',
-    actions: ['doc', 'download'],
-  },
-  {
-    id: 'YYS-CAIR-2025-011',
-    tgl: '10 Feb 2025',
-    unit: 'FEBI Manajemen',
-    pic: 'Yulia Citra, S.E., M.Si.',
-    picId: 'NIDN: 10180290',
-    kegiatan: 'Benchmarking Kurikulum MBKM & Inkubator Bisnis Syariah',
-    kegiatanShort: 'Benchmarking...',
-    skRef: 'SK Dekan/09/I/2025',
-    mak: '5.2.2.14',
-    kategori: 'Pendidikan & Dev',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'purple',
-    nominal: 32500000,
-    terminInfo: 'Transportasi & Akomodasi',
-    realisasiKasir: 'Rp 32.500.000',
-    trxRef: 'BSI #TRX-9850',
-    realisasiStatus: 'done',
-    statusAlur: 'TELAH DICAIRKAN',
-    statusTone: 'green',
-    actions: ['doc', 'download'],
-  },
-  {
-    id: 'YYS-CAIR-2025-008',
-    tgl: '05 Feb 2025',
-    unit: 'Tim Tanggap Bencana',
-    pic: 'Ust. Salman, S.Pd.I',
-    picId: 'Unit Sosial & Dakwah',
-    kegiatan: 'Pengadaan Logistik & Dapur Umum Tanggap Bencana Pasaman',
-    kegiatanShort: 'Pengadaan Logistik &...',
-    skRef: 'Disposisi Ketua Yayasan',
-    mak: 'Dana Kebajikan',
-    kategori: 'Sosial & Ummat',
-    kategoriDotColor: '#f59e0b',
-    kategoriColor: 'orange',
-    nominal: 15000000,
-    terminInfo: 'Pencairan Tanggap Darurat',
-    realisasiKasir: 'Rp 15.000.000',
-    trxRef: 'BSI #TRX-9702',
-    realisasiStatus: 'done',
-    statusAlur: 'TELAH DICAIRKAN',
-    statusTone: 'green',
-    actions: ['doc', 'download'],
-  },
-  {
-    id: 'YYS-CAIR-2025-005',
-    tgl: '28 Jan 2025',
-    unit: 'Biro Sarpras',
-    pic: 'Eko Prasetyo, S.T.',
-    picId: 'NIP: 19851020',
-    kegiatan: 'Renovasi Ruang Rapat Pimpinan Gedung Rektorat Sayap Timur',
-    kegiatanShort: 'Renovasi Ruang Tak...',
-    skRef: 'Alasan: Di Luar RKAT Disetujui',
-    mak: 'Disetujui',
-    isAlertMak: true,
-    kategori: 'Sekretariat/BSDM',
-    kategoriDotColor: '#3b82f6',
-    kategoriColor: 'blue',
-    nominal: 24000000,
-    terminInfo: 'Ditolak Yayasan',
-    realisasiKasir: 'Rp 0',
-    trxRef: 'Tidak Dicairkan',
-    realisasiStatus: 'rejected',
-    statusAlur: 'DITOLAK OTORISATOR',
-    statusTone: 'pink',
-    actions: ['info'],
-  },
-];
-
 export default function YayasanSemua() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -190,8 +37,12 @@ export default function YayasanSemua() {
   const [q, setQ] = useState('');
   const [kategoriFilter, setKategoriFilter] = useState('');
   const [waktuFilter, setWaktuFilter] = useState('');
+  const [currentPage,setCurrentPage]=useState(1),[pageSize,setPageSize]=useState(20);
 
-  const filtered = MOCK_SEMUA_PERMINTAAN.filter((row) => {
+  const live=useOriginalReport(waktuFilter||ALL),r=live.report;
+  const PERMINTAAN=r.disb.map(d=>({id:d.code,tgl:date(d.requested_at),unit:d.sub.unit_name||'—',pic:d.sub.pic||'—',kegiatan:d.sub.title||'—',skRef:d.sub.sk_number||'—',mak:'—',kategori:d.yayasan_category||d.sub.category||'—',kategoriColor:'blue',nominal:Number(d.amount)||0,terminInfo:d.termin||'—',realisasiKasir:d.status==='cair'?money(d.amount):d.status==='ditolak'?'Rp 0':'Belum cair',trxRef:d.sp2d_number||d.receipt_no||'—',realisasiStatus:d.status==='cair'?'success':d.status==='ditolak'?'rejected':'pending',statusAlur:({cair:'TELAH DICAIRKAN',menunggu_yayasan:'MENUNGGU OTORISASI',menunggu_bendahara:'ANTREAN TRANSFER',proses:'ANTREAN TRANSFER',ditolak:'DITOLAK',menunggu_bkpu:'MENUNGGU BKPU'})[d.status]||d.status,statusTone:d.status==='cair'?'green':d.status==='ditolak'?'pink':'blue',actions:d.status==='menunggu_yayasan'?['eye','decide']:[],raw:d}));
+  const counts=[PERMINTAAN,...['MENUNGGU','ANTREAN','TELAH DICAIRKAN','DITOLAK'].map(t=>PERMINTAAN.filter(x=>x.statusAlur.includes(t)))];
+  const filtered = PERMINTAAN.filter((row) => {
     if (tab === 'menunggu' && !row.statusAlur.includes('MENUNGGU')) return false;
     if (tab === 'transfer' && !row.statusAlur.includes('ANTREAN')) return false;
     if (tab === 'cair' && !row.statusAlur.includes('TELAH DICAIRKAN')) return false;
@@ -211,6 +62,7 @@ export default function YayasanSemua() {
     return true;
   });
 
+  const pageCount=Math.max(1,Math.ceil(filtered.length/pageSize)), page=Math.min(currentPage,pageCount);
   const handleReset = () => {
     setQ('');
     setKategoriFilter('');
@@ -265,11 +117,11 @@ export default function YayasanSemua() {
   };
 
   const handleCetakLedger = () => {
-    toast.push('Mempersiapkan Ledger Buku Kas Utama BSI Yayasan untuk dicetak...');
+    handleExportPdf();
   };
 
   return (
-    <div className="yys-page">
+    <div className="yys-page"><ReportFeedback state={live}/>
       <div className="yys-header-area">
         <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <span>Persetujuan Pencairan</span>
@@ -324,7 +176,7 @@ export default function YayasanSemua() {
                   BUKU KAS UTAMA
                 </span>
                 <strong style={{ fontSize: '0.76rem', color: '#0f172a' }}>
-                  BSI Yayasan (No. *8829)
+                  Data pencairan sistem
                 </strong>
               </div>
             </div>
@@ -350,16 +202,16 @@ export default function YayasanSemua() {
           </div>
           <div>
             <div className="yys-kpi-value" style={{ margin: '0.2rem 0' }}>
-              <span className="num-large" style={{ color: '#0f172a' }}>22</span>
+              <span className="num-large" style={{ color: '#0f172a' }}>{counts[0].length}</span>
               <span className="unit-text">Permintaan</span>
             </div>
             <strong style={{ fontSize: '0.85rem', color: '#991b1b', display: 'block' }}>
-              Rp 1.407.500.000
+              {formatRupiah(sum(counts[0],'nominal'))}
             </strong>
           </div>
           <div className="yys-kpi-sub" style={{ marginTop: '0.4rem', borderTop: '1px dashed #e2e8f0', paddingTop: '0.35rem' }}>
             <span style={{ color: '#64748b' }}>Tingkat Realisasi</span>
-            <strong style={{ color: '#0f172a' }}>87.7%</strong>
+            <strong style={{ color: '#0f172a' }}>{ratio(r.stats.paid,sum(counts[0],'nominal'))}%</strong>
           </div>
         </div>
 
@@ -372,16 +224,16 @@ export default function YayasanSemua() {
           </div>
           <div>
             <div className="yys-kpi-value" style={{ margin: '0.2rem 0' }}>
-              <span className="num-large" style={{ color: '#0f172a' }}>3</span>
+              <span className="num-large" style={{ color: '#0f172a' }}>{counts[1].length}</span>
               <span className="unit-text">Pengajuan</span>
             </div>
             <strong style={{ fontSize: '0.85rem', color: '#0f172a', display: 'block' }}>
-              Rp 110.000.000
+              {formatRupiah(sum(counts[1],'nominal'))}
             </strong>
           </div>
           <div className="yys-kpi-sub" style={{ marginTop: '0.4rem', borderTop: '1px dashed #e2e8f0', paddingTop: '0.35rem' }}>
             <span style={{ color: '#b91c1c', fontWeight: 600 }}>● Prioritas Segera</span>
-            <span style={{ color: '#64748b' }}>3 Berkas</span>
+            <span style={{ color: '#64748b' }}>{counts[1].length} Berkas</span>
           </div>
         </div>
 
@@ -394,11 +246,11 @@ export default function YayasanSemua() {
           </div>
           <div>
             <div className="yys-kpi-value" style={{ margin: '0.2rem 0' }}>
-              <span className="num-large" style={{ color: '#0f172a' }}>2</span>
+              <span className="num-large" style={{ color: '#0f172a' }}>{counts[2].length}</span>
               <span className="unit-text">Disetujui</span>
             </div>
             <strong style={{ fontSize: '0.85rem', color: '#0f172a', display: 'block' }}>
-              Rp 45.000.000
+              {formatRupiah(sum(counts[2],'nominal'))}
             </strong>
           </div>
           <div className="yys-kpi-sub" style={{ marginTop: '0.4rem', borderTop: '1px dashed #e2e8f0', paddingTop: '0.35rem' }}>
@@ -416,16 +268,16 @@ export default function YayasanSemua() {
           </div>
           <div>
             <div className="yys-kpi-value" style={{ margin: '0.2rem 0' }}>
-              <span className="num-large" style={{ color: '#0f172a' }}>16</span>
+              <span className="num-large" style={{ color: '#0f172a' }}>{counts[3].length}</span>
               <span className="unit-text">SP2D Sukses</span>
             </div>
             <strong style={{ fontSize: '0.85rem', color: '#15803d', display: 'block' }}>
-              Rp 1.235.000.000
+              {formatRupiah(sum(counts[3],'nominal'))}
             </strong>
           </div>
           <div className="yys-kpi-sub" style={{ marginTop: '0.4rem', borderTop: '1px dashed #e2e8f0', paddingTop: '0.35rem' }}>
-            <span style={{ color: '#15803d' }}>Terverifikasi Bank</span>
-            <strong style={{ color: '#0f172a' }}>100% Kliring</strong>
+            <span style={{ color: '#15803d' }}>Tercatat pada sistem</span>
+            <strong style={{ color: '#0f172a' }}>Status cair</strong>
           </div>
         </div>
 
@@ -438,16 +290,16 @@ export default function YayasanSemua() {
           </div>
           <div>
             <div className="yys-kpi-value" style={{ margin: '0.2rem 0' }}>
-              <span className="num-large" style={{ color: '#0f172a' }}>1</span>
+              <span className="num-large" style={{ color: '#0f172a' }}>{counts[4].length}</span>
               <span className="unit-text">Pengajuan</span>
             </div>
             <strong style={{ fontSize: '0.85rem', color: '#b91c1c', display: 'block' }}>
-              Rp 17.500.000
+              {formatRupiah(sum(counts[4],'nominal'))}
             </strong>
           </div>
           <div className="yys-kpi-sub" style={{ marginTop: '0.4rem', borderTop: '1px dashed #e2e8f0', paddingTop: '0.35rem' }}>
             <span style={{ color: '#b91c1c' }}>Ketidaksesuaian</span>
-            <span style={{ color: '#b91c1c', fontWeight: 600 }}>Di Luar RKAT</span>
+            <span style={{ color: '#b91c1c', fontWeight: 600 }}>Keputusan penolakan</span>
           </div>
         </div>
       </div>
@@ -460,35 +312,35 @@ export default function YayasanSemua() {
               className={`yys-tab-btn ${tab === 'all' ? 'active' : ''}`}
               onClick={() => setTab('all')}
             >
-              Semua Permintaan <span className="yys-tab-badge">22</span>
+              Semua Permintaan <span className="yys-tab-badge">{counts[0].length}</span>
             </button>
             <button
               type="button"
               className={`yys-tab-btn ${tab === 'menunggu' ? 'active' : ''}`}
               onClick={() => setTab('menunggu')}
             >
-              Menunggu Otorisasi <span className="yys-tab-badge">3</span>
+              Menunggu Otorisasi <span className="yys-tab-badge">{counts[1].length}</span>
             </button>
             <button
               type="button"
               className={`yys-tab-btn ${tab === 'transfer' ? 'active' : ''}`}
               onClick={() => setTab('transfer')}
             >
-              Disetujui Siap Transfer <span className="yys-tab-badge">2</span>
+              Disetujui Siap Transfer <span className="yys-tab-badge">{counts[2].length}</span>
             </button>
             <button
               type="button"
               className={`yys-tab-btn ${tab === 'cair' ? 'active' : ''}`}
               onClick={() => setTab('cair')}
             >
-              Telah Dicairkan <span className="yys-tab-badge">16</span>
+              Telah Dicairkan <span className="yys-tab-badge">{counts[3].length}</span>
             </button>
             <button
               type="button"
               className={`yys-tab-btn ${tab === 'tolak' ? 'active' : ''}`}
               onClick={() => setTab('tolak')}
             >
-              Ditolak <span className="yys-tab-badge">1</span>
+              Ditolak <span className="yys-tab-badge">{counts[4].length}</span>
             </button>
           </div>
 
@@ -529,9 +381,7 @@ export default function YayasanSemua() {
               onChange={(e) => setKategoriFilter(e.target.value)}
             >
               <option value="">Semua Kategori Yayasan</option>
-              <option value="Pendidikan & Dev">Pendidikan &amp; Dev</option>
-              <option value="Sekretariat/BSDM">Sekretariat/BSDM</option>
-              <option value="Sosial & Ummat">Sosial &amp; Ummat</option>
+              {[...new Set(PERMINTAAN.map(x=>x.kategori))].map(x=><option key={x}>{x}</option>)}
             </select>
 
             <select
@@ -540,14 +390,12 @@ export default function YayasanSemua() {
               value={waktuFilter}
               onChange={(e) => setWaktuFilter(e.target.value)}
             >
-              <option value="">Semua Waktu (2025)</option>
-              <option value="feb">Februari 2025</option>
-              <option value="jan">Januari 2025</option>
+              <option value="">Semua periode</option>{periods(live.data).slice(1).map(x=><option key={x}>{x}</option>)}
             </select>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', fontSize: '0.73rem', color: '#64748b' }}>
-            <span>Menampilkan: <b>{filtered.length}</b> dari 22 data</span>
+            <span>Menampilkan: <b>{filtered.length}</b> dari {counts[0].length} data</span>
             <button
               type="button"
               className="yys-btn-outline"
@@ -574,7 +422,7 @@ export default function YayasanSemua() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
+              {filtered.slice((page-1)*pageSize,page*pageSize).map((r) => (
                 <tr key={r.id}>
                   <td>
                     <span className="yys-row-id">{r.id}</span>
@@ -723,7 +571,7 @@ export default function YayasanSemua() {
                           className="yys-btn-outline"
                           style={{ padding: '0.3rem 0.55rem', borderRadius: 6 }}
                           title="Lihat Detail Permohonan"
-                          onClick={() => navigate(`${BASE}/menunggu/${r.id}`)}
+                          onClick={() => navigate(`${BASE}/permintaan/${encodeURIComponent(r.id)}`)}
                         >
                           <Eye size={13} color="#1e40af" />
                         </button>
@@ -734,7 +582,7 @@ export default function YayasanSemua() {
                           className="yys-btn-action"
                           style={{ background: '#7a0c16', color: '#ffffff', padding: '0.3rem 0.55rem', borderRadius: 6 }}
                           title="Tinjau & Putuskan"
-                          onClick={() => navigate(`${BASE}/menunggu/${r.id}`)}
+                          onClick={() => navigate(`${BASE}/permintaan/${encodeURIComponent(r.id)}`)}
                         >
                           <PenTool size={13} />
                         </button>
@@ -782,11 +630,11 @@ export default function YayasanSemua() {
 
         <div className="yys-table-foot-banner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span>Menampilkan 1 - 7 dari 22 berkas pencairan kas</span>
+            <span>Menampilkan {filtered.length?(page-1)*pageSize+1:0} - {Math.min(page*pageSize,filtered.length)} dari {filtered.length} berkas pencairan kas</span>
             <span>•</span>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
               <span>Per halaman:</span>
-              <select
+              <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setCurrentPage(1)}}
                 style={{
                   border: '1px solid #cbd5e1',
                   borderRadius: 4,
@@ -803,51 +651,12 @@ export default function YayasanSemua() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <button
-              type="button"
-              className="yys-btn-outline"
-              style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-              disabled
-            >
-              &lt;
-            </button>
-            <span
-              style={{
-                width: 26,
-                height: 26,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: '#7a0c16',
-                color: '#fff',
-                borderRadius: 4,
-                fontSize: '0.75rem',
-                fontWeight: 700,
-              }}
-            >
-              1
-            </span>
-            <button
-              type="button"
-              className="yys-btn-outline"
-              style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-            >
-              2
-            </button>
-            <button
-              type="button"
-              className="yys-btn-outline"
-              style={{ width: 26, height: 26, padding: 0, justifyContent: 'center' }}
-            >
-              &gt;
-            </button>
-          </div>
+          <div className="yys-pagination-btns"><button className="yys-btn-outline" disabled={page<=1} onClick={()=>setCurrentPage(page-1)}>&lt;</button><span>{page} / {pageCount}</span><button className="yys-btn-outline" disabled={page>=pageCount} onClick={()=>setCurrentPage(page+1)}>&gt;</button></div>
         </div>
       </div>
 
       <footer className="yys-footer-bar">
-        <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
+        <span>© {new Date().getFullYear()} Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
           <span className="yys-footer-badge">
             <Shield size={14} color="#15803d" /> Audit Trail Keuangan Terverifikasi

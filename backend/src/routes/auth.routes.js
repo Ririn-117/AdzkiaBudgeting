@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { getDb } from '../database/db.js';
 import { env } from '../config/env.js';
 import { ROLES } from '../config/constants.js';
+import { resolveRegistrationRole, REGISTER_USER_SQL } from '../utils/registrationRole.js';
 import { requireAuth } from '../middleware/auth.js';
 import { uploadImage } from '../utils/upload.js';
 import { createNotification, logAudit } from '../utils/audit.js';
@@ -18,7 +19,7 @@ function sanitizeUser(row) {
 }
 
 function getAssignedRoles(db, userId, fallbackRole) {
-  const rows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY id ASC').all(userId);
+  const rows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY is_primary DESC, role ASC').all(userId);
   const roles = rows.map((r) => r.role);
   if (fallbackRole && !roles.includes(fallbackRole)) {
     roles.unshift(fallbackRole);
@@ -142,35 +143,22 @@ router.post('/register', (req, res) => {
     return res.status(409).json({ message: 'Email tersebut sudah terdaftar.' });
   }
 
-  const YAYASAN_DIVISIONS = {
-    'yayasan:akademik': 'Yayasan - Bidang Akademik',
-    'yayasan:nonakademik': 'Yayasan - Bidang Non Akademik',
-    'yayasan:internal': 'Yayasan - Bidang Internal',
-  };
-  const selfRegisterRoles = Object.values(ROLES).filter((r) => r !== ROLES.ADMINISTRATOR);
-  const isYayasanDivision = Boolean(role && YAYASAN_DIVISIONS[role]);
-  if (role && !selfRegisterRoles.includes(role) && !isYayasanDivision) {
-    return res.status(400).json({ message: 'Role yang diajukan tidak valid untuk pendaftaran mandiri.' });
+  const registration = resolveRegistrationRole(role);
+  if (registration.error) {
+    return res.status(400).json({ message: registration.error });
   }
-  const assignedRole = isYayasanDivision ? ROLES.YAYASAN : (role || ROLES.UNIT_PRODI);
-  const rank = isYayasanDivision ? YAYASAN_DIVISIONS[role] : '';
-  const employmentStatus = isYayasanDivision ? 'Pengurus Yayasan Adzkia' : '';
+  const { assignedRole, rank, employmentStatus, yayasanCategory } = registration;
 
   let unitId = null;
-  if (assignedRole === ROLES.UNIT_PRODI) {
-    if (!unit) {
-      return res.status(400).json({ message: 'Unit / program studi wajib dipilih untuk role Unit/Prodi.' });
-    }
+  if (assignedRole === ROLES.UNIT_PRODI && !unit) {
+    return res.status(400).json({ message: 'Unit / program studi wajib dipilih untuk role Unit/Prodi.' });
+  }
+  if (unit) {
     const unitRow = db.prepare('SELECT id FROM units WHERE code = ? OR name = ?').get(unit, unit);
-    if (!unitRow) {
+    if (!unitRow && assignedRole === ROLES.UNIT_PRODI) {
       return res.status(400).json({ message: 'Unit / program studi tidak ditemukan.' });
     }
-    unitId = unitRow.id;
-  } else if (unit) {
-    const unitRow = db.prepare('SELECT id FROM units WHERE code = ? OR name = ?').get(unit, unit);
-    if (unitRow) {
-      unitId = unitRow.id;
-    }
+    unitId = unitRow?.id ?? null;
   }
 
   const baseUsername = cleanEmail.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user';
@@ -185,10 +173,10 @@ router.post('/register', (req, res) => {
   const autoActive = assignedRole === ROLES.UNIT_PRODI;
   const status = autoActive ? 'aktif' : 'pending';
 
-  const info = db.prepare(`
-    INSERT INTO users (username, email, password_hash, name, \`rank\`, employment_status, role, unit_id, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(username, cleanEmail, hash, String(fullName).trim(), rank, employmentStatus, assignedRole, unitId, status);
+  const info = db.prepare(REGISTER_USER_SQL).run(
+    username, cleanEmail, hash, String(fullName).trim(), rank, employmentStatus,
+    assignedRole, unitId, status, yayasanCategory
+  );
 
   db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(info.lastInsertRowid, assignedRole);
 

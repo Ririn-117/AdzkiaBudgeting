@@ -1,17 +1,23 @@
+import {useOriginalReport,ReportFeedback} from '../../components/reports/useOriginalReport';
+import {ALL,ratio,date,money,periods,project} from '../../components/reports/originalReportData';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, ClipboardCheck, Printer, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah, formatRupiahCompact } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
-import { BASE, FAC_PAGU, OTP_THRESHOLD, TA, WR2 } from '../../data/wr2Data';
+import { BASE, OTP_THRESHOLD, WR2 } from '../../data/wr2Data';
 import { sum } from '../../components/wr2/shared';
 import SummaryCard from '../../components/ui/SummaryCard';
 import Modal from '../../components/ui/Modal';
 import { api } from '../../services/api';
 
 export default function Wr2Dashboard() {
-  const { submissions, queue, logs } = useWr2();
+  const { submissions, queue } = useWr2();
+  const live=useOriginalReport(),r=live.report;
+  const TA='semua periode';
+  const FAC_PAGU=r.units.map(u=>[u.name,ratio(u.paid,u.pagu),u.paid,u.pagu]);
+  const logs=r.history.filter(h=>h.role==='wakil_rektor_2').map(h=>({id:h.key,title:h.sub.title,ref:h.code,text:h.note,note:h.note,date:date(h.date),time:date(h.date),status:h.action==='approve'?'Disetujui':h.action==='reject'?'Ditolak':'Revisi',tone:h.action==='approve'?'green':h.action==='reject'?'red':'amber',result:h.action==='approve'?'setuju':h.action==='reject'?'tolak':'revisi'}));
   const [ambang, setAmbang] = useState(false);
   const [dashStats, setDashStats] = useState(null);
   const [dashError, setDashError] = useState('');
@@ -49,7 +55,7 @@ export default function Wr2Dashboard() {
   const sisaPagu = Math.max(0, totalPagu - totalDicairkan);
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       {dashError && (
         <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
           <span>{dashError}</span>

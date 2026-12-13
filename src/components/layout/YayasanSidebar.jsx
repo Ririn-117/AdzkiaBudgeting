@@ -2,15 +2,17 @@ import { NavLink } from 'react-router-dom';
 import { Landmark, LogOut, User, X } from 'lucide-react';
 import { YAYASAN_MENU } from '../../constants/yayasanMenu';
 import { LOGO_SRC } from '../../config/appConfig';
+import { useAuth } from '../../context/AuthContext';
 import { useYayasan } from '../../context/YayasanContext';
 import { YAYASAN } from '../../data/yayasanData';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function YayasanSidebar({ open, onClose, onLogout }) {
-  const { unreadNotifCount } = useYayasan();
+  const { unreadNotifCount, pending } = useYayasan();
+  const { user } = useAuth();
   const badges = {
-    pending: 3,
-    notif: unreadNotifCount || 4,
+    pending: pending.length,
+    notif: unreadNotifCount,
   };
 
   return (
@@ -75,8 +77,8 @@ export default function YayasanSidebar({ open, onClose, onLogout }) {
               <User size={20} />
             </UserAvatar>
             <div>
-              <strong className="yys-user-name">{YAYASAN.short}</strong>
-              <span className="yys-user-role">{YAYASAN.position}</span>
+              <strong className="yys-user-name">{user?.name || 'Yayasan'}</strong>
+              <span className="yys-user-role">{user?.yayasan_category || 'Yayasan'}</span>
               <span className="yys-user-tag">{YAYASAN.tag}</span>
             </div>
           </div>

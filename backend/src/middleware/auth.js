@@ -42,7 +42,7 @@ export function requireAuth(req, res, next) {
       }
     }
 
-    const roleRows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY id ASC').all(user.id);
+    const roleRows = db.prepare('SELECT role FROM user_roles WHERE user_id = ? ORDER BY is_primary DESC, role ASC').all(user.id);
     const assignedRoles = roleRows.length > 0 ? roleRows.map((r) => r.role) : [user.role];
     if (!assignedRoles.includes(user.role)) {
       assignedRoles.unshift(user.role);

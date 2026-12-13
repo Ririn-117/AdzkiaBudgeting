@@ -10,7 +10,7 @@ const router = Router();
 router.use(requireAuth, requireRole(ROLES.ADMINISTRATOR));
 
 function attachRoles(db, userList) {
-  const allRoleRows = db.prepare('SELECT user_id, role FROM user_roles ORDER BY id ASC').all();
+  const allRoleRows = db.prepare('SELECT user_id, role FROM user_roles ORDER BY user_id, is_primary DESC, role ASC').all();
   const roleMap = new Map();
   for (const r of allRoleRows) {
     if (!roleMap.has(r.user_id)) roleMap.set(r.user_id, []);
@@ -34,7 +34,7 @@ router.get('/users', (req, res) => {
   const db = getDb();
   const rows = db.prepare(`
     SELECT u.id, u.username, u.email, u.name, u.nidn, u.rank, u.employment_status,
-           u.phone, u.role, u.unit_id, u.status, u.twofa_enabled, u.created_at,
+           u.phone, u.role, u.yayasan_category, u.unit_id, u.status, u.twofa_enabled, u.created_at,
            un.name AS unit_name, un.code AS unit_code
     FROM users u
     LEFT JOIN units un ON un.id = u.unit_id
@@ -77,10 +77,12 @@ router.post('/users', (req, res) => {
 
 router.put('/users/:id', (req, res) => {
   const db = getDb();
-  const existing = db.prepare('SELECT id, role FROM users WHERE id = ?').get(req.params.id);
+  const existing = db.prepare('SELECT id, name, role, status FROM users WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ message: 'Pengguna tidak ditemukan.' });
 
   const { name, nidn, role, roles, unit_id, status, twofa_enabled } = req.body || {};
+  if (status !== undefined && !['aktif','nonaktif','pending'].includes(status)) return res.status(400).json({message:'Status akun tidak valid.'});
+  if (Number(req.params.id) === Number(req.user.id) && status !== undefined && status !== 'aktif') return res.status(400).json({message:'Tidak dapat menonaktifkan akun sendiri.'});
   const hasRolesUpdate = Array.isArray(roles);
   const normalizedRoles = hasRolesUpdate ? normalizeRoleList(roles, null) : [];
   if (hasRolesUpdate && normalizedRoles.length === 0) {
@@ -107,7 +109,8 @@ router.put('/users/:id', (req, res) => {
     }
   });
 
-  const updated = db.prepare('SELECT id, username, email, name, nidn, role, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(req.params.id);
+  if (status !== undefined && status !== existing.status) logAudit({ userId:req.user.id,userName:req.user.name,userRole:req.user.role,module:'Manajemen Pengguna',action:existing.status==='pending'&&status==='aktif'?'approve':'update',title:`Status akun ${existing.name}: ${existing.status} → ${status}`,ipAddress:req.ip });
+  const updated = db.prepare('SELECT id, username, email, name, nidn, role, yayasan_category, unit_id, status, twofa_enabled FROM users WHERE id = ?').get(req.params.id);
   res.json({
     user: attachRoles(db, [updated])[0],
   });

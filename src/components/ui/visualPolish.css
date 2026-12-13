@@ -1,0 +1,88 @@
+/* Visual-only patch. Keep the original layout, palette, API and business rules. */
+.app-content, .upage, .yys-page, .dash, .card, .yys-table-card, .yys-chart-card { min-width: 0; }
+.upage > *, .yys-page > *, .dash > * { min-width: 0; max-width: 100%; }
+/* Real names and currency may be much longer than prototype data. */
+.u-scroll, .yys-table-card > div:has(> .yys-table) { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: auto; }
+.u-table td, .yys-table td { overflow-wrap: anywhere; }
+.u-table td.num, .u-table th.num { overflow-wrap: normal; white-space: nowrap; }
+.u-table .u-cell-title, .u-table .u-cell-sub, .u-table .bk-unit-tag, .yys-table .yys-row-unit { overflow-wrap: anywhere; }
+.u-table td:has(> .u-cell-title):not(.num) { min-width: 10rem; }
+.u-table td:has(> .bk-unit-tag):not(.num) { min-width: 9rem; }
+.u-table .bk-unit-tag svg { flex-shrink: 0; }
+.u-table td.rk-act { display: table-cell; min-width: 16rem; vertical-align: middle; }
+.u-table td.rk-act > strong, .u-table td.rk-act > span { display: block; }
+.u-table td.rk-act > span { margin-top: .2rem; }
+.u-table td.rk-unit-cell { min-width: 14rem; }
+.u-table td.rk-unit-cell > span { display: block; }
+.u-table td:has(> .u-btn), .yys-table td:has(> .yys-btn-action) { white-space: nowrap; }
+/* Do not squash large report tables into unreadably narrow columns. */
+.yys-table-card .yys-table { min-width: 820px; }
+.yys-table .yys-row-unit { min-width: 9rem; }
+.yys-table .yys-row-prog { max-width: 240px; min-width: 9rem; }
+/* Cards/grid children must shrink to their track instead of widening the whole page. */
+.rk-grid-2, .rk-grid-main, .bk-two, .bk-two-eq, .wr2-three, .yys-bottom-grid, .yys-pilar-grid,
+.admin-two-col, .admin-profile-grid, .u-sum-grid, .rk-grid-kpi-6, .bk-stat-grid, .stat-grid, .admin-stat-grid,
+.yys-dashboard-kpi-grid, .yys-kpi-grid { min-width: 0; }
+:is(.rk-grid-2,.rk-grid-main,.bk-two,.bk-two-eq,.wr2-three,.yys-bottom-grid,.yys-pilar-grid,.admin-two-col,.admin-profile-grid,.u-sum-grid,.rk-grid-kpi-6,.bk-stat-grid,.stat-grid,.admin-stat-grid,.yys-dashboard-kpi-grid,.yys-kpi-grid) > * { min-width: 0; }
+:is(.u-sum-value,.stat-value,.admin-stat p,.bk-stat-val,.bk-stat-big,.yys-kpi-value,.rk-hero-card strong,.rk-bank .saldo strong) { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.u-field, .u-iwrap, .rk-filters > *, .yys-laporan-filter-grid > * { min-width: 0; }
+.u-input, .u-select, .yys-filter-select, .yys-filter-input { max-width: 100%; min-width: 0; }
+.rk-legend { min-width: min(190px,100%); }
+.rk-legend li, .rk-donut-center, .rk-callout > div, .bk-sum-row, .wr2-fac p, .wr2-fac small { min-width: 0; overflow-wrap: anywhere; }
+.rk-legend li b { white-space: normal; }
+.rk-donut, .bk-donut { max-width: 100%; }
+.rk-donut svg, .bk-donut svg { max-width: 100%; }
+.rk-flow-track i, .u-bar i { min-width: 0; max-width: 100%; }
+.rk-stack i, .wr2-stack i { min-width: 0; max-width: 100%; }
+.wr2-fac p, .wr2-fac small, .bk-sum-row { flex-wrap: wrap; gap: .35rem .6rem; }
+.u-sum-value > span, .stat-value > span, .yys-kpi-value > span { max-width: 100%; overflow-wrap: anywhere; }
+.yys-pilar-row { flex-wrap: wrap; gap: .25rem .6rem; }
+.yys-pilar-row .value { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
+.bk-stat-foot { flex-wrap: wrap; }
+/* Keep both original budget cards, without one long list creating a huge blank region. */
+.rk-budget-charts { align-items: stretch; }
+.rk-budget-charts > .card { display: flex; flex-direction: column; }
+.rk-budget-charts .rk-donut-wrap { flex: 1; align-content: center; }
+.rk-budget-charts .rk-plafon { max-height: 340px; overflow-y: auto; padding-right: .45rem; }
+.rk-plafon-row .head { gap: .25rem .75rem; }
+.rk-plafon-row .head strong { flex: 1 1 100%; overflow-wrap: anywhere; }
+.rk-plafon-row .head span { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rk-plafon-hint { margin: .6rem 0 0; }
+/* Grouped chart: plot and labels occupy distinct rows; axis labels never wrap. */
+.report-bars { min-width: 0; max-width: 100%; margin-top: .5rem; }
+.report-bars-unit { font-size: .75rem; color: #64748b; font-weight: 600; margin-bottom: .4rem; }
+.report-bars-scroll { max-width: 100%; overflow-x: auto; padding: .8rem 0 .4rem; }
+.report-bars-inner { display: grid; grid-template-columns: 60px minmax(0,1fr); gap: .4rem; align-items: start; }
+.report-bars-axis { position: sticky; left: 0; z-index: 2; background: #fff; height: var(--plot-height); display: flex; flex-direction: column; justify-content: space-between; text-align: right; white-space: nowrap; font-size: .72rem; color: #64748b; font-variant-numeric: tabular-nums; }
+.report-bars-axis span { line-height: 0; }
+.report-bars-grid { display: grid; position: relative; align-items: start; }
+.report-bars-grid::before { position: absolute; content: ''; inset: 0 0 auto; height: var(--plot-height); border-top: 1px solid #e2e8f0; border-bottom: 1px solid #cbd5e1; background: repeating-linear-gradient(to bottom,transparent 0,transparent calc(25% - 1px),#eef0f8 calc(25% - 1px),#eef0f8 25%); pointer-events: none; }
+.report-bars-group { min-width: 0; }
+.report-bars-columns { height: var(--plot-height); display: flex; align-items: flex-end; justify-content: center; gap: 5px; padding: 0 6px; }
+.report-bars-column { height: 100%; flex: 1 1 0; max-width: 44px; min-width: 0; position: relative; display: flex; align-items: flex-end; }
+.report-bars-fill { display: block; width: 100%; min-height: 0; border-radius: 4px 4px 0 0; }
+.report-bars-value { position: absolute; left: 50%; transform: translateX(-50%); padding-bottom: 3px; font-size: .65rem; white-space: nowrap; font-weight: 600; color: #334155; }
+.report-bars-label { padding: .5rem .25rem 0; font-size: .75rem; font-weight: 600; text-align: center; line-height: 1.35; color: #334155; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.report-chart-note { margin: .35rem 0 0; }
+.report-chart-empty { min-height: 120px; }
+.report-bars-scroll:focus-visible, .rk-plafon:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+/* Preserve desktop column counts where there is space, adapt to actual content width. */
+.app-content { container-type: inline-size; }
+@container (max-width: 1050px) {
+  .rk-grid-kpi-6, .bk-stat-grid, .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5, .stat-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .wr2-three { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5 { grid-template-columns: repeat(3,minmax(0,1fr)) !important; }
+}
+@container (max-width: 820px) {
+  .rk-grid-2, .rk-grid-2.even, .rk-grid-main, .bk-two, .bk-two-eq, .yys-bottom-grid, .wr2-three, .admin-two-col { grid-template-columns: minmax(0,1fr); }
+  .rk-budget-charts .rk-donut-wrap { flex: initial; }
+  .u-sum-grid.cols-4, .admin-stat-grid, .admin-stat-grid-4, .yys-kpi-grid.cols-4, .yys-pilar-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .yys-kpi-grid.cols-4, .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5 { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .rk-filters, .rk-filters.cols-3, .rk-filters.cols-5 { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@container (max-width: 520px) {
+  .rk-grid-kpi-6, .bk-stat-grid, .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5, .stat-grid, .u-sum-grid.cols-4, .admin-stat-grid, .admin-stat-grid-4, .yys-kpi-grid.cols-4, .yys-pilar-grid { grid-template-columns: minmax(0,1fr); }
+  .yys-kpi-grid.cols-4, .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5, .yys-kpi-grid.cols-3 { grid-template-columns: minmax(0,1fr) !important; }
+  .rk-filters, .rk-filters.cols-3, .rk-filters.cols-5 { grid-template-columns: minmax(0,1fr) !important; }
+}
+@media print { .report-bars-scroll, .rk-budget-charts .rk-plafon { overflow: visible; max-height: none; } }

@@ -1,3 +1,5 @@
+import {useOriginalReport,ReportFeedback} from '../../components/reports/useOriginalReport';
+import {ALL,ratio,date,money,periods,project} from '../../components/reports/originalReportData';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,7 +18,8 @@ const PAGE_SIZE = 6;
 
 export default function Riwayat() {
   const toast = useToast();
-  const { logs } = useBkpu();
+  const live=useOriginalReport();
+  const logs=live.report.history.filter(h=>h.role==='bkpu').map(h=>({key:h.key,id:h.code,date:date(h.date),month:date(h.date).slice(0,7),kind:h.kind==='Pengajuan'?'ANGGARAN':h.kind==='LPJ'?'AUDIT LPJ':'PENCAIRAN',title:h.sub.title,unit:h.sub.unit_name,amount:h.amount??Number(h.sub.total_amount),note:h.note||'—',verifier:h.actor||'—',role:'BKPU',result:h.action==='reject'?'tolak':h.action==='revisi'?'revisi':h.kind==='LPJ'?'sah':'lolos'}));
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [result, setResult] = useState('');
@@ -48,7 +51,7 @@ export default function Riwayat() {
   const flagIcon = { warn: Flag, ok: ShieldCheck, danger: AlertTriangle };
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <header className="u-ph">
         <div>
           <p className="u-eyebrow" style={{ color: '#7a0c16', fontWeight: 700 }}>AUDIT TRAIL & VERIFIKASI KEUANGAN BKPU</p>
@@ -62,16 +65,16 @@ export default function Riwayat() {
       </header>
 
       <div className="u-sum-grid cols-4">
-        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Pemeriksaan Tuntas</span><ClipboardCheck size={19} /></div><p className="u-sum-value">{logs.length} <small>Berkas</small></p><p className="u-sum-sub"><b style={{ color: '#2447a3' }}>TA 2024/2025 Genap</b> • Kumulatif semester</p></div>
-        <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Lolos Verifikasi Anggaran</span><HandCoins size={19} /></div><p className="u-sum-value">84 <small>Usulan</small></p><p className="u-sum-sub"><span className="u-badge u-badge-sky">71.2%</span> Diteruskan ke WR II</p></div>
-        <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>LPJ Disahkan (BAP)</span><FileCheck2 size={19} /></div><p className="u-sum-value">26 <small>LPJ</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> Tuntas Rekonsiliasi & Pajak</p></div>
-        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>Rata-rata Durasi Telaah</span><Gauge size={19} /></div><p className="u-sum-value">1.4 <small>Hari</small></p><p className="u-sum-sub"><b style={{ color: '#b4121f' }}>53% Lebih Cepat</b> (Target SLA ≤ 3 Hari)</p></div>
+        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Pemeriksaan Tuntas</span><ClipboardCheck size={19} /></div><p className="u-sum-value">{logs.length} <small>Berkas</small></p><p className="u-sum-sub"><b style={{ color: '#2447a3' }}>Semua periode</b> • Kumulatif semester</p></div>
+        <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Lolos Verifikasi Anggaran</span><HandCoins size={19} /></div><p className="u-sum-value">{logs.filter(l=>l.kind==='ANGGARAN'&&l.result==='lolos').length} <small>Usulan</small></p><p className="u-sum-sub"><span className="u-badge u-badge-sky">{ratio(logs.filter(l=>l.kind==='ANGGARAN'&&l.result==='lolos').length,logs.filter(l=>l.kind==='ANGGARAN').length)}%</span> Diteruskan ke WR II</p></div>
+        <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>LPJ Disahkan (BAP)</span><FileCheck2 size={19} /></div><p className="u-sum-value">{logs.filter(l=>l.kind==='AUDIT LPJ'&&l.result==='sah').length} <small>LPJ</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> Keputusan tercatat</p></div>
+        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>Rata-rata Durasi Telaah</span><Gauge size={19} /></div><p className="u-sum-value">— <small>Hari</small></p><p className="u-sum-sub"><b style={{ color: '#b4121f' }}>Durasi belum dihitung</b> (Target SLA ≤ 3 Hari)</p></div>
       </div>
 
       <section className="card">
         <div className="u-filters">
           <div className="u-iwrap grow"><Search size={17} className="ic" /><input className="u-input has-ic" placeholder="Cari no. berkas, kegiatan, unit, atau catatan..." value={q} onChange={upd(setQ)} aria-label="Cari log" /></div>
-          <select className="u-select" style={{ width: 'auto' }} value={kind} onChange={upd(setKind)} aria-label="Jenis"><option value="">Jenis: Semua Pemeriksaan</option><option>ANGGARAN</option><option>AUDIT LPJ</option></select>
+          <select className="u-select" style={{ width: 'auto' }} value={kind} onChange={upd(setKind)} aria-label="Jenis"><option value="">Jenis: Semua Pemeriksaan</option><option>ANGGARAN</option><option>AUDIT LPJ</option><option>PENCAIRAN</option></select>
           <select className="u-select" style={{ width: 'auto' }} value={result} onChange={upd(setResult)} aria-label="Hasil"><option value="">Hasil: Semua Status</option>{Object.entries(RESULT_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
           <select className="u-select" style={{ width: 'auto' }} value={unit} onChange={upd(setUnit)} aria-label="Unit"><option value="">Unit: Semua Fakultas/Unit</option>{uniq(logs, 'unit').map((u) => <option key={u}>{u}</option>)}</select>
           <input type="month" className="u-input" style={{ width: 'auto' }} value={month} onChange={upd(setMonth)} aria-label="Bulan" />
@@ -88,7 +91,7 @@ export default function Riwayat() {
                 const rm = RESULT_META[l.result];
                 const FlagIcon = flagIcon[l.flag?.tone] ?? Flag;
                 return (
-                  <tr key={l.id}>
+                  <tr key={l.key}>
                     <td><span className="u-id" style={{ color: l.kind === 'ANGGARAN' ? '#7a0c16' : '#161a77' }}>{l.id}</span><span className="u-cell-sub">{l.date}</span></td>
                     <td style={{ maxWidth: 230 }}><span className={`u-badge ${l.kind === 'ANGGARAN' ? 'u-badge-gray' : 'u-badge-maroon'}`}>{l.kind}</span> <b>{l.title}</b><span className="u-cell-sub">{l.sub}</span></td>
                     <td><span className="bk-unit-tag"><Building2 size={12} /> {l.unit}</span></td>

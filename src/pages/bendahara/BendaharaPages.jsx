@@ -1,3 +1,5 @@
+import { SubstitutionRabDetails } from '../../components/finance/SubstitutionRab';
+import {useOriginalReport,ReportFeedback} from "../../components/reports/useOriginalReport";
 import { sourceLabel } from '../../components/finance/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -206,6 +208,13 @@ export function BendaharaAccPencairan() {
   const [receiptNo, setReceiptNo] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [rabDetail,setRabDetail]=useState(null), [rabError,setRabError]=useState('');
+  useEffect(()=>{
+    if(selected?.funding_source!=='substitusi') return;
+    let current=true;
+    api.get(`/disbursements/${selected.id}`).then(data=>{if(current)setRabDetail(data);}).catch(e=>{if(current)setRabError(e.message);});
+    return ()=>{current=false;};
+  },[selected]);
 
   const load = () => {
     api.get('/disbursements?size=10000')
@@ -221,6 +230,7 @@ export function BendaharaAccPencairan() {
   useEffect(() => { load(); }, []);
 
   const openModal = (item, dec) => {
+    setRabDetail(null); setRabError('');
     setSelected(item);
     setDecision(dec);
     setSp2d(item.sp2d_number && item.sp2d_number !== 'Belum terbit' ? item.sp2d_number : '');
@@ -229,7 +239,7 @@ export function BendaharaAccPencairan() {
   };
 
   const handleConfirm = async () => {
-    if (!selected || submitting) return;
+    if (!selected || submitting || (selected.funding_source==='substitusi'&&decision==='cair'&&!rabDetail)) return;
     setSubmitting(true);
     try {
       await api.post(`/disbursements/${selected.id}/process`, {
@@ -332,12 +342,13 @@ export function BendaharaAccPencairan() {
 
       <Modal
         open={Boolean(selected)}
+        maxWidth={selected?.funding_source==='substitusi'?900:undefined}
         onClose={() => setSelected(null)}
         title={decision === 'cair' ? `ACC Pencairan: ${selected?.code}` : `Tolak Pencairan: ${selected?.code}`}
         footer={
           <>
             <button type="button" className="u-btn u-btn-outline" onClick={() => setSelected(null)}>Batal</button>
-            <button type="button" className="u-btn u-btn-primary" disabled={submitting} onClick={handleConfirm}>
+            <button type="button" className="u-btn u-btn-primary" disabled={submitting || (selected?.funding_source==='substitusi'&&decision==='cair'&&!rabDetail)} onClick={handleConfirm}>
               {submitting ? 'Memproses...' : decision === 'cair' ? 'Konfirmasi ACC & Cairkan' : 'Konfirmasi Tolak'}
             </button>
           </>
@@ -351,6 +362,7 @@ export function BendaharaAccPencairan() {
               <div><b>Nominal:</b> <strong style={{ color: '#7a0c16' }}>{formatRupiah(selected.amount)}</strong> ({selected.termin})</div>
               <div><b>Rekening Tujuan:</b> {selected.bank_name} ({selected.bank_account})</div>
             </div>
+            {selected.funding_source==='substitusi'&&(rabError?<p className="u-err" role="alert">{rabError}</p>:rabDetail?<SubstitutionRabDetails activity={rabDetail.activity} items={rabDetail.items} documents={rabDetail.documents}/>:<p role="status">Memuat rincian RAB...</p>)}
             {decision === 'cair' && (
               <div className="u-grid-2">
                 <label className="u-field">
@@ -381,26 +393,16 @@ export function BendaharaAccPencairan() {
 }
 
 export function BendaharaRekapPencairan() {
-  const [rows, setRows] = useState([]);
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
-
-  const load = () => {
-    const qs = new URLSearchParams({ size: '10000' });
-    if (status) qs.set('status', status);
-    api.get(`/disbursements?${qs.toString()}`)
-      .then((res) => setRows(res?.disbursements || []))
-      .catch(() => {});
-  };
-  useEffect(() => { load(); }, [status]);
-
+  const [q,setQ]=useState(''),[status,setStatus]=useState('');
+  const live=useOriginalReport();
+  const rows=live.report.disb.filter(d=>!status||d.status===status).map(d=>({...d,ref:d.sub.code,activity:d.sub.title,unit_name:d.sub.unit_name,funding_source:d.sub.funding_source}));
   const filtered = rows.filter((r) => {
     if (!q) return true;
     return `${r.code} ${r.ref} ${r.activity} ${r.unit_name} ${r.sp2d_number}`.toLowerCase().includes(q.toLowerCase());
   });
 
   const totalCair = filtered.filter((r) => r.status === 'cair').reduce((a, r) => a + Number(r.amount || 0), 0);
-  const totalProses = filtered.filter((r) => r.status === 'proses').reduce((a, r) => a + Number(r.amount || 0), 0);
+  const totalProses = filtered.filter((r) => ['proses','menunggu_bendahara'].includes(r.status)).reduce((a, r) => a + Number(r.amount || 0), 0);
 
   const exportRows = () =>
     filtered.map((r) => ({
@@ -422,7 +424,7 @@ export function BendaharaRekapPencairan() {
   const handleExportPdf = () => downloadPdf('rekap-pencairan-bendahara.pdf',exportData(),{title:'Rekap Pencairan Anggaran — Bendahara Kampus',subtitle:`Total ${filtered.length} transaksi • Dicairkan: ${formatRupiah(totalCair)} • Menunggu ACC: ${formatRupiah(totalProses)}`});
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <PageHeader
         title="Rekap Pencairan Anggaran"
         subtitle="Rekapitulasi menyeluruh seluruh transaksi pencairan anggaran lintas unit/prodi lengkap dengan ekspor Excel dan PDF."

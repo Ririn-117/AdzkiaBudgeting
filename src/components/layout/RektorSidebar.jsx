@@ -1,3 +1,4 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { NavLink } from 'react-router-dom';
 import { Eye, Landmark, LogOut, ShieldCheck, X } from 'lucide-react';
 import { REKTOR_MENU } from '../../constants/rektorMenu';
@@ -7,6 +8,7 @@ import { PERIOD, REKTOR_PROFILE } from '../../data/rektorData';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function RektorSidebar({ user, open, onClose, onLogout }) {
+  const period = useActivePeriod();
   const { unreadCount } = useRektorNotifications();
   const name = user?.name && user.name !== 'Rektor' ? user.name : REKTOR_PROFILE.name;
 
@@ -25,7 +27,7 @@ export default function RektorSidebar({ user, open, onClose, onLogout }) {
         </div>
 
         <div className="period-badge">
-          <Eye size={15} /><span>Akses Eksekutif</span><em>{PERIOD.semester}</em>
+          <Eye size={15} /><span>Akses Eksekutif</span><em>{period?.semester || '—'}</em>
         </div>
 
         <nav className="sidebar-nav">

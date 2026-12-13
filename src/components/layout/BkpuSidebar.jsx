@@ -1,3 +1,4 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { NavLink } from 'react-router-dom';
 import { Landmark, LogOut, User, X } from 'lucide-react';
 import { BKPU_MENU } from '../../constants/bkpuMenu';
@@ -7,6 +8,7 @@ import { TA } from '../../data/bkpuData';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function BkpuSidebar({ user, open, onClose, onLogout }) {
+  const period = useActivePeriod();
   const { queue, lpjQueue, unreadCount } = useBkpu();
   const badges = { queue: queue.length, lpj: lpjQueue.length, notif: unreadCount };
 
@@ -27,7 +29,7 @@ export default function BkpuSidebar({ user, open, onClose, onLogout }) {
           <button className="sidebar-close" onClick={onClose} aria-label="Tutup menu"><X size={20} /></button>
         </div>
 
-        <div className="period-badge"><span>{TA} (Aktif)</span></div>
+        <div className="period-badge"><span>{period?.label || 'Tidak ada periode aktif'}</span></div>
 
         <nav className="sidebar-nav">
           {BKPU_MENU.map((group, i) => (

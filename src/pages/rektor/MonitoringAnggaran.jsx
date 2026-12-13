@@ -1,9 +1,12 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
 import { useMemo, useState } from 'react';
+import ReportBars from '../../components/reports/ReportBars';
 import { AlertTriangle, Banknote, CheckCircle2, ClipboardList, Download, Eye, FileCheck2, FileText, PiggyBank, Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
-import { KPI, LEDGER, MON_BY_UNIT, MON_FILTERS, STATUS_DOCS } from '../../data/rektorData';
+
 import PageHeader from '../../components/ui/PageHeader';
 import SummaryCard from '../../components/ui/SummaryCard';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -12,7 +15,7 @@ import Pagination from '../../components/ui/Pagination';
 import { useToast } from '../../components/ui/Toast';
 import { DonutChart, FilterSelect, Legend, ReadOnlyTag } from '../../components/rektor/RektorParts';
 
-const DEFAULTS = { satker: MON_FILTERS.satker[0], pilar: MON_FILTERS.pilar[0], status: MON_FILTERS.status[0] };
+const DEFAULTS = { satker: 'Semua unit', pilar: 'Semua kategori', status: 'Semua status', periode: ALL };
 
 export default function MonitoringAnggaran() {
   const toast = useToast();
@@ -20,18 +23,16 @@ export default function MonitoringAnggaran() {
   const [detail, setDetail] = useState(null);
   const [page, setPage] = useState(1);
 
-  const rows = useMemo(
-    () => LEDGER.filter((r) =>
-      (f.satker === DEFAULTS.satker || r.unitKey === f.satker) &&
-      (f.pilar === DEFAULTS.pilar || r.pilar === f.pilar) &&
-      (f.status === DEFAULTS.status || r.statusKey === f.status)),
-    [f]
-  );
-  const set = (k) => (v) => { setF((p) => ({ ...p, [k]: v })); setPage(1); };
-  const filtered = JSON.stringify(f) !== JSON.stringify(DEFAULTS);
-
-  const max = 500_000_000;
-
+  const live=useOriginalReport(f.periode);
+  const LEDGER=ledgerRows(live.report);
+  const MON_FILTERS={periode:periods(live.data),satker:[DEFAULTS.satker,...new Set(LEDGER.map(r=>r.unitKey))],pilar:[DEFAULTS.pilar,...new Set(LEDGER.map(r=>r.pilar))],status:[DEFAULTS.status,...new Set(LEDGER.map(r=>r.statusKey))]};
+  const rows=LEDGER.filter(r=>(f.satker===DEFAULTS.satker||r.unitKey===f.satker)&&(f.pilar===DEFAULTS.pilar||r.pilar===f.pilar)&&(f.status===DEFAULTS.status||r.statusKey===f.status));
+  const set=k=>v=>{setF(p=>({...p,[k]:v}));setPage(1);};
+  const filtered=JSON.stringify(f)!==JSON.stringify(DEFAULTS);
+  const KPI={usulan:sum(rows,'diajukan'),disetujui:sum(rows,'disetujui'),kas:sum(rows,'kas'),lpj:sum(rows,'lpj'),sisaPagu:sum(rows,'sisa')}; KPI.sisaLpj=Math.max(0,KPI.kas-KPI.lpj);
+  const MON_BY_UNIT=[...new Set(rows.map(x=>x.unit))].map(unit=>{const a=rows.filter(x=>x.unit===unit);return {unit,disetujui:sum(a,'disetujui'),kas:sum(a,'kas'),lpj:sum(a,'lpj')};});
+  const STATUS_DOCS=segments(rows,'status');
+  const pageCount=Math.max(1,Math.ceil(rows.length/10)),cur=Math.min(page,pageCount);
   const exportExcel = () => {
     downloadExcel('Monitoring_Anggaran_Konsolidasi.xlsx', [
       ['Kode', 'Unit', 'Kegiatan', 'Ketua', 'Pilar', 'Diajukan', 'Disetujui WR II', 'Kas Dicairkan', 'LPJ Sah', 'Sisa Anggaran', 'Status'],
@@ -42,7 +43,7 @@ export default function MonitoringAnggaran() {
   const printRecap = () => {
     exportReportPdf({
       filename: 'Rekap_Audit_Monitoring_Anggaran.pdf',
-      title: 'Rekap Audit Monitoring Anggaran & Realisasi • TA 2024/2025 Genap',
+      title: 'Rekap Audit Monitoring Anggaran & Realisasi',
       subtitle: 'Universitas Adzkia Padang • Mode pengawasan eksekutif (read-only)',
       head: ['Kode', 'Unit', 'Kegiatan', 'Diajukan', 'Disetujui WR II', 'Kas Dicairkan', 'LPJ Sah', 'Sisa', 'Status'],
       body: rows.map((r) => [r.id, r.unit, r.title, formatRupiah(r.diajukan), formatRupiah(r.disetujui), formatRupiah(r.kas), formatRupiah(r.lpj), formatRupiah(r.sisa), r.status]),
@@ -53,7 +54,7 @@ export default function MonitoringAnggaran() {
   const d = detail?.detail;
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <PageHeader
         crumbs={[{ label: 'Pengawasan' }, { label: 'Monitoring Anggaran' }]}
         title="Monitoring Anggaran & Realisasi Multidimensi"
@@ -69,30 +70,30 @@ export default function MonitoringAnggaran() {
 
       <section className="card">
         <div className="rk-filters">
-          <FilterSelect label="Periode Anggaran" value="TA 2024/2025 Genap" onChange={() => {}} options={MON_FILTERS.periode} />
+          <FilterSelect label="Periode Anggaran" value={f.periode} onChange={set('periode')} options={MON_FILTERS.periode} />
           <FilterSelect label="Satuan Kerja" value={f.satker} onChange={set('satker')} options={MON_FILTERS.satker} />
           <FilterSelect label="Kategori Pilar" value={f.pilar} onChange={set('pilar')} options={MON_FILTERS.pilar} />
           <FilterSelect label="Status Verifikasi" value={f.status} onChange={set('status')} options={MON_FILTERS.status} />
           <button type="button" className="u-btn u-btn-soft" onClick={() => { setF(DEFAULTS); setPage(1); }} disabled={!filtered}><RotateCcw size={14} /> Reset Filter</button>
         </div>
         <div className="u-chips">
-          <span className="u-chip">38 Usulan Aktif</span>
-          <span>Menampilkan {rows.length} dari 38 program kerja (sampel data).</span>
+          <span className="u-chip">{LEDGER.length} Usulan</span>
+          <span>Menampilkan {rows.length} dari {LEDGER.length} program kerja.</span>
         </div>
       </section>
 
       <section className="rk-grid-kpi-6">
-        <SummaryCard tone="navy" label="Total Usulan Pagu" icon={ClipboardList} value={formatRupiah(KPI.usulan)} sub="38 Program Kerja Diajukan">
-          <p className="u-sum-sub">Fakultas & Unit • <b>100% Tercatat</b></p>
+        <SummaryCard tone="navy" label="Total Usulan Pagu" icon={ClipboardList} value={formatRupiah(KPI.usulan)} sub={`${rows.length} Program Kerja Diajukan`}>
+          <p className="u-sum-sub">Fakultas & Unit • Data tercatat</p>
         </SummaryCard>
-        <SummaryCard tone="slate" label="Disetujui WR II" icon={FileCheck2} value={formatRupiah(KPI.disetujui)} sub="84,9% Kuota Lolos Otorisasi">
-          <p className="u-sum-sub"><Scissors size={12} /> Koreksi SBM <b>{formatRupiah(KPI.koreksiSbm)}</b></p>
+        <SummaryCard tone="slate" label="Disetujui WR II" icon={FileCheck2} value={formatRupiah(KPI.disetujui)} sub={`${ratio(KPI.disetujui,KPI.usulan)}% dari usulan`}>
+          <p className="u-sum-sub">Nilai persetujuan tercatat</p>
         </SummaryCard>
-        <SummaryCard tone="blue" label="Kas Dicairkan (SP2D)" icon={Wallet} value={formatRupiah(KPI.kas)} sub="81,7% dari Total Disetujui">
-          <p className="u-sum-sub">Kas masuk rekening BSI Mandiri Univ</p>
+        <SummaryCard tone="blue" label="Kas Dicairkan (SP2D)" icon={Wallet} value={formatRupiah(KPI.kas)} sub={`${ratio(KPI.kas,KPI.disetujui)}% dari Total Disetujui`}>
+          <p className="u-sum-sub">Transaksi berstatus cair</p>
         </SummaryCard>
-        <SummaryCard tone="green" label="Faktual LPJ Sah" icon={CheckCircle2} value={formatRupiah(KPI.lpj)} sub="73,4% Akuntabilitas Kuitansi" />
-        <SummaryCard tone="rose" label="Sisa LPJ Berjalan" icon={Banknote} value={formatRupiah(KPI.sisaLpj)} sub="Cadangan Kasir Aman Likuid" />
+        <SummaryCard tone="green" label="Faktual LPJ Sah" icon={CheckCircle2} value={formatRupiah(KPI.lpj)} sub={`${ratio(KPI.lpj,KPI.kas)}% dari dana cair`} />
+        <SummaryCard tone="rose" label="Sisa LPJ Berjalan" icon={Banknote} value={formatRupiah(KPI.sisaLpj)} sub="Selisih cair dan realisasi final" />
         <SummaryCard tone="maroon" label="Saldo Komitmen Cair" icon={PiggyBank} value={formatRupiah(KPI.sisaPagu)} sub="Termin Lanjutan Menanti SP2D" />
       </section>
 
@@ -104,21 +105,7 @@ export default function MonitoringAnggaran() {
               <p>Pagu Otorisasi WR II vs Kas Dicairkan vs Berkas LPJ Tervalidasi</p>
             </div>
           </div>
-          <div className="rk-bars">
-            <div className="rk-bars-axis" aria-hidden="true">
-              {['500 Jt', '375 Jt', '250 Jt', '125 Jt', '0'].map((t) => <span key={t}>{t}</span>)}
-            </div>
-            <div className="rk-bars-plot">
-              {MON_BY_UNIT.map((u) => (
-                <div key={u.unit} className="rk-bar-group">
-                  <i className="rk-bar navy" style={{ height: `${(u.disetujui / max) * 100}%` }} title={`${u.unit} • Disetujui WR II ${formatRupiah(u.disetujui)}`} />
-                  <i className="rk-bar blue" style={{ height: `${(u.kas / max) * 100}%` }} title={`${u.unit} • Kas Dicairkan ${formatRupiah(u.kas)}`} />
-                  <i className="rk-bar maroon" style={{ height: `${(u.lpj / max) * 100}%` }} title={`${u.unit} • LPJ Faktual Sah ${formatRupiah(u.lpj)}`} />
-                  <span className="name">{u.unit}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ReportBars label="Komparasi realisasi per satuan kerja" groups={MON_BY_UNIT.map(u=>({key:u.unit,name:u.unit,label:rows.find(r=>r.unit===u.unit)?.raw?.unit_code||u.unit,values:[u.disetujui,u.kas,u.lpj]}))} series={[{label:'Disetujui WR II',color:'#161a77'},{label:'Kas Dicairkan',color:'#3b6fd4'},{label:'LPJ Faktual Sah',color:'#7a0c16'}]} />
           <div className="rk-chart-legend">
             <span><i style={{ background: '#161a77' }} /> Disetujui WR II</span>
             <span><i style={{ background: '#3b6fd4' }} /> Kas Dicairkan</span>
@@ -126,7 +113,7 @@ export default function MonitoringAnggaran() {
           </div>
           <div className="rk-callout">
             <AlertTriangle size={18} />
-            <div><strong>Catatan Auditor:</strong> Tarbiyah (FTK) memiliki serapan & kepatuhan LPJ tercepat (73%), Sarpras masih dalam siklus pengadaan fisik termin II.</div>
+            <div><strong>Catatan Auditor:</strong> Grafik mengikuti filter dan hanya menghitung LPJ final yang disahkan.</div>
           </div>
         </div>
 
@@ -134,14 +121,14 @@ export default function MonitoringAnggaran() {
           <div className="rk-sec-title">
             <div>
               <h2>Distribusi Status Berkas</h2>
-              <p>Posisi siklus penganggaran 38 program aktif</p>
+              <p>Posisi siklus penganggaran {rows.length} program</p>
             </div>
           </div>
           <div className="rk-donut-wrap">
-            <DonutChart label="38" sub="Program" segments={STATUS_DOCS.map((s) => ({ key: s.key, percent: s.percent, color: s.color }))} />
+            <DonutChart label={String(rows.length)} sub="Program" segments={STATUS_DOCS.map((s) => ({ key: s.key, percent: s.percent, color: s.color }))} />
             <Legend items={STATUS_DOCS.map((s) => ({ key: s.key, color: s.color, label: s.label, value: `${s.count} Dokumen (${String(s.percent).replace('.', ',')}%)` }))} />
           </div>
-          <div className="rk-mutu"><span>Konsolidasi</span><span>100% Valid</span></div>
+          <div className="rk-mutu"><span>Konsolidasi</span><span>Data tercatat</span></div>
         </div>
       </section>
 
@@ -173,7 +160,7 @@ export default function MonitoringAnggaran() {
               {rows.length === 0 && (
                 <tr><td colSpan={10}><div className="u-empty"><strong>Tidak ada program kerja</strong>Tidak ada data yang cocok dengan filter ini.</div></td></tr>
               )}
-              {rows.map((r) => (
+              {rows.slice((cur-1)*10,cur*10).map((r) => (
                 <tr key={r.id}>
                   <td><span className="u-cell-title">{r.unit}</span><span className="u-cell-sub u-id">{r.id}</span></td>
                   <td className="rk-act"><strong>{r.title}</strong><span>Ketua: {r.ketua}</span></td>
@@ -190,20 +177,20 @@ export default function MonitoringAnggaran() {
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={3} className="rk-total-label">Total Konsolidasi (38 Program Sample)</td>
+                <td colSpan={3} className="rk-total-label">Total Konsolidasi Terpilih</td>
                 <td className="num">{formatRupiah(KPI.usulan)}</td>
                 <td className="num">{formatRupiah(KPI.disetujui)}</td>
                 <td className="num">{formatRupiah(KPI.kas)}</td>
                 <td className="num">{formatRupiah(KPI.lpj)}</td>
                 <td className="num">{formatRupiah(KPI.sisaPagu)}</td>
-                <td colSpan={2}><span className="u-hint">Data otomatis terhubung API Bank & LPJ</span></td>
+                <td colSpan={2}><span className="u-hint">Data transaksi sistem</span></td>
               </tr>
             </tfoot>
           </table>
         </div>
         <div className="u-tfoot-bar">
-          <span>Menampilkan <b>{rows.length ? `1–${rows.length}` : '0'}</b> dari <b>38</b> program kerja universitas periode TA 2024/2025 Genap</span>
-          <Pagination page={page} pageCount={3} onChange={(p) => { setPage(p); if (p !== 1) toast.push('Halaman lain hanya tersedia saat terhubung ke API (data contoh).', 'error'); }} />
+          <span>Menampilkan <b>{rows.length ? `${(cur-1)*10+1}–${Math.min(cur*10,rows.length)}` : '0'}</b> dari <b>{rows.length}</b> program kerja</span>
+          <Pagination page={cur} pageCount={pageCount} onChange={setPage} />
         </div>
       </section>
 
@@ -232,7 +219,7 @@ export default function MonitoringAnggaran() {
               </div>
             )}
             {detail.note && <div className="u-note u-note-warn"><AlertTriangle size={18} /><div><strong>Perhatian</strong><p>{detail.note}</p></div></div>}
-            {!d && <p className="u-hint">Rincian RAB, jejak kronologi, dan dokumen digital untuk program ini tersedia saat terhubung ke API.</p>}
+            {!d && <p className="u-hint">Rincian dokumen tidak dimuat pada ringkasan ini.</p>}
             {d && (
               <>
                 <div>

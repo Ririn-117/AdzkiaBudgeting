@@ -30,7 +30,7 @@ export default function YayasanKeputusan() {
   const toast = useToast();
   const { pending, approveRequest, rejectRequest, rekeningKas } = useYayasan();
 
-  const item = pending.find((p) => p.id === id) || pending[0];
+  const item = pending.find((p) => p.id === id);
 
   const [tindakan, setTindakan] = useState('penuh');
   const [catatan, setCatatan] = useState(

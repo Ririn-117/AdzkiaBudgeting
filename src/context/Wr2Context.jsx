@@ -12,6 +12,7 @@ import {
   INITIAL_SUBMISSIONS,
 } from '../data/wr2Data';
 
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { formatShortDate } from '../services/unitService';
 import {
@@ -81,18 +82,18 @@ function mapDbSubmissionToWr2(s) {
 
   return {
     id: s.code,
-    unit: s.unit_name || 'Prodi S1 PGMI',
-    faculty: 'Fakultas Tarbiyah (FTK)',
-    fc: 'FTK',
+    unit: s.unit_name || 'Unit tidak diketahui',
+    faculty: s.parent_faculty || '—',
+    fc: s.unit_code || '',
     title: s.title,
     pic: s.pic,
     amount: Number(s.total_amount || 0),
     mak: 'MAK: 521211 (Bahan)',
     fund: s.source || 'Pagu RKAT Prodi',
     date: dt,
-    time: '09:15',
+    time: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
     entry: dt,
-    entryTime: '09:15 WIB',
+    entryTime: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
     wait: 1,
     docs: [3, 3],
     category: s.category || 'Honor & Bahan',
@@ -100,20 +101,21 @@ function mapDbSubmissionToWr2(s) {
     result,
     sk: s.sk_number || null,
     decidedAt: s.approved_at
-      ? `${formatShortDate(s.approved_at)} 09:00 WIB`
+      ? formatShortDate(s.approved_at)
       : undefined,
     note: s.revision_note || s.position_label || 'Sesuai telaah BKPU.',
   };
 }
 
 export function Wr2Provider({ children }) {
-  const [submissions, setSubmissions] = useState(INITIAL_SUBMISSIONS);
+  const { pathname } = useLocation();
+  const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  const [logs, setLogs] = useState([]);
 
   const refreshNotifs = useCallback(async () => {
     setNotifsLoading(true);
@@ -151,42 +153,10 @@ export function Wr2Provider({ children }) {
 
     setLoading(true);
 
-    api.get('/submissions?size=200')
+    api.get('/reports')
       .then((res) => {
-        if (!active || !Array.isArray(res?.submissions)) return;
-
-        const dbList = res.submissions
-          .filter(
-            (s) =>
-              s.workflow_stage === 'wr2_review' ||
-              s.status === 'disetujui'
-          )
-          .map(mapDbSubmissionToWr2);
-
-        if (dbList.length === 0) return;
-
-        setSubmissions((prev) => {
-          const byId = new Map(
-            dbList.map((x) => [x.id, x])
-          );
-
-          const updatedPrev = prev.map((p) =>
-            byId.has(p.id)
-              ? { ...p, ...byId.get(p.id) }
-              : p
-          );
-
-          const existingIds = new Set(
-            prev.map((p) => p.id)
-          );
-
-          const newOnes = dbList.filter(
-            (x) => !existingIds.has(x.id)
-          );
-
-          return [...newOnes, ...updatedPrev];
-        });
-
+        if (!active) return;
+        setSubmissions(res.submissions.filter(s => s.funding_source === 'pagu' && ['wr2_review','approved','revisi_unit','rejected'].includes(s.workflow_stage)).map(mapDbSubmissionToWr2));
         setError(null);
       })
       .catch((e) => {
@@ -203,7 +173,7 @@ export function Wr2Provider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
 
   const decide = useCallback((subs, type, note) => {
     const t = stamp();

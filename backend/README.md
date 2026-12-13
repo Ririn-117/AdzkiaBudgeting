@@ -1,3 +1,7 @@
+# Versi transisi database 3NF
+
+**Baca [panduan transisi](../TRANSISI_DATABASE_3NF.md) terlebih dahulu.** Gunakan database tujuan terpisah. Versi ini belum diuji integrasi pada server MySQL aktual.
+
 # Adzkia E-Budgeting Backend API
 
 Backend REST API untuk **Sistem Informasi E-Budgeting Universitas Adzkia Padang** yang mencakup fitur **Tahap 4 (Fitur Inti)** dan **Tahap 5 (Fitur Lanjutan & Integrasi)** tanpa mengubah frontend yang sudah ada.

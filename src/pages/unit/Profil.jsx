@@ -4,7 +4,7 @@ import {
   PenLine, Pencil, Phone, Save, ShieldCheck, SlidersHorizontal, Smartphone, UserRound, Laptop, KeyRound, Upload, ArrowRight, ShieldAlert,
 } from 'lucide-react';
 import {
-  ACCESS_ROWS, AUDIT_LOG, BASE, PROFILE_FORM, PROFILE_PREFS,
+  ACCESS_ROWS, BASE, PROFILE_PREFS,
 } from '../../data/unitData';
 import {
   changePasswordRequest,
@@ -19,6 +19,8 @@ import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from '../../context/AuthContext';
+import { unitIdentity } from '../../utils/unitIdentity';
+import { useActivePeriod } from '../../components/reports/useActivePeriod';
 
 const TABS = [
   ['bio', 'Biodata & Unit Kerja', UserRound],
@@ -53,15 +55,16 @@ function mapSessionRow(s) {
 
 export default function Profil() {
   const toast = useToast();
-  const { updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
+  const period = useActivePeriod();
   const photoRef = useRef(null);
   const sigRef = useRef(null);
 
   const [tab, setTab] = useState('bio');
   const [userInfo, setUserInfo] = useState(null);
   const [profileErr, setProfileErr] = useState('');
-  const [saved, setSaved] = useState({ phone: PROFILE_FORM.phone, prefs: PROFILE_PREFS });
-  const [phone, setPhone] = useState(PROFILE_FORM.phone);
+  const [saved, setSaved] = useState({ phone: user?.phone || '', prefs: PROFILE_PREFS });
+  const [phone, setPhone] = useState(user?.phone || '');
   const [prefs, setPrefs] = useState(PROFILE_PREFS);
   const [phoneErr, setPhoneErr] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -85,7 +88,7 @@ export default function Profil() {
         const u = res.user;
         setUserInfo(u);
         setProfileErr('');
-        const nextPhone = u.phone || PROFILE_FORM.phone;
+        const nextPhone = u.phone || '';
         const nextPrefs = {
           twofa: Boolean(u.twofa_enabled ?? true),
           whatsapp: Boolean(u.whatsapp_notif ?? true),
@@ -194,12 +197,14 @@ export default function Profil() {
     }
   };
 
-  const displayName = userInfo?.name || PROFILE_FORM.fullName;
-  const displayEmail = userInfo?.email || PROFILE_FORM.email;
-  const displayNidn = userInfo?.nidn || PROFILE_FORM.nidn;
-  const displayRank = userInfo?.rank || PROFILE_FORM.rank;
-  const displayUnit = userInfo?.unit_name || 'FTK Universitas Adzkia Padang';
-  const initials = displayName.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'RH';
+  const account = userInfo || user;
+  const identity = unitIdentity(account);
+  const displayName = identity.name;
+  const displayEmail = account?.email || 'Belum tercatat';
+  const displayNidn = account?.nidn || 'Belum tercatat';
+  const displayRank = account?.rank || 'Belum tercatat';
+  const displayUnit = identity.unitName;
+  const initials = displayName.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
   const prefRows = [
     ['twofa', ShieldCheck, 'Otentikasi Dua Faktor (2FA)', 'Wajibkan kode keamanan OTP setiap menyetujui kuitansi belanja di atas Rp 10.000.000'],
@@ -228,8 +233,8 @@ export default function Profil() {
           <button type="button" aria-label="Ganti foto" onClick={() => photoRef.current?.click()}><Camera size={16} /></button>
         </div>
         <div className="u-profile-info">
-          <h2>{displayName} <span className="u-tag">Kaprodi / Pengusul RKAT</span></h2>
-          <p>Ketua Program Studi S1 Pendidikan Guru Madrasah Ibtidaiyah (PGMI)</p>
+          <h2>{displayName} <span className="u-tag">Unit / Pengusul RKAT</span></h2>
+          <p>{identity.position} — {identity.unitName}</p>
           <div className="u-profile-meta">
             <span><IdCard size={14} /> NIDN: <b>{displayNidn}</b></span>
             <span><Network size={14} /> {displayUnit}</span>
@@ -264,7 +269,7 @@ export default function Profil() {
                   <ReadField label="Nama Lengkap & Gelar Akademik" value={displayName} icon={BadgeCheck} hint="Data master dilindungi kebijakan BKN/Kemenag." />
                   <ReadField label="NIDN / NIP Kampus" value={displayNidn} icon={Lock} hint="Nomor Induk Dosen Nasional terdaftar di PDDikti." />
                   <ReadField label="Pangkat / Jabatan Fungsional" value={displayRank} />
-                  <ReadField label="Status Kepegawaian & TMT" value={PROFILE_FORM.employment} />
+                  <ReadField label="Status Kepegawaian & TMT" value={account?.employment_status || 'Belum tercatat'} />
                   <ReadField label="Email Resmi Institusi" value={displayEmail} icon={ShieldCheck} hint="Digunakan untuk akses SSO & korespondensi formal RKAT." />
                   <div className="u-field">
                     <label className="u-label" htmlFor="phone">Nomor WhatsApp / Seluler Aktif</label>
@@ -352,10 +357,10 @@ export default function Profil() {
           <section className="card">
             <h2 className="u-h2"><ShieldAlert size={20} /> Hak Akses Anggaran</h2>
             <dl className="u-kv">
-              <div><dt>Peran Sistem</dt><dd>Unit Pengusul (Kaprodi)</dd></div>
+              <div><dt>Peran Sistem</dt><dd>Unit Pengusul</dd></div>
               <div><dt>Tingkat Otoritas</dt><dd style={{ color: '#0b6b44' }}>Tingkat I (Pengusul Murni)</dd></div>
-              <div><dt>Persetujuan Dekan</dt><dd>Fakultas Tarbiyah</dd></div>
-              <div><dt>Tahun Anggaran Aktif</dt><dd style={{ color: '#7a0c16' }}>2024/2025 Genap</dd></div>
+              <div><dt>Unit Induk</dt><dd>{identity.faculty || 'Belum tercatat'}</dd></div>
+              <div><dt>Tahun Anggaran Aktif</dt><dd style={{ color: '#7a0c16' }}>{period?.label || 'Belum ditetapkan'}</dd></div>
             </dl>
             <div className="u-note" style={{ marginTop: '0.8rem' }}>
               <ClipboardList size={18} />
@@ -389,22 +394,14 @@ export default function Profil() {
 
           <section className="card">
             <h2 className="u-h2"><History size={20} /> Catatan Audit Akun</h2>
-            <ul className="u-timeline">
-              {AUDIT_LOG.slice(0, 3).map((a) => (
-                <li key={a.id} className={`tl-${a.tone}`}><i /><div><strong style={{ fontSize: '0.88rem' }}>{a.title}</strong><p style={{ fontSize: '0.8rem', color: '#64748b' }}>{a.meta}</p></div></li>
-              ))}
-            </ul>
+            <p className="u-hint">Riwayat audit akun belum tersedia pada halaman ini.</p>
             <button type="button" className="u-link" onClick={() => setAuditOpen(true)}>Lihat Rekam Jejak Selengkapnya <ArrowRight size={13} /></button>
           </section>
         </aside>
       </div>
 
       <Modal open={auditOpen} wide title="Rekam Jejak Akun" onClose={() => setAuditOpen(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setAuditOpen(false)}>Tutup</button>}>
-        <ul className="u-timeline">
-          {AUDIT_LOG.map((a) => (
-            <li key={a.id} className={`tl-${a.tone}`}><i /><div><strong>{a.title}</strong><p>{a.meta}</p></div></li>
-          ))}
-        </ul>
+        <p className="u-hint">Riwayat audit akun belum tersedia pada halaman ini.</p>
       </Modal>
     </div>
   );

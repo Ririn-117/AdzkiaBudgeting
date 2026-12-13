@@ -1,14 +1,23 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import multer from 'multer';
+import { env } from '../config/env.js';
+import { normalizeSubstitutionRab } from '../utils/substitutionRab.js';
 import { getDb, runTransaction } from '../database/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { ROLES } from '../config/constants.js';
 import { uploadLpjEvidence } from '../utils/upload.js';
 import { createNotification, logAudit } from '../utils/audit.js';
-import { activePeriod, today, fail, rupiah, calculateRealizations, balance } from '../utils/financeRules.js';
+import { activePeriod, today, fail, calculateRealizations, balance } from '../utils/financeRules.js';
 const router=Router();
 const financeTransaction = fn => runTransaction(fn, {readCommitted:true});
 const U=ROLES.UNIT_PRODI, B=ROLES.BKPU;
+const uploadSubstitutionDocument = multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fieldSize:1024*1024,fields:7},fileFilter(_req,file,cb){
+ if(file.mimetype==='application/pdf' && /\.pdf$/i.test(file.originalname)) return cb(null,true);
+ cb(Object.assign(new Error('Dokumen pendukung harus PDF (maks. 10 MB).'),{status:400}));
+}}).single('document');
 const code=prefix=>`${prefix}-${new Date().getFullYear()}-${randomUUID().slice(0,12).toUpperCase()}`;
 const unit=(req)=>{if(!req.user.unit_id) fail('Akun belum terhubung dengan unit.',403);return req.user.unit_id;};
 const lock=(db,id)=>{if(!db.prepare('SELECT id FROM units WHERE id=? FOR UPDATE').get(id)) fail('Unit tidak ditemukan.',404);};
@@ -17,7 +26,7 @@ const paid=(db,id)=>Number(db.prepare("SELECT COALESCE(SUM(amount),0) n FROM dis
 const sub=(db,id)=>db.prepare('SELECT s.*,u.name unit_name,bp.label period_label FROM submissions s LEFT JOIN units u ON u.id=s.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id WHERE s.id=? OR s.code=? OR s.id=(SELECT submission_id FROM lpjs WHERE code=?)').get(Number(id)||-1,String(id),String(id));
 const items=(db,id)=>db.prepare('SELECT * FROM submission_items WHERE submission_id=? ORDER BY id').all(id);
 const latest=(db,id)=>db.prepare("SELECT * FROM lpjs WHERE submission_id=? ORDER BY (status='disetujui') DESC,id DESC LIMIT 1").get(id);
-const outstanding=(db,id)=>db.prepare("SELECT COUNT(*) n FROM disbursements WHERE submission_id=? AND status IN ('proses','menunggu_bkpu')").get(id).n;
+const outstanding=(db,id)=>db.prepare("SELECT COUNT(*) n FROM disbursements WHERE submission_id=? AND status IN ('proses','menunggu_bkpu','menunggu_yayasan','menunggu_bendahara')").get(id).n;
 function authorize(req,s) { if(!s) fail('Kegiatan tidak ditemukan.',404);if(req.user.role===U && s.unit_id!==unit(req)) fail('Akses ditolak.',403); }
 function ledger(db,uid,pid) {
  const credits=db.prepare('SELECT c.*,l.code lpj_code,s.title,s.code activity_code FROM substitution_credits c JOIN lpjs l ON l.id=c.lpj_id JOIN submissions s ON s.id=l.submission_id WHERE c.unit_id=? AND c.period_id=? ORDER BY c.created_at DESC').all(uid,pid);
@@ -33,20 +42,34 @@ router.get('/substitusi',requireAuth,requireRole(U),(req,res)=>{
  res.json({period:p||null,...(p?ledger(db,uid,p.id):balance(0,0,0)),history});
 });
 router.get('/substitusi/queue',requireAuth,requireRole(B),(req,res)=>{
- const db=getDb();const rows=db.prepare("SELECT d.*,s.title activity,s.background reason,s.start_date,s.end_date,u.name unit_name,bp.label period_label FROM disbursements d JOIN submissions s ON s.id=d.submission_id JOIN units u ON u.id=d.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id WHERE d.funding_source='substitusi' ORDER BY d.id DESC").all();res.json({rows:rows.map(r=>({...r,items:items(db,r.submission_id)}))});
+ const db=getDb();const rows=db.prepare("SELECT d.*,s.title activity,s.background reason,s.pic,s.start_date,s.end_date,u.name unit_name,bp.label period_label FROM disbursements d JOIN submissions s ON s.id=d.submission_id JOIN units u ON u.id=d.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id WHERE d.funding_source='substitusi' ORDER BY d.id DESC").all();res.json({rows:rows.map(r=>({...r,items:items(db,r.submission_id),documents:db.prepare('SELECT * FROM submission_documents WHERE submission_id=? ORDER BY id').all(r.submission_id)}))});
 });
-router.post('/substitusi',requireAuth,requireRole(U),(req,res)=>{
- const result=financeTransaction(db=>{
+router.post('/substitusi',requireAuth,requireRole(U),uploadSubstitutionDocument,(req,res)=>{
+ let writtenPath;
+ let result;
+ try { result=financeTransaction(db=>{
  const uid=unit(req);lock(db,uid);const p=period(db);if(!p)fail('Tidak ada periode anggaran aktif.');
- const {title,reason,start_date,end_date,items:raw}=req.body||{};
+ const {title,reason,start_date,end_date,pic= req.user.name}=req.body||{};
+ let raw=req.body?.items;
+ if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{fail('Format rincian RAB tidak valid.');}}
+ if(typeof pic!=='string'||!pic.trim()||pic.trim().length>255)fail('Penanggung jawab wajib diisi (maks. 255 karakter).');
+ if(req.file&&(req.file.buffer.subarray(0,5).toString()!=='%PDF-'||req.file.originalname.length>255))fail('Dokumen pendukung PDF tidak valid.');
  if(typeof title!=='string'||!title.trim()||title.trim().length>500||typeof reason!=='string'||!reason.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(start_date||'')||!/^\d{4}-\d{2}-\d{2}$/.test(end_date||'')||start_date>end_date||start_date<p.start_date||end_date>p.end_date||!Array.isArray(raw)||!raw.length)fail('Lengkapi kebutuhan, alasan, tanggal dalam periode, dan rincian item.');
- const detail=raw.map(i=>{if(!i||typeof i!=='object')fail('Rincian item tidak valid.');const amount=rupiah(i.amount);if(typeof i.name!=='string'||!i.name.trim()||i.name.trim().length>255||String(i.spec||'').length>500||!amount)fail('Nama dan nominal setiap item wajib diisi; nama maks. 255 dan spesifikasi maks. 500 karakter.');return {...i,amount};});
- const total=detail.reduce((a,i)=>a+i.amount,0);if(!Number.isSafeInteger(total)||total>ledger(db,uid,p.id).available)fail('Saldo substitusi tidak mencukupi.');
+ const {items:detail,total}=normalizeSubstitutionRab(raw,ledger(db,uid,p.id).available);
  const u=db.prepare('SELECT * FROM units WHERE id=?').get(uid);if(!u.bsi_account)fail('Lengkapi rekening unit terlebih dahulu.');
- const id=db.prepare("INSERT INTO submissions(code,period_id,unit_id,user_id,title,pic,category,source,funding_source,start_date,end_date,background,total_amount,status,workflow_stage,locked,completeness) VALUES (?,?,?,?,?,?, 'Internal','Substitusi','substitusi',?,?,?,?,'disetujui','approved',1,100)").run(code('SUB'),p.id,uid,req.user.id,title.trim(),req.user.name,start_date,end_date,reason.trim(),total).lastInsertRowid;
- for(const i of detail) db.prepare('INSERT INTO submission_items(submission_id,name,spec,qty,unit,price,subtotal) VALUES (?,?,?,1,\'Paket\',?,?)').run(id,i.name.trim(),String(i.spec||''),i.amount,i.amount);
+ const id=db.prepare("INSERT INTO submissions(code,period_id,unit_id,user_id,title,pic,category,source,funding_source,start_date,end_date,background,total_amount,status,workflow_stage,locked,completeness) VALUES (?,?,?,?,?,?, 'Internal','Substitusi','substitusi',?,?,?,?,'disetujui','approved',1,100)").run(code('SUB'),p.id,uid,req.user.id,title.trim(),pic.trim(),start_date,end_date,reason.trim(),total).lastInsertRowid;
+ for(const i of detail) db.prepare('INSERT INTO submission_items(submission_id,name,spec,spend_category,qty,unit,price,subtotal) VALUES (?,?,?,?,?,?,?,?)').run(id,i.name,i.spec,i.spend_category,i.qty,i.unit,i.price,i.subtotal);
+ if(req.file){
+  const filename=`substitution-${randomUUID()}.pdf`,dir=path.join(env.uploadDir,'documents');
+  fs.mkdirSync(dir,{recursive:true});
+  writtenPath=path.join(dir,filename);
+  fs.writeFileSync(writtenPath,req.file.buffer,{flag:'wx'});
+  db.prepare('INSERT INTO submission_documents(submission_id,doc_type,file_name,file_path,file_size,mime_type) VALUES (?,?,?,?,?,?)').run(id,'Dokumen Pendukung Substitusi',req.file.originalname,`/uploads/documents/${filename}`,req.file.size,'application/pdf');
+ }
  const d=code('PC-SUB');db.prepare("INSERT INTO disbursements(code,submission_id,unit_id,requested_by,termin,amount,bank_name,bank_account,status,status_label,funding_source) VALUES (?,?,?,?,'Termin Tunggal',?,?,?,'menunggu_bkpu','Menunggu Persetujuan BKPU','substitusi')").run(d,id,uid,req.user.id,total,u.bsi_bank_name,u.bsi_account);
- audit(req,'Substitusi','request',d);notify(B,'Persetujuan pencairan substitusi',`${d}: ${title}`);return {code:d};});res.status(201).json(result);
+ audit(req,'Substitusi','request',d);notify(B,'Persetujuan pencairan substitusi',`${d}: ${title}`);return {code:d};});
+ } catch(error){if(writtenPath){try{fs.unlinkSync(writtenPath);}catch{}}throw error;}
+ res.status(201).json(result);
 });
 router.post('/substitusi/:id/decision',requireAuth,requireRole(B),(req,res)=>{
  financeTransaction(db=>{let r=db.prepare("SELECT * FROM disbursements WHERE id=? AND funding_source='substitusi'").get(req.params.id);if(!r)fail('Permintaan tidak ditemukan.',404);lock(db,r.unit_id);r=db.prepare('SELECT * FROM disbursements WHERE id=? FOR UPDATE').get(r.id);if(r.status!=='menunggu_bkpu')fail('Permintaan telah diproses.');const {decision,note=''}=req.body||{};if(typeof note!=='string'||!['approve','reject'].includes(decision)||decision==='reject'&&!note.trim())fail('Pilih keputusan dan isi alasan penolakan.');const s=sub(db,r.submission_id);const p=db.prepare('SELECT * FROM budget_periods WHERE id=?').get(s.period_id);if(decision==='approve'&&!activePeriod(p))fail('Periode telah berakhir.');const status=decision==='approve'?'proses':'ditolak';db.prepare('UPDATE disbursements SET status=?,status_label=?,bkpu_note=?,bkpu_by=?,bkpu_at=NOW() WHERE id=?').run(status,decision==='approve'?'Menunggu ACC Bendahara':'Ditolak BKPU',note,req.user.id,r.id);audit(req,'Substitusi',decision,r.code);notify(decision==='approve'?ROLES.BENDAHARA_KAMPUS:U,`Substitusi ${decision==='approve'?'disetujui':'ditolak'} BKPU`,r.code,decision==='reject'?r.requested_by:undefined);});res.json({message:'Keputusan tersimpan.'});

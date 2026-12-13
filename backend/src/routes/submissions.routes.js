@@ -11,7 +11,7 @@ const router = Router();
 function findSubmission(idOrCode) {
   const db = getDb();
   return db.prepare(`
-    SELECT s.*, u.name AS unit_name, u.code AS unit_code, bp.label AS ta
+    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta
     FROM submissions s
     LEFT JOIN units u ON u.id = s.unit_id
     LEFT JOIN budget_periods bp ON bp.id = s.period_id
@@ -45,7 +45,7 @@ router.get('/', requireAuth, (req, res) => {
   }
 
   const allRows = db.prepare(`
-    SELECT s.*, u.name AS unit_name, u.code AS unit_code, bp.label AS ta
+    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta
     FROM submissions s
     LEFT JOIN units u ON u.id = s.unit_id
     LEFT JOIN budget_periods bp ON bp.id = s.period_id
@@ -54,7 +54,7 @@ router.get('/', requireAuth, (req, res) => {
       AND (? = '' OR bp.label = ?)
       AND (? = '' OR s.status = ?)
       AND (? = '' OR s.category = ?)
-    ORDER BY s.created_at DESC
+    ORDER BY s.created_at DESC, s.id DESC
   `).all(
     unitFilter, unitFilter,
     q, `%${String(q).toLowerCase()}%`,
@@ -224,11 +224,11 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   res.status(201).json({ submission: findSubmission(created) });
 });
 
-router.put('/:idOrCode', requireAuth, (req, res) => {
+router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
   if (req.user.role === ROLES.UNIT_PRODI && (!req.user.unit_id || sub.unit_id !== req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
-  if (sub.locked) {
+  if (sub.locked || ![SUBMISSION_STATUS.DRAFT,SUBMISSION_STATUS.REVISI].includes(sub.status)) {
     return res.status(409).json({ message: 'Berkas terkunci selama proses verifikasi dan tidak dapat diubah.' });
   }
 
@@ -318,6 +318,16 @@ router.post('/:idOrCode/submit', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLE
   }
 
   runTransaction((tx) => {
+    if (req.user.role === ROLES.UNIT_PRODI) {
+      const unit = tx.prepare('SELECT * FROM units WHERE id = ? FOR UPDATE').get(sub.unit_id);
+      const active = tx.prepare("SELECT id FROM budget_periods WHERE status='aktif' ORDER BY id DESC LIMIT 1 FOR UPDATE").get();
+      const allocation = active && tx.prepare('SELECT amount FROM period_unit_allocations WHERE period_id=? AND unit_id=?').get(active.id, sub.unit_id);
+      const pagu = Number(allocation?.amount ?? unit?.pagu_allocated ?? 0);
+      const used = Number(tx.prepare("SELECT COALESCE(SUM(total_amount),0) AS total FROM submissions WHERE unit_id=? AND funding_source='pagu' AND status<>'draft' AND id<>?").get(sub.unit_id, sub.id).total);
+      if (Number(sub.total_amount) > Math.max(0, pagu - used)) {
+        throw Object.assign(new Error('Total usulan melebihi pagu unit yang tersedia.'), { status: 400 });
+      }
+    }
     tx.prepare(`
       UPDATE submissions
       SET status = ?, workflow_stage = ?, locked = 1, position_label = 'Antrean Verifikasi BKPU',
@@ -346,33 +356,6 @@ router.post('/:idOrCode/submit', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLE
 
   res.json({ message: 'Pengajuan berhasil dikirim ke BKPU.', submission: findSubmission(sub.id) });
 });
-
-function ensureSubmissionExists(idOrCode, meta = {}, userId = null) {
-  let sub = findSubmission(idOrCode);
-  if (sub || !meta?.title) return sub;
-  const db = getDb();
-  const activePeriod = db.prepare("SELECT id FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1").get();
-  const unitRow = meta.unit
-    ? db.prepare('SELECT id FROM units WHERE name LIKE ? OR code = ? LIMIT 1').get(`%${meta.unit}%`, meta.unit)
-    : null;
-  db.prepare(`
-    INSERT INTO submissions (
-      code, period_id, unit_id, user_id, title, pic, category, source,
-      total_amount, status, workflow_stage, locked, completeness, submitted_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'verifikasi', 'bkpu_review', 1, 100, NOW())
-  `).run(
-    String(idOrCode),
-    activePeriod?.id || null,
-    unitRow?.id || null,
-    userId,
-    String(meta.title),
-    String(meta.pic || 'Kaprodi'),
-    CATEGORIES.includes(meta.category) ? meta.category : 'Akademik',
-    String(meta.source || 'Pagu Unit'),
-    Number(meta.amount || 0)
-  );
-  return findSubmission(idOrCode);
-}
 
 router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
@@ -460,9 +443,10 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
 });
 
 router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2, ROLES.YAYASAN, ROLES.REKTOR, ROLES.ADMINISTRATOR), (req, res) => {
-  const sub = ensureSubmissionExists(req.params.idOrCode, req.body, req.user.id);
+  const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
 
+  if (![WORKFLOW_STAGE.WR2_REVIEW, WORKFLOW_STAGE.YAYASAN_REVIEW].includes(sub.workflow_stage)) return res.status(409).json({message:'Pengajuan tidak berada pada tahap persetujuan.'});
   const { decision, note = '', sk_number = '' } = req.body || {};
   if (!['approve', 'revisi', 'reject'].includes(decision)) {
     return res.status(400).json({ message: 'Decision harus approve, revisi, atau reject.' });

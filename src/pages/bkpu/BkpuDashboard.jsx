@@ -1,3 +1,5 @@
+import {useOriginalReport,ReportFeedback} from '../../components/reports/useOriginalReport';
+import {date} from '../../components/reports/originalReportData';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -8,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
-import { BASE, PAGU_UNIVERSITAS, RESULT_META, STAGE_META, TA } from '../../data/bkpuData';
+import { BASE, RESULT_META, STAGE_META } from '../../data/bkpuData';
 import { Donut, SlaChip, sum } from '../../components/bkpu/shared';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
@@ -17,7 +19,10 @@ import { api } from '../../services/api';
 export default function BkpuDashboard() {
   const { user } = useAuth();
   const toast = useToast();
-  const { queue, lpjQueue, submissions, lpjs, logs } = useBkpu();
+  const { queue, lpjQueue, submissions, lpjs } = useBkpu();
+  const live=useOriginalReport();
+  const PAGU_UNIVERSITAS=live.report.stats.pagu, TA='Semua periode';
+  const logs=live.report.history.filter(h=>h.role==='bkpu').map(h=>({id:h.key,ref:h.code,title:h.sub.title,sub:h.code,unit:h.sub.unit_name,date:date(h.date),time:date(h.date),note:h.note,kind:h.kind==='Pengajuan'?'ANGGARAN':h.kind==='LPJ'?'AUDIT LPJ':'PENCAIRAN',result:h.action==='reject'?'tolak':h.action==='revisi'?'revisi':h.kind==='LPJ'?'sah':'lolos'}));
   const [q, setQ] = useState('');
   const [sortBy, setSortBy] = useState('sla');
   const [dashStats, setDashStats] = useState(null);
@@ -70,13 +75,13 @@ export default function BkpuDashboard() {
     { tone: 'maroon', label: 'Menunggu Verifikasi', icon: ClipboardCheck, big: queueCount, unit: 'Berkas', value: <RevealAmount value={queueSum} />, foot: [`${nearSla} Mendekati SLA`, 'Antrean RKAT'] },
     { tone: 'slate', label: 'Telah Diverifikasi', icon: CheckCircle2, big: verifiedCount, unit: 'Berkas', value: <RevealAmount value={verifiedSum} />, foot: ['Telah diteruskan ke WR2', `${passPct}% Lolos`] },
     { tone: 'maroon', label: 'Perlu Revisi Unit', icon: ListChecks, big: revisiCount, unit: 'Berkas', value: <RevealAmount value={sum(fix, 'amount')} />, foot: ['Menunggu Pemohon', 'SBM / Rincian'] },
-    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: <RevealAmount value={queueSum} />, sub: `${queueCount} usulan aktif dalam antrean telaah`, foot: ['Fisibilitas Kas', `${((queueSum / PAGU_UNIVERSITAS) * 100).toFixed(1)}% Pagu`] },
+    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: <RevealAmount value={queueSum} />, sub: `${queueCount} usulan aktif dalam antrean telaah`, foot: ['Fisibilitas Kas', `${(PAGU_UNIVERSITAS?((queueSum / PAGU_UNIVERSITAS)*100).toFixed(1):0)}% Pagu`] },
     { tone: 'blue', label: 'LPJ Masuk', icon: FileCheck2, big: lpjQueueCount, unit: 'LPJ', value: <RevealAmount value={sum(lpjQueue, 'real')} />, foot: ['Uji Kuitansi', 'Tahap 1 Audit'] },
     { tone: 'rose', label: 'LPJ Belum Lengkap', icon: FileText, big: lpjFix.length, unit: 'LPJ', sub: 'Cap basah & faktur pajak', link: [`${BASE}/lpj?tab=revisi`, 'Perlu Komunikasi'] },
   ];
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       {dashError && (
         <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
           <span>{dashError}</span>

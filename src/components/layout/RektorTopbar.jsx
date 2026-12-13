@@ -1,8 +1,10 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { ChevronRight, Eye, Menu, ShieldCheck } from 'lucide-react';
 import { PERIOD, REKTOR_PROFILE } from '../../data/rektorData';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function RektorTopbar({ user, onMenuClick }) {
+  const period = useActivePeriod();
   const name = user?.name && user.name !== 'Rektor' ? user.name : REKTOR_PROFILE.name;
   const initial = name.replace(/^(Prof\.|Dr\.|H\.|\s)+/g, '').trim()[0]?.toUpperCase() ?? 'R';
 
@@ -17,7 +19,7 @@ export default function RektorTopbar({ user, onMenuClick }) {
       </div>
       <div className="topbar-spacer" />
       <div className="rk-live-chip">
-        <i /> {PERIOD.ta} • Data Terkonsolidasi Real-time
+        <i /> {period?.label || 'Tidak ada periode aktif'} • Data database
       </div>
       <div className="role-chip"><Eye size={14} /> Mode: <strong>Read-Only</strong></div>
       <div className="user-chip">

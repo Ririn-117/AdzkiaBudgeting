@@ -12,7 +12,7 @@ function getMysqlConfig() {
     port: Number(env.dbPort || 3306),
     user: env.dbUser || 'root',
     password: env.dbPassword ?? '',
-    database: env.dbName || 'adzkia_ebudgeting',
+    database: env.dbName || 'adzkia_ebudgeting_3nf',
   };
 }
 

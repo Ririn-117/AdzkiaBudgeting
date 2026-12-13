@@ -56,6 +56,10 @@ export default function PengajuanImportLengkap() {
     } catch(err) { setError(err.message || 'Gagal menyimpan pengajuan.'); toast.push(err.message || 'Gagal menyimpan pengajuan.','error'); }
     finally { locked.current=false; setBusy(false); }
   };
+  const openList = e => {
+    if (locked.current) { e.preventDefault(); return; }
+    if (eligible.length && !window.confirm('Masih ada pengajuan valid yang belum disimpan. Buka Daftar Pengajuan tanpa menyimpan sisa import?')) e.preventDefault();
+  };
   const toggle = key => setSelected(old=>old.includes(key)?old.filter(x=>x!==key):[...old,key]);
   const reset = () => { if (!locked.current) { setBatch(null); setSelected([]); setFileName(''); setError(''); setMessage(''); } };
 
@@ -78,7 +82,7 @@ export default function PengajuanImportLengkap() {
       </section>
     </div>
     {error&&<section className="card" role="alert"><p className="u-err"><AlertCircle size={16}/> {error}</p></section>}
-    {message&&<div className="u-note" role="status"><CheckCircle2 size={20}/><div><strong>{message}</strong><p>Pengajuan sudah tersimpan di database. <Link className="u-link" to={`${BASE}/pengajuan`}>Lihat Daftar Pengajuan</Link></p></div></div>}
+    {message&&<div className="u-note" role="status"><CheckCircle2 size={20}/><div><strong>{message}</strong><p>Pengajuan sudah tersimpan di database. <Link className="u-link" to={`${BASE}/pengajuan`} onClick={openList}>Lihat Daftar Pengajuan</Link></p></div></div>}
     {batch&&<>
       <section className="card u-section u-section-navy">
         <div className="u-step-head"><h2><b>03</b> Pratinjau &amp; Validasi Pengajuan</h2><span className="u-hint">{batch.unitName} • {batch.periodLabel}</span></div>
@@ -102,8 +106,8 @@ export default function PengajuanImportLengkap() {
         <div className="u-step-head"><h2><b>04</b> Konfirmasi Import</h2></div>
         <div className="u-grid-2"><div className="u-field"><label className="u-label" htmlFor="import-mode">Tindakan setelah import</label><select id="import-mode" className="u-select" value={mode} disabled={busy} onChange={e=>setMode(e.target.value)}><option value="draft">Simpan sebagai Draft</option><option value="submit">Ajukan langsung ke BKPU</option></select></div><div className="u-total-box"><span>{chosen.length} pengajuan dipilih</span><strong>{formatRupiah(total)}</strong><small>{chosen.reduce((n,g)=>n+g.items.length,0)} item RAB</small></div></div>
         {over&&<p className="u-err" role="alert">Total pilihan melebihi pagu tersedia. Kurangi pilihan atau simpan sebagai draft.</p>}
-        <p className="u-hint">{mode==='draft'?'Draft tersimpan di Daftar Pengajuan dan belum dikirim ke BKPU.':'Pengajuan langsung masuk antrean verifikasi BKPU. Sistem memeriksa kembali pagu sebelum menyimpan.'}</p>
-        <div className="u-foot-actions"><button type="button" className="u-btn u-btn-soft" disabled={busy} onClick={reset}><RefreshCw size={15}/> Mulai import baru</button><Link className="u-btn u-btn-outline" to={`${BASE}/pengajuan`}>Daftar Pengajuan</Link><button type="button" className="u-btn u-btn-primary" disabled={busy||!chosen.length||over} onClick={confirm}>{mode==='draft'?<Save size={15}/>:<Send size={15}/>} {busy?'Memproses...':mode==='draft'?`Simpan ${chosen.length} Draft`:`Ajukan ${chosen.length} ke BKPU`}</button></div>
+        <p className="u-hint">{imported.length && !eligible.length ? 'Tidak ada lagi pengajuan valid yang belum disimpan. Buka Daftar Pengajuan untuk melihat hasilnya.' : mode==='draft' ? 'Tekan Simpan Draft untuk memasukkan pilihan ke database. Daftar Pengajuan hanya membuka daftar, bukan menyimpan hasil import.' : 'Tekan Ajukan ke BKPU untuk menyimpan dan mengirim pilihan. Sistem memeriksa kembali pagu sebelum menyimpan.'}</p>
+        <div className="u-foot-actions"><button type="button" className="u-btn u-btn-soft" disabled={busy} onClick={reset}><RefreshCw size={15}/> Mulai import baru</button><Link className="u-btn u-btn-outline" to={`${BASE}/pengajuan`} onClick={openList}>Daftar Pengajuan</Link><button type="button" className="u-btn u-btn-primary" disabled={busy||!chosen.length||over} onClick={confirm}>{mode==='draft'?<Save size={15}/>:<Send size={15}/>} {busy?'Memproses...':mode==='draft'?`Simpan ${chosen.length} Draft`:`Ajukan ${chosen.length} ke BKPU`}</button></div>
       </section>
     </>}
   </div>;

@@ -24,7 +24,7 @@ import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { BASE } from '../../data/yayasanData';
 
 export default function YayasanMenunggu() {
-  const { pending, approveRequest } = useYayasan();
+  const { pending, approveRequest, pendingError, pendingLoading } = useYayasan();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -123,6 +123,7 @@ export default function YayasanMenunggu() {
 
   return (
     <div className="yys-page">
+      {pendingLoading&&<p role="status">Memuat antrean dari database...</p>}{pendingError&&<p role="alert">{pendingError}</p>}
       <div className="yys-header-area">
         <div className="yys-breadcrumb">
           <span>Persetujuan Pencairan</span>

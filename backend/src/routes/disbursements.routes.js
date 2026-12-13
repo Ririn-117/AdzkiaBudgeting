@@ -10,7 +10,7 @@ const router=Router();
 const U=ROLES.UNIT_PRODI;
 const financeTransaction = fn => runTransaction(fn, {readCommitted:true});
 const seesSubstitution = role => [U,ROLES.BKPU,ROLES.BENDAHARA_KAMPUS,ROLES.ADMINISTRATOR].includes(role);
-const select=`SELECT d.*,s.code AS ref,s.title AS activity,s.total_amount AS approved,s.period_id,s.category AS submission_category,bp.label AS period_label,u.name AS unit_name FROM disbursements d JOIN submissions s ON s.id=d.submission_id LEFT JOIN units u ON u.id=d.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id`;
+const select=`SELECT d.*,s.code AS ref,s.title AS activity,s.total_amount AS approved,s.pic AS activity_pic,s.sk_number AS submission_sk,s.period_id,s.category AS submission_category,bp.label AS period_label,u.name AS unit_name,u.parent_faculty,COALESCE((SELECT SUM(paid.amount) FROM disbursements paid WHERE paid.submission_id=s.id AND paid.status='cair'),0) AS paid_amount FROM disbursements d JOIN submissions s ON s.id=d.submission_id LEFT JOIN units u ON u.id=d.unit_id LEFT JOIN budget_periods bp ON bp.id=s.period_id`;
 const find=(db,id)=>db.prepare(`${select} WHERE d.code=? OR d.id=?`).get(String(id),Number(id)||-1);
 const own=(req,r)=>{
   if(!r || (r.funding_source==='substitusi'&&!seesSubstitution(req.user.role)))fail('Transaksi tidak ditemukan.',404);
@@ -27,7 +27,14 @@ router.get('/',requireAuth,(req,res)=>{
  const allUnit=all;const sum=(rows)=>rows.reduce((a,r)=>a+Number(r.amount),0);const approved=db.prepare("SELECT COALESCE(SUM(total_amount),0) amt,COUNT(*) programs FROM submissions WHERE status='disetujui' AND funding_source='pagu' AND (? IS NULL OR unit_id=?)").get(uid,uid);const pagu=allUnit.filter(r=>r.funding_source==='pagu');const cair=sum(pagu.filter(r=>r.status==='cair')),proses=sum(pagu.filter(r=>!['cair','ditolak'].includes(r.status)));const p=Math.max(1,Number(page)||1),s=Math.max(1,Number(size)||20);
  res.json({disbursements:all.slice((p-1)*s,p*s),total:all.length,summary:{disetujui:{amount:approved.amt,programs:approved.programs},dicairkan:{amount:cair,percent:approved.amt?Math.round(cair/approved.amt*100):0},proses:{amount:proses},siap:{amount:Math.max(0,approved.amt-cair-proses)}}});
 });
-router.get('/:idOrCode',requireAuth,(req,res)=>{const row=find(getDb(),req.params.idOrCode);own(req,row);res.json({disbursement:row});});
+router.get('/:idOrCode',requireAuth,(req,res)=>{
+ const db=getDb(),row=find(db,req.params.idOrCode);own(req,row);
+ if(row.funding_source!=='substitusi')return res.json({disbursement:row});
+ const activity=db.prepare('SELECT pic,background,start_date,end_date FROM submissions WHERE id=?').get(row.submission_id);
+ const items=db.prepare('SELECT * FROM submission_items WHERE submission_id=? ORDER BY id').all(row.submission_id);
+ const documents=db.prepare('SELECT * FROM submission_documents WHERE submission_id=? ORDER BY id').all(row.submission_id);
+ res.json({disbursement:row,activity,items,documents});
+});
 
 const findDisbursement = id => find(getDb(),id);
 router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
@@ -170,7 +177,7 @@ function processSubstitution(req,res) {
  const l=db.prepare("SELECT * FROM lpjs WHERE submission_id=? ORDER BY (status='disetujui') DESC,id DESC LIMIT 1").get(r.submission_id);if(decision==='cair'&&(l?.status==='disetujui'||(l?.is_final&&l.status==='verifikasi')))fail('LPJ final telah dikirim/disahkan.');
  if(decision==='cair'&&r.termin==='Termin 2'&&(!l?.itemized||!l.submitted_at||l.status==='revisi'||l.is_final))fail('LPJ Termin 1 perlu dilengkapi kembali.');
  const statusLabel=decision==='cair'?'Telah Dicairkan':decision==='ditolak'?'Ditolak Bendahara':'Proses Kasir / SP2D Terbit';const sp=sp2d_number||(r.sp2d_number!=='Belum terbit'?r.sp2d_number:`${r.id}/SP2D-KU/ADZ/${new Date().getFullYear()}`);const receipt=receipt_no||(r.receipt_no!=='Kuitansi menunggu nomor'?r.receipt_no:`Kuitansi No. ${r.id}`);
- db.prepare("UPDATE disbursements SET status=?,status_label=?,status_note=?,sp2d_number=?,receipt_no=?,transfer_proof_path=?,disbursed_at=CASE WHEN ?='cair' THEN NOW() ELSE disbursed_at END WHERE id=?").run(decision,statusLabel,note,sp,receipt,req.file?`/uploads/lpj/${req.file.filename}`:r.transfer_proof_path,decision,r.id);
+ db.prepare("UPDATE disbursements SET bendahara_actor=?,status=?,status_label=?,status_note=?,sp2d_number=?,receipt_no=?,transfer_proof_path=?,disbursed_at=CASE WHEN ?='cair' THEN NOW() ELSE disbursed_at END WHERE id=?").run(req.user.id,decision,statusLabel,note,sp,receipt,req.file?`/uploads/lpj/${req.file.filename}`:r.transfer_proof_path,decision,r.id);
  if(decision==='cair'){db.prepare("UPDATE submissions SET phase='lpj' WHERE id=?").run(r.submission_id);if(l){const count=db.prepare('SELECT COUNT(*) n FROM lpj_documents WHERE lpj_id=?').get(l.id).n;db.prepare("UPDATE lpjs SET status='draft',is_final=0,evidence_floor=?,doc_note='Dana tahap berikutnya cair. Lengkapi realisasi kumulatif dan bukti baru.' WHERE id=?").run(count,l.id);}}
  createNotification({userId:r.requested_by,roleTarget:U,category:'keuangan',tag:'PENCAIRAN',title:statusLabel,body:`${r.code}: ${note}`,accent:'navy',icon:'wallet'});logAudit({userId:req.user.id,userName:req.user.name,userRole:req.user.role,module:'Pencairan',action:decision,title:r.code,ipAddress:req.ip});return find(db,r.id);});res.json({message:'Status pencairan diperbarui.',disbursement:row});
 }
@@ -250,9 +257,9 @@ router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.
       if (decision === DISBURSEMENT_STATUS.DITOLAK) {
         db.prepare(`
           UPDATE disbursements
-          SET status = 'ditolak', status_label = 'Ditolak Bendahara', status_note = ?
+          SET bendahara_actor=?, status = 'ditolak', status_label = 'Ditolak Bendahara', status_note = ?
           WHERE id = ?
-        `).run(String(note).trim(), r.id);
+        `).run(req.user.id, String(note).trim(), r.id);
         createNotification({
           userId: r.requested_by,
           roleTarget: ROLES.UNIT_PRODI,
@@ -276,10 +283,10 @@ router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.
 
       db.prepare(`
         UPDATE disbursements
-        SET status = 'cair', status_label = 'Telah Dicairkan (ACC Cair)', status_note = ?,
+        SET bendahara_actor=?, status = 'cair', status_label = 'Telah Dicairkan (ACC Cair)', status_note = ?,
             sp2d_number = ?, receipt_no = ?, transfer_proof_path = ?, disbursed_at = datetime('now')
         WHERE id = ?
-      `).run(String(note).trim() || `Realisasi Kas: ${new Date().toLocaleDateString('id-ID')}`, generatedSp2d, generatedReceipt, proofPath, r.id);
+      `).run(req.user.id, String(note).trim() || `Realisasi Kas: ${new Date().toLocaleDateString('id-ID')}`, generatedSp2d, generatedReceipt, proofPath, r.id);
 
       if (lpj?.itemized && r.termin === 'Termin 2') {
         const count = db.prepare('SELECT COUNT(*) n FROM lpj_documents WHERE lpj_id=?').get(lpj.id).n;

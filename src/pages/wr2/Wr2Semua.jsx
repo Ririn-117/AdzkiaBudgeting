@@ -15,7 +15,7 @@ const TABS = [['all', 'Semua Pengajuan', null], ['menunggu', 'Menunggu Otorisasi
 
 export default function Wr2Semua() {
   const toast = useToast();
-  const { submissions } = useWr2();
+  const { submissions, loading, error } = useWr2();
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t[0] === params.get('tab')) ? params.get('tab') : 'all';
   const [q, setQ] = useState('');
@@ -58,6 +58,7 @@ export default function Wr2Semua() {
         </>}
       />
 
+      {loading && <p role="status">Memuat data pengajuan...</p>}{error && <p role="alert">{error.message}</p>}
       <div className="u-sum-grid cols-4">
         <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Usulan Masuk</span><FolderOpen size={19} /></div><p className="u-sum-value">{submissions.length} <small>Berkas</small></p><p className="u-sum-sub">Nilai Bruto <b>{formatRupiah(sum(submissions, 'amount'))}</b></p></div>
         <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Menunggu Otorisasi WR II</span><Gavel size={19} /></div><p className="u-sum-value">{count('menunggu')} <small>Berkas Siap Putus</small></p><p className="u-sum-sub">Komitmen Tertunda <b>{formatRupiah(sum(by('menunggu'), 'amount'))}</b></p></div>
@@ -100,30 +101,7 @@ export default function Wr2Semua() {
         <div className="u-tfoot-bar"><span>Menampilkan <b>{rows.length ? 1 + (cur - 1) * PAGE : 0} - {Math.min(cur * PAGE, rows.length)}</b> dari <b>{rows.length}</b> total pengajuan • Halaman {cur} dari {pageCount}</span><BigPager page={cur} pageCount={pageCount} onChange={setPage} /></div>
       </section>
 
-      <div className="wr2-three">
-        <section className="card">
-          <div className="bk-sec-head tight"><h2>Pagu Berdasarkan Fakultas</h2><span className="u-hint">TA 24/25</span></div>
-          {FAC_PAGU.map(([name, p, real]) => (<div key={name} className="wr2-fac"><p><b>{name}</b><b>{real} ({p}%)</b></p><div className="u-bar maroon"><i style={{ width: `${p}%` }} /></div></div>))}
-          <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total Terplot APBU</span><b>{fmtJt(sum(submissions, 'amount'))}</b></p>
-        </section>
-        <section className="card">
-          <div className="bk-sec-head tight"><h2><Timer size={20} /> SLA Pemrosesan WR II</h2><span className="u-badge u-badge-sky">Target: ≤ 48 Jam</span></div>
-          <div className="wr2-kpis"><div><b>14.2</b><span>JAM RERATA RESPON</span></div><div><b>98.4%</b><span>KEPATUHAN WAKTU</span></div></div>
-          <p className="bk-note-box">{count('menunggu')} berkas menunggu keputusan saat ini telah masuk rata-rata 18 jam lalu dari telaah BKPU.</p>
-        </section>
-        <section className="card">
-          <div className="bk-sec-head tight"><h2><ShieldCheck size={20} /> Integritas Otorisasi Digital</h2><span className="u-badge u-badge-sky">BSrE Aktif</span></div>
-          <p className="u-hint">Seluruh penerbitan Surat Keputusan (SK) dan lembar disposisi pimpinan terenkripsi menggunakan sertifikat elektronik resmi Universitas Adzkia Padang.</p>
-          <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Total SK Diterbitkan Musim Ini:</span><b>{count('disetujui')} Berkas</b></p>
-          <p className="u-hint" style={{ display: 'flex', justifyContent: 'space-between' }}><span>Status Token TTE WR II:</span><b style={{ color: '#2447a3' }}>Siap Digunakan</b></p>
-          <button type="button" className="u-btn u-btn-soft u-btn-block" onClick={() => setTteOpen(true)}><ShieldCheck size={15} /> Cek Log Verifikasi TTE</button>
-        </section>
-      </div>
-
-      <Modal open={tteOpen} title="Log Verifikasi TTE" onClose={() => setTteOpen(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setTteOpen(false)}>Tutup</button>}>
-        <p className="u-hint">Sertifikat: BSrE - BSSN RI, berlaku hingga 14 Nov 2026. Integritas kriptografi RSA 4096-bit valid.</p>
-        <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.88rem' }}>{by('disetujui').filter((s) => s.sk).slice(0, 6).map((s) => <li key={s.id}>SK {s.sk} — {s.id} ({s.decidedAt})</li>)}</ul>
-      </Modal>
+      <section className="card"><h2 className="u-h2">Laporan dan riwayat</h2><div className="u-actions"><Link className="u-btn u-btn-outline" to={`${BASE}/laporan`}>Laporan Anggaran per Unit</Link><Link className="u-btn u-btn-outline" to={`${BASE}/riwayat`}>Riwayat Keputusan</Link></div></section>
     </div>
   );
 }
