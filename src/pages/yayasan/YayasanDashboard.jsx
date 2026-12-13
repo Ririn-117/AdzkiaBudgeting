@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { Link, useNavigate } from 'react-router-dom';
@@ -44,7 +43,6 @@ export default function YayasanDashboard() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  // Top 3 pending requests for the main dashboard overview
   const dashboardPending = pending.slice(0, 3);
 
   const [dashStats, setDashStats] = useState(null);
@@ -72,7 +70,6 @@ export default function YayasanDashboard() {
   const sisaKewajiban = dashStats ? Number(dashStats.sisaKewajibanCair || 0) : summary.alokasiKasBebas;
   const cairPct = anggaranLegal > 0 ? ((telahDicairkan / anggaranLegal) * 100).toFixed(1) : '0.0';
 
-  // Modal states
   const [downloadModal, setDownloadModal] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -106,7 +103,6 @@ export default function YayasanDashboard() {
 
   return (
     <div className="yys-page">
-      {/* Breadcrumb & Title with Right Download Button */}
       <div className="yys-header-area">
         <div className="yys-breadcrumb">
           <Link to={BASE}>
@@ -134,9 +130,7 @@ export default function YayasanDashboard() {
         </div>
       )}
 
-      {/* 5 KPI Metric Cards */}
       <div className="yys-dashboard-kpi-grid">
-        {/* Card 1 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TOTAL ANGGARAN LEGAL (WR2/RKAT)</span>
@@ -151,7 +145,6 @@ export default function YayasanDashboard() {
           </div>
         </div>
 
-        {/* Card 2 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TELAH DICAIRKAN (KASIR SP2D)</span>
@@ -166,7 +159,6 @@ export default function YayasanDashboard() {
           </div>
         </div>
 
-        {/* Card 3 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">MENUNGGU PERSETUJUAN</span>
@@ -183,7 +175,6 @@ export default function YayasanDashboard() {
           </div>
         </div>
 
-        {/* Card 4 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TOTAL NILAI MENUNGGU</span>
@@ -199,7 +190,6 @@ export default function YayasanDashboard() {
           </div>
         </div>
 
-        {/* Card 5 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">ALOKASI KAS BEBAS</span>
@@ -215,7 +205,6 @@ export default function YayasanDashboard() {
         </div>
       </div>
 
-      {/* Ringkasan Anggaran 3 Kategori Resmi Yayasan */}
       <section className="yys-section">
         <div className="yys-section-head">
           <div className="yys-section-title">
@@ -289,7 +278,6 @@ export default function YayasanDashboard() {
         </div>
       </section>
 
-      {/* Visualisasi Komparasi Likuiditas & Pembagian Kategori */}
       <section className="yys-chart-card">
         <div className="yys-chart-head">
           <div>
@@ -315,7 +303,6 @@ export default function YayasanDashboard() {
         </div>
 
         <div className="yys-barchart-wrap">
-          {/* Y Axis Labels */}
           <div className="yys-y-axis">
             <span>1.2M</span>
             <span>900Jt</span>
@@ -324,7 +311,6 @@ export default function YayasanDashboard() {
             <span>0</span>
           </div>
 
-          {/* Gridlines */}
           <div className="yys-gridlines">
             <div className="yys-gridline" />
             <div className="yys-gridline" />
@@ -333,12 +319,10 @@ export default function YayasanDashboard() {
             <div className="yys-gridline" />
           </div>
 
-          {/* Bars clusters */}
           <div className="yys-clusters-container">
             {chartData.map((c) => (
               <div key={c.label} className="yys-cluster">
                 <div className="yys-bars-group">
-                  {/* Bar 1: Pagu */}
                   <div className="yys-bar-item">
                     <span className="yys-bar-tag">{c.paguLabel}</span>
                     <div
@@ -348,7 +332,6 @@ export default function YayasanDashboard() {
                     />
                   </div>
 
-                  {/* Bar 2: Dicairkan */}
                   <div className="yys-bar-item">
                     <span className="yys-bar-tag maroon">{c.dicairkanLabel}</span>
                     <div
@@ -358,7 +341,6 @@ export default function YayasanDashboard() {
                     />
                   </div>
 
-                  {/* Bar 3: Sisa */}
                   <div className="yys-bar-item">
                     <span className="yys-bar-tag cyan">{c.sisaLabel}</span>
                     <div
@@ -375,9 +357,7 @@ export default function YayasanDashboard() {
         </div>
       </section>
 
-      {/* Two Column Layout: Left 65%, Right 35% */}
       <div className="yys-bottom-grid">
-        {/* Left Column: Permintaan Pencairan Menunggu Keputusan */}
         <section className="yys-table-card">
           <div className="yys-table-head-area">
             <div className="yys-table-title-wrap">
@@ -471,9 +451,7 @@ export default function YayasanDashboard() {
           </div>
         </section>
 
-        {/* Right Column: Rekening Kas & Log Persetujuan Terkini */}
         <aside className="yys-right-col">
-          {/* Card 1: Rekening Penampungan Kas */}
           <div className="yys-rekening-card">
             <div className="yys-rek-head">
               <div className="yys-rek-brand-wrap">
@@ -508,7 +486,6 @@ export default function YayasanDashboard() {
             <div className="yys-rek-notice">{rekeningKas.desc}</div>
           </div>
 
-          {/* Card 2: Log Persetujuan Terkini */}
           <div className="yys-log-card">
             <div className="yys-log-head">
               <div className="yys-log-title">
@@ -546,7 +523,6 @@ export default function YayasanDashboard() {
         </aside>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
@@ -557,7 +533,6 @@ export default function YayasanDashboard() {
         </div>
       </footer>
 
-      {/* Modal Tinjau & Putuskan */}
       {activeItem && (
         <Modal
           open={!!activeItem}
@@ -647,7 +622,6 @@ export default function YayasanDashboard() {
         </Modal>
       )}
 
-      {/* Download Rekapitulasi Likuiditas Modal */}
       <Modal
         open={downloadModal}
         title="Unduh Rekapitulasi Likuiditas Yayasan"

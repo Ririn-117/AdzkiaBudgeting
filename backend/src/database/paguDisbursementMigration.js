@@ -1,7 +1,3 @@
-// Additive migration for the staged pagu disbursement flow:
-// Unit -> BKPU verify (+ yayasan category) -> Yayasan ACC -> Bendahara ACC -> cair.
-// No rows are deleted; legacy 'proses' pagu rows are moved back to 'menunggu_bkpu'
-// because they never passed BKPU verification under the new rules.
 const YAYASAN_CATEGORY_BY_EMAIL = {
   'yayasan.akademik@adzkia.ac.id': 'Akademik',
   'yayasan.nonakademik@adzkia.ac.id': 'Non Akademik',
@@ -26,8 +22,6 @@ export function migratePaguDisbursement(db) {
   const updUser = db.prepare("UPDATE users SET yayasan_category = ? WHERE email = ? AND role = 'yayasan'");
   for (const [email, cat] of Object.entries(YAYASAN_CATEGORY_BY_EMAIL)) updUser.run(cat, email);
 
-  // Pre-fill the Yayasan category on pagu rows from the submission category so
-  // historical rows remain visible to the correct Yayasan account.
   const validList = VALID_CATEGORIES.map((c) => `'${c}'`).join(',');
   db.exec(`
     UPDATE disbursements d
@@ -38,8 +32,6 @@ export function migratePaguDisbursement(db) {
       AND s.category IN (${validList})
   `);
 
-  // Legacy pagu rows stuck in 'proses' never went through BKPU verification;
-  // send them back to the first stage of the new flow.
   db.exec(`
     UPDATE disbursements
     SET status = 'menunggu_bkpu',

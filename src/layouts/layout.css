@@ -15,7 +15,6 @@
   color: var(--text);
 }
 
-/* ===== Sidebar (Seragam biru dongker untuk seluruh role) ===== */
 .sidebar {
   width: 260px;
   flex-shrink: 0;
@@ -257,7 +256,6 @@
   display: none;
 }
 
-/* ===== Area utama & Topbar ===== */
 .app-main {
   flex: 1;
   min-width: 0;
@@ -397,7 +395,6 @@
   margin: 0 auto;
 }
 
-/* ===== Komponen umum ===== */
 .page-head h1 {
   margin: 0 0 0.25rem;
   font-size: 1.5rem;
@@ -422,7 +419,6 @@
   margin-top: 1rem;
 }
 
-/* ===== Responsif ===== */
 @media (max-width: 1250px) {
   .role-chip,
   .bk-chip {

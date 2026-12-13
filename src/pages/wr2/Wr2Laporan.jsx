@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Download, Eye, Info, Lightbulb, Printer, Search, ShieldCheck, TrendingUp, CheckCircle2, AlertCircle, GitCompare } from 'lucide-react';

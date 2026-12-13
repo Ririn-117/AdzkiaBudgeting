@@ -1,4 +1,3 @@
-// Format lengkap import pengajuan. Tidak digunakan oleh import RAB/PDF lama.
 import { CATEGORIES } from './financeRules.js';
 import { SPEND_CATEGORIES } from '../config/constants.js';
 
@@ -25,7 +24,6 @@ const field = (v, label, max, errors, required = true) => {
   return out;
 };
 
-// dateFromSerial disediakan adapter XLSX agar tanggal Excel (termasuk 1904) terbaca benar.
 export function validateImport(sheets, dateFromSerial = () => '') {
   const globalErrors = [];
   const groups = [];

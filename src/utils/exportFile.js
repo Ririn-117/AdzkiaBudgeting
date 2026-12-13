@@ -14,15 +14,11 @@ function defaultTitleFromFilename(filename) {
     .trim();
 }
 
-/**
- * Mengunduh data array-of-arrays sebagai file Microsoft Excel (.xlsx) asli.
- */
 export function downloadExcel(filename, rows, sheetName = 'Data') {
   const safeRows = Array.isArray(rows) && rows.length > 0 ? rows : [['Tidak ada data']];
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(safeRows);
 
-  // Atur lebar kolom otomatis agar rapi saat dibuka di Excel
   const colCount = Math.max(...safeRows.map((r) => (Array.isArray(r) ? r.length : 0)), 1);
   ws['!cols'] = Array.from({ length: colCount }, (_, colIdx) => {
     const maxLen = safeRows.reduce((max, row) => {
@@ -37,9 +33,6 @@ export function downloadExcel(filename, rows, sheetName = 'Data') {
   XLSX.writeFile(wb, ensureExt(filename, 'xlsx'));
 }
 
-/**
- * Mengunduh data array-of-arrays (baris pertama = header) sebagai file PDF (.pdf) rapi.
- */
 export function downloadPdf(filename, rows, { title, subtitle, landscape = true } = {}) {
   const safeRows = Array.isArray(rows) && rows.length > 0 ? rows : [['Keterangan'], ['Tidak ada data']];
   const head = safeRows[0].map((c) => String(c ?? ''));

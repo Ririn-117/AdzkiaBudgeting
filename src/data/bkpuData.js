@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-// DATA CONTOH role BKPU. Ganti dengan data dari REST API nanti.
 export const BASE = '/dashboard/bkpu';
 export const TA = 'TA 2024/2025 Genap';
 export const PAGU_UNIVERSITAS = 1615000000;
@@ -13,7 +11,6 @@ export const BKPU_PROFILE = {
   room: 'Gedung Rektorat Lt. 2, Ruang BKPU',
 };
 
-/* ---------- Metadata tampilan ---------- */
 export const SLA_META = {
   1: { label: 'Hari ke-1 (SLA Aman)', tone: 'safe' },
   2: { label: 'Hari ke-2 (SLA Wajar)', tone: 'fair' },
@@ -56,7 +53,6 @@ const PROGRAMS = [
 const PICS = ['Dr. Siti Marlina, M.Pd.', 'Andi Pratama, M.Kom.', 'Yuliana Putri, M.Ak.', 'Ir. Budi Santoso, M.T.', 'Dewi Lestari, M.Hum.'];
 const pad = (n, l = 2) => String(n).padStart(l, '0');
 
-/* ---------- Pengajuan ---------- */
 const CORE = [
   {
     id: 'PGMI-2025-004', unit: 'Prodi S1 PGMI', faculty: 'Fak. Tarbiyah & Keguruan',
@@ -112,12 +108,10 @@ function makeExtra(i, stage, amount) {
     note: stage === 'perbaikan' ? 'Sesuaikan tarif konsumsi dengan SBM' : '',
   };
 }
-// 27 usulan lolos (jumlah Rp 1.500,3 jt) + 4 usulan perbaikan (jumlah Rp 92,5 jt)
 const WR2_EXTRA = Array.from({ length: 27 }, (_, i) => makeExtra(i, 'wr2', i < 26 ? 55000000 : 70300000));
 const FIX_EXTRA = [30000000, 25000000, 20000000, 17500000].map((a, i) => makeExtra(40 + i, 'perbaikan', a));
 export const INITIAL_SUBMISSIONS = [...CORE, ...WR2_EXTRA, ...FIX_EXTRA];
 
-/* ---------- Detail telaah pengajuan ---------- */
 export const CHECKLIST_TEXT = ['Informasi kegiatan, tujuan dan keluaran jelas', 'Rincian item dan nominal RAB sesuai kebutuhan', 'Harga satuan sesuai Standar Biaya Masukan', 'Sisa pagu unit mencukupi', 'Rekening operasional unit valid'];
 
 const DETAIL_004 = {
@@ -177,7 +171,6 @@ export function getSubmissionDetail(sub) {
   };
 }
 
-/* ---------- LPJ ---------- */
 const FISCAL_OK = (label, note) => ({ tone: 'ok', label, note });
 const CORE_LPJ = [
   { id: 'LPJ-2025-003', date: '12 Apr 2025', time: '10:14', unit: 'Prodi S1 PGMI', faculty: 'Fak. Tarbiyah & Keguruan', title: 'Seminar Nasional Pendidikan Islam & Publikasi Bereputasi', ref: 'PGMI-2025-001', cat: 'Honor & Konsumsi', pagu: 42500000, real: 42500000, silpa: 0, silpaNote: '', fiscal: { tone: 'warn', label: '1 Catatan PPh 23', note: 'Bukti potong narsum belum paraf' }, stage: 'revisi' },
@@ -251,7 +244,6 @@ export function getLpjDetail(l) {
   };
 }
 
-/* ---------- Riwayat (log telaah selesai) ---------- */
 const CORE_LOGS = [
   { id: 'USUL-2025-084', ref: 'PGMI-2025-004', kind: 'ANGGARAN', month: '2025-04', date: '18 Apr 2025 • 10:45', title: 'Workshop Modul Digital', sub: 'Pengembangan Bahan Ajar Berbasis LMS', unit: 'Prodi S1 PGMI', amount: 25000000, result: 'revisi', note: 'Penyesuaian tarif honor narasumber eksternal menjadi Rp 1.500.000/sesi sesuai SBM SK Rektor No. 14/2024.', flag: { tone: 'warn', text: 'Selisih Standar Biaya Masukan: Rp 500.000' }, verifier: 'Ahmad Zaky, S.E.', role: 'BKPU Anggaran', to: `${BASE}/pengajuan/PGMI-2025-004` },
   { id: 'USUL-2025-081', ref: 'TI-2025-008', kind: 'ANGGARAN', month: '2025-04', date: '15 Apr 2025 • 09:15', title: 'Upgrade Server Node Lab Komputer', sub: 'Infrastruktur Server Virtualisasi Praktikum', unit: 'Prodi S1 TI', amount: 58000000, result: 'lolos', note: 'Spesifikasi teknis & 3 penawaran vendor pembanding wajar dan lengkap. Pos akun belanja modal hardware terpenuhi.', flag: { tone: 'ok', text: 'Kepatuhan 100% SBM' }, verifier: 'Ahmad Zaky, S.E.', role: 'BKPU Anggaran', to: `${BASE}/pengajuan/TI-2025-008` },
@@ -283,7 +275,6 @@ function makeLog(i) {
 }
 export const INITIAL_LOGS = [...CORE_LOGS, ...Array.from({ length: 112 }, (_, i) => makeLog(i))];
 
-/* ---------- Notifikasi ---------- */
 export const NOTIF_GROUPS = {
   'hari-ini': { label: 'Hari Ini — 18 April 2025', right: 'Pemberitahuan Penting', dot: 'maroon' },
   kemarin: { label: 'Kemarin — 17 April 2025', right: 'Notifikasi Telah Ditinjau', dot: 'navy' },
@@ -310,7 +301,6 @@ export const INITIAL_NOTIFS = [
     meta: ['Terbaca oleh seluruh Verifikator Keuangan'], actions: [{ label: 'Tutup Notifikasi', dismiss: true }] },
 ];
 
-/* ---------- Panduan SBM ---------- */
 export const SBM_ROWS = [
   ['Honorarium', 'Narasumber pakar nasional', 'per sesi', 1500000],
   ['Honorarium', 'Narasumber internal / moderator', 'per sesi', 750000],

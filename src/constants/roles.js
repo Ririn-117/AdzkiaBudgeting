@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 export const ROLES = {
   UNIT_PRODI: 'unit_prodi',
   BKPU: 'bkpu',
@@ -19,7 +18,6 @@ export const ROLE_LABELS = {
   [ROLES.ADMINISTRATOR]: 'Administrator',
 };
 
-// Tujuan redirect setelah login. Ganti path ini saat dashboard tiap role dibuat.
 export const ROLE_HOME = {
   [ROLES.UNIT_PRODI]: '/dashboard/unit',
   [ROLES.BKPU]: '/dashboard/bkpu',
@@ -30,7 +28,6 @@ export const ROLE_HOME = {
   [ROLES.ADMINISTRATOR]: '/dashboard/administrator',
 };
 
-// Opsi dropdown "Masuk Sebagai" pada halaman Login
 export const LOGIN_ROLE_OPTIONS = [
   { value: ROLES.UNIT_PRODI, label: 'Unit/Prodi' },
   { value: ROLES.BKPU, label: 'BKPU' },

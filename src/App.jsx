@@ -1,7 +1,6 @@
 import Substitusi from './pages/unit/Substitusi';
 import SubstitusiApproval from './pages/bkpu/SubstitusiApproval';
 import PencairanApproval from './pages/bkpu/PencairanApproval';
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/auth/Login';
 import SelectRole from './pages/auth/SelectRole';
@@ -93,7 +92,6 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
 
-      {/* Role Unit / Prodi */}
       <Route
         path="/dashboard/unit"
         element={
@@ -116,7 +114,6 @@ export default function App() {
         <Route path="profil" element={<Profil />} />
       </Route>
 
-      {/* Role BKPU */}
       <Route
         path="/dashboard/bkpu"
         element={
@@ -141,7 +138,6 @@ export default function App() {
         <Route path="panduan-sbm" element={<PanduanSbm />} />
       </Route>
 
-            {/* Role Wakil Rektor II */}
       <Route
         path="/dashboard/wakil-rektor-2"
         element={
@@ -161,7 +157,6 @@ export default function App() {
         <Route path="profil" element={<Wr2Profil />} />
       </Route>
       
-      {/* Role Administrator */}
       <Route
         path="/dashboard/administrator"
         element={
@@ -182,7 +177,6 @@ export default function App() {
         <Route path="profil" element={<AdminProfile />} />
       </Route>
 
-      {/* Role Yayasan */}
       <Route
         path="/dashboard/yayasan"
         element={
@@ -203,7 +197,6 @@ export default function App() {
         <Route path="profil" element={<YayasanProfil />} />
       </Route>
 
-      {/* Role Bendahara Kampus */}
       <Route
         path="/dashboard/bendahara"
         element={
@@ -219,7 +212,6 @@ export default function App() {
         <Route path="profil" element={<BendaharaProfil />} />
       </Route>
 
-      {/* Role Rektor (read-only) */}
       <Route
         path="/dashboard/rektor"
         element={
@@ -237,7 +229,6 @@ export default function App() {
         <Route path="profil" element={<RektorProfil />} />
       </Route>
 
-      {/* Role lain: sementara masih placeholder */}
       <Route
         path="/dashboard/*"
         element={

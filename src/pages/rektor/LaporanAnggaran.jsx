@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Download, FileBadge2, FileCheck2, FileText, Leaf, Printer, Search, Stamp } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';

@@ -208,8 +208,6 @@ export function BendaharaAccPencairan() {
   const [submitting, setSubmitting] = useState(false);
 
   const load = () => {
-    // Antrean ACC akhir Bendahara: pagu yang sudah di-ACC Yayasan
-    // (menunggu_bendahara) dan substitusi yang sudah disetujui BKPU (proses).
     api.get('/disbursements?size=10000')
       .then((res) => {
         const all = res?.disbursements || [];
@@ -240,7 +238,6 @@ export function BendaharaAccPencairan() {
         receipt_no: receiptNo.trim() || undefined,
         note: note.trim() || undefined,
       });
-      // Remove the processed request from the pending queue immediately.
       setRows((current) => current.filter((row) => row.id !== selected.id));
       setSelected(null);
       toast.push(

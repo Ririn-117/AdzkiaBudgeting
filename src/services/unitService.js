@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { api } from './api';
 import { DEFAULT_TA } from '../data/unitData';
 
@@ -139,7 +138,6 @@ export function mapNotificationRow(n, index = 0) {
   };
 }
 
-/* ===================== API CALLS ===================== */
 
 export async function fetchSubmissions(params = {}) {
   const qs = new URLSearchParams({ size: '200', ...params }).toString();
@@ -208,7 +206,6 @@ export async function createSubmission({
   };
   const data = await api.post('/submissions', payload);
   const created = data.submission;
-  // Upload attached PDF File objects if present
   const rawFiles = docs.filter((d) => d.file instanceof File);
   if (rawFiles.length > 0 && created?.code) {
     const fd = new FormData();
@@ -217,7 +214,6 @@ export async function createSubmission({
     try {
       await api.post(`/submissions/${encodeURIComponent(created.code)}/documents`, fd);
     } catch (e) {
-      // ignore upload errors
     }
   }
   return mapSubmissionRow(created);

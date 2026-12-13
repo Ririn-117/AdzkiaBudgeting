@@ -1,6 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-// DATA CONTOH untuk halaman Unit/Prodi. Ganti dengan data dari REST API nanti.
-
 export const BASE = '/dashboard/unit-prodi';
 export const PAGU_TERSEDIA = 164500000;
 export const DEFAULT_TA = 'TA 2024/2025 Genap';
@@ -16,7 +13,6 @@ export const CATEGORY_OPTIONS = [
 export const SPEND_CATEGORIES = ['Honorarium', 'Konsumsi', 'ATK & Bahan', 'Sewa Alat', 'Perjalanan', 'Lain-lain'];
 export const REQUIRED_DOCS = ['Proposal', 'KAK/TOR', 'Surat Permohonan'];
 
-/* ===================== PENGAJUAN ===================== */
 export const SUBMISSION_STATUS = {
   revisi: { label: 'Perlu Revisi', tone: 'maroon' },
   verifikasi: { label: 'Verifikasi WR II', tone: 'blue' },
@@ -81,7 +77,6 @@ export const SUBMISSIONS = [
   },
 ];
 
-// Rincian RAB contoh untuk halaman detail (dibagi dari total).
 export function buildRab(total) {
   const parts = [
     ['Honorarium narasumber & pemateri', 'Honorarium', 0.4],
@@ -92,7 +87,6 @@ export function buildRab(total) {
   return parts.map(([name, cat, share]) => ({ name, cat, subtotal: Math.round(total * share) }));
 }
 
-/* ===================== PENCAIRAN ===================== */
 export const DISBURSEMENT_SUMMARY = {
   disetujui: { amount: 210000000, programs: 4, sk: 'SK WR2 No. 048/KEP/WR2/2025' },
   dicairkan: { amount: 145000000, percent: 69, stages: '2 Tahap Lunas' },
@@ -124,7 +118,6 @@ export const DISBURSEMENTS = [
   },
 ];
 
-/* ===================== LPJ ===================== */
 export const LPJ_SUMMARY = {
   total: { amount: 112500000, cair: 145000000, percent: 77.5 },
   audit: { amount: 42500000, docs: 1 },
@@ -169,7 +162,6 @@ export const LPJS = [
   },
 ];
 
-/* ===================== NOTIFIKASI ===================== */
 export const NOTIF_GROUPS = {
   'hari-ini': { label: 'Hari Ini', date: '12 April 2025', dot: 'maroon' },
   kemarin: { label: 'Kemarin', date: '11 April 2025', dot: 'navy' },
@@ -231,7 +223,6 @@ export const INITIAL_NOTIFICATIONS = [
   },
 ];
 
-/* ===================== IMPORT EXCEL ===================== */
 export const IMPORT_COLUMNS = [
   ['A', 'Kode Akun'], ['B', 'Nama Item Belanja'], ['C', 'Volume (Angka)'],
   ['D', 'Satuan Unit'], ['E', 'Harga Satuan (Rp)'], ['F', 'Keterangan / Spek'],
@@ -258,7 +249,6 @@ export const IMPORT_ROWS = [
   { row: 15, code: '5.2.3.04', name: 'Dekorasi Panggung', qty: 1, unit: 'Paket', price: 2500000 },
 ];
 
-/* ===================== PROFIL ===================== */
 export const PROFILE_FORM = {
   fullName: 'Dr. Rahmat Hidayat, M.Pd',
   nidn: '1024088501 / 198508242011011002',

@@ -1,12 +1,9 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Eye } from 'lucide-react';
 
-// Penanda halaman read-only
 export function ReadOnlyTag({ children = 'Mode Pengawasan Eksekutif (Read-Only)' }) {
   return <span className="rk-readonly"><Eye size={13} /> {children}</span>;
 }
 
-// Grafik donat SVG. segments: [{ percent, color }]
 export function DonutChart({ segments, size = 168, thickness = 22, label, sub }) {
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
@@ -42,7 +39,6 @@ export function DonutChart({ segments, size = 168, thickness = 22, label, sub })
   );
 }
 
-// Bilah bertumpuk horizontal. segments: [{ percent, color, label }]
 export function StackBar({ segments }) {
   return (
     <div className="rk-stack" role="img" aria-label={segments.map((s) => `${s.label} ${s.percent}%`).join(', ')}>
@@ -77,7 +73,6 @@ export function FilterSelect({ label, value, onChange, options }) {
   );
 }
 
-// Teks dengan **tebal** sederhana
 export function Rich({ text }) {
   return text.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : <span key={i}>{part}</span>));
 }

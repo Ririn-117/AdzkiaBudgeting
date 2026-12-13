@@ -30,7 +30,6 @@ router.get('/',requireAuth,(req,res)=>{
 router.get('/:idOrCode',requireAuth,(req,res)=>{const row=find(getDb(),req.params.idOrCode);own(req,row);res.json({disbursement:row});});
 
 const findDisbursement = id => find(getDb(),id);
-// POST /api/disbursements
 router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const { submission_code, submission_id, termin = 'Termin 1 - Uang Muka', amount, funding_source = 'pagu' } = req.body || {};
   if (funding_source !== 'pagu') return res.status(400).json({message:'Gunakan pengajuan pencairan substitusi.'});
@@ -64,7 +63,6 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
     });
   }
 
-  // New LPJ rule: actual itemized evidence for Termin 1, not a document percentage.
   const lpj = db.prepare("SELECT * FROM lpjs WHERE submission_id = ? ORDER BY (status='disetujui') DESC,id DESC LIMIT 1").get(sub.id);
   if (lpj?.itemized && (lpj.status === 'disetujui' || (lpj.is_final && lpj.status === 'verifikasi'))) {
     return res.status(400).json({ message: 'LPJ final telah dikirim/disahkan.' });
@@ -109,9 +107,6 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
 });
 
 
-// POST /api/disbursements/:idOrCode/verify
-// BKPU memeriksa pengajuan pencairan pagu dan menentukan kategori Yayasan
-// (Akademik / Non Akademik / Internal, default mengikuti kategori kegiatan).
 router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMINISTRATOR), (req, res) => {
   const result = financeTransaction((db) => {
     let r = find(db, req.params.idOrCode);
@@ -179,12 +174,6 @@ function processSubstitution(req,res) {
  if(decision==='cair'){db.prepare("UPDATE submissions SET phase='lpj' WHERE id=?").run(r.submission_id);if(l){const count=db.prepare('SELECT COUNT(*) n FROM lpj_documents WHERE lpj_id=?').get(l.id).n;db.prepare("UPDATE lpjs SET status='draft',is_final=0,evidence_floor=?,doc_note='Dana tahap berikutnya cair. Lengkapi realisasi kumulatif dan bukti baru.' WHERE id=?").run(count,l.id);}}
  createNotification({userId:r.requested_by,roleTarget:U,category:'keuangan',tag:'PENCAIRAN',title:statusLabel,body:`${r.code}: ${note}`,accent:'navy',icon:'wallet'});logAudit({userId:req.user.id,userName:req.user.name,userRole:req.user.role,module:'Pencairan',action:decision,title:r.code,ipAddress:req.ip});return find(db,r.id);});res.json({message:'Status pencairan diperbarui.',disbursement:row});
 }
-// POST /api/disbursements/:idOrCode/process
-// Pagu: tahap 'menunggu_yayasan' → hanya akun Yayasan berkategori sesuai (atau
-// administrator) yang memberi ACC dan meneruskan ke 'menunggu_bendahara';
-// tahap 'menunggu_bendahara' → hanya Bendahara Kampus (atau administrator) yang
-// memberi ACC akhir menjadi 'cair'. WR II / Rektor / Unit tidak memiliki akses.
-// Substitusi: hanya Bendahara Kampus setelah persetujuan BKPU (alur tidak berubah).
 router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.BENDAHARA_KAMPUS, ROLES.ADMINISTRATOR), uploadEvidence.single('proof'), (req, res) => {
   const peek = find(getDb(), req.params.idOrCode);
   if (peek?.funding_source === 'substitusi') {

@@ -1,8 +1,5 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { getSession, clearSession } from '../utils/authStorage';
 
-// Default '/api' -> diteruskan Vite proxy ke backend (lihat vite.config.js).
-// Bisa dioverride lewat VITE_API_URL, mis. http://localhost:5000/api
 export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
 export class ApiError extends Error {
@@ -14,10 +11,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Pembungkus fetch: otomatis menambahkan token Bearer, parsing JSON,
- * dan melempar ApiError berisi pesan dari backend bila respons gagal.
- */
 export async function apiRequest(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const finalHeaders = { Accept: 'application/json', ...headers };
@@ -48,7 +41,6 @@ export async function apiRequest(path, { method = 'GET', body, headers = {}, aut
   }
 
   if (!res.ok) {
-    // Token kedaluwarsa / sesi dicabut -> hapus sesi lokal
     if (res.status === 401 && token) clearSession();
     throw new ApiError(data?.message || `Permintaan gagal (HTTP ${res.status}).`, res.status, data);
   }

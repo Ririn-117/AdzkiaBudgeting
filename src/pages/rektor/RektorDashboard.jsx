@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -115,7 +114,6 @@ export default function RektorDashboard() {
         </div>
       )}
 
-      {/* Hero */}
       <section className="card rk-hero">
         <div>
           <div className="hero-chips" style={{ marginBottom: '0.9rem' }}>
@@ -140,7 +138,6 @@ export default function RektorDashboard() {
         </aside>
       </section>
 
-      {/* KPI */}
       <section className="u-sum-grid">
         <SummaryCard tone="navy" label="1. Total Usulan RKAT" icon={FileText} value={<RevealAmount value={totalDiajukan} />} sub={<>Dari Pagu <RevealAmount value={totalPagu} /></>} />
         <SummaryCard tone="slate" label="2. Anggaran Disetujui" icon={FileCheck2} value={<RevealAmount value={totalDisetujui} />} sub={`Lolos Verifikasi: ${disetujuiPct.replace('.', ',')}%`} />
@@ -149,7 +146,6 @@ export default function RektorDashboard() {
         <SummaryCard tone="maroon" label="5. Sisa Pagu Disetujui" icon={PiggyBank} value={<RevealAmount value={sisaPagu} />} sub={`${sisaPct.replace('.', ',')}% Belum Dicairkan`} />
       </section>
 
-      {/* Arus finansial + Pilar */}
       <section className="rk-grid-2">
         <div className="card">
           <div className="rk-sec-title">
@@ -198,7 +194,6 @@ export default function RektorDashboard() {
         </div>
       </section>
 
-      {/* Panel serapan */}
       <section className="card">
         <div className="rk-sec-title">
           <div>
@@ -248,7 +243,6 @@ export default function RektorDashboard() {
         </div>
       </section>
 
-      {/* EWS */}
       <section className="card">
         <div className="rk-sec-title">
           <div>

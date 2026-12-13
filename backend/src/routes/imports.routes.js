@@ -1,6 +1,5 @@
 import submissionImportRoutes from './submission-import.routes.js';
 import { CATEGORIES } from '../utils/financeRules.js';
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import fs from 'fs';
 import { createRequire } from 'module';
 import { Router } from 'express';
@@ -25,10 +24,8 @@ function parsePdfLinesToRows(text = '') {
 
   const rows = [];
   for (const line of lines) {
-    // Abaikan baris judul / header tabel
     if (/^(kode akun|template|sistem informasi|halaman|total)/i.test(line)) continue;
 
-    // 1. Format berpemisah | atau ; atau tab
     if (/[|;\t]/.test(line)) {
       const parts = line.split(/[|;\t]/).map((s) => s.trim()).filter((_, idx) => idx < 6);
       if (parts.length >= 2) {
@@ -44,7 +41,6 @@ function parsePdfLinesToRows(text = '') {
       }
     }
 
-    // 2. Format baris tabel PDF (contoh: "5.2.1.01 Honor Pemateri 2 Org 2500000 Eksternal")
     const m = line.match(/^(\d+(?:\.\d+)+)\s+(.+?)\s+(\d+(?:[.,]\d+)?)\s+([A-Za-z/]+)\s+(?:Rp\.?\s*)?([\d.,]+)(?:\s+(.*))?$/);
     if (m) {
       rows.push([
@@ -70,7 +66,6 @@ function inferSpendCategory(code = '', name = '') {
   return 'Lain-lain';
 }
 
-// GET /api/imports/template
 router.get('/template', requireAuth, (_req, res) => {
   const wb = XLSX.utils.book_new();
   const data = [
@@ -87,7 +82,6 @@ router.get('/template', requireAuth, (_req, res) => {
   res.send(buf);
 });
 
-// POST /api/imports/parse
 router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), uploadExcel.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
@@ -111,7 +105,6 @@ router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTR
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
       const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-      // Skip header row (row 1 in Excel)
       dataRows = rawRows.slice(1).filter((r) => r.some((cell) => String(cell).trim() !== ''));
     }
 
@@ -205,7 +198,6 @@ router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTR
   }
 });
 
-// POST /api/imports/:id/confirm
 router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const db = getDb();
   const imp = db.prepare('SELECT * FROM excel_imports WHERE id = ?').get(req.params.id);

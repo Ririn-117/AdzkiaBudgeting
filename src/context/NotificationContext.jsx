@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-
 import {
   createContext,
   useCallback,
@@ -58,7 +56,6 @@ export function NotificationProvider({ children }) {
     };
   }, []);
 
-  // Menandai satu notifikasi sudah dibaca atau belum (tunggu respons API)
   const setRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);
     setItems((prev) =>
@@ -66,13 +63,11 @@ export function NotificationProvider({ children }) {
     );
   }, []);
 
-  // Menandai seluruh notifikasi sudah dibaca (tunggu respons API)
   const markAllRead = useCallback(async () => {
     await markAllNotificationsReadRequest();
     setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
   }, []);
 
-  // Menghapus notifikasi (tunggu respons API)
   const remove = useCallback(async (id) => {
     await deleteNotificationRequest(id);
     setItems((prev) => prev.filter((n) => n.id !== id));
@@ -99,7 +94,6 @@ export function NotificationProvider({ children }) {
   );
 }
 
-// Custom hook untuk mengakses NotificationContext
 export function useNotifications() {
   const ctx = useContext(NotificationContext);
 

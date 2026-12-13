@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import {
   INITIAL_PENDING,
@@ -72,8 +71,6 @@ export function YayasanProvider({ children }) {
     api.get('/disbursements')
       .then((res) => {
         if (!active || !Array.isArray(res?.disbursements)) return;
-        // Hanya pengajuan pagu yang sudah lolos verifikasi BKPU dan masuk
-        // kategori Yayasan akun yang sedang login (filter juga ditegakkan backend).
         const dbPending = res.disbursements
           .filter((d) => d.status === 'menunggu_yayasan')
           .map((d) => ({
@@ -117,8 +114,6 @@ export function YayasanProvider({ children }) {
     return () => { active = false; };
   }, []);
 
-  // Approve a request — ACC Yayasan; status baru ditentukan backend
-  // berdasarkan tahap transaksi (menunggu_yayasan -> menunggu_bendahara).
   const approveRequest = async (id, note = 'Di-ACC Yayasan via TTE Digital.') => {
     const item = pending.find((p) => p.id === id);
     if (!item) return false;
@@ -155,7 +150,6 @@ export function YayasanProvider({ children }) {
     return true;
   };
 
-  // Reject / Return a request
   const rejectRequest = async (id, note = 'Diminta perbaikan rincian anggaran.') => {
     const item = pending.find((p) => p.id === id);
     if (!item) return false;

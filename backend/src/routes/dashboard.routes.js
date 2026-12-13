@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { ROLES } from '../config/constants.js';
@@ -6,7 +5,6 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/dashboard (returns role-tailored dashboard data)
 router.get('/', requireAuth, (req, res) => {
   const db = getDb();
   const role = req.user.role;
@@ -208,7 +206,6 @@ router.get('/', requireAuth, (req, res) => {
     });
   }
 
-  // ADMINISTRATOR
   const totalUsers = db.prepare('SELECT COUNT(*) AS cnt FROM users').get().cnt;
   const activeUsers = db.prepare("SELECT COUNT(*) AS cnt FROM users WHERE status = 'aktif'").get().cnt;
   const logs24h = db.prepare("SELECT COUNT(*) AS cnt FROM audit_logs WHERE created_at >= datetime('now', '-1 day')").get().cnt;

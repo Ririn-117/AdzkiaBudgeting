@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { NavLink } from 'react-router-dom';
 import { CalendarDays, Landmark, LogOut, X } from 'lucide-react';
 import { UNIT_MENU } from '../../constants/unitMenu';
@@ -11,7 +10,6 @@ import UserAvatar from '../ui/UserAvatar';
 export default function Sidebar({ user, open, onClose, onLogout }) {
   const { unreadCount } = useNotifications();
 
-  // Debug: log menu structure to console – helps verify that the merged data is loaded
   console.log('UNIT_MENU length:', UNIT_MENU?.length);
   console.log('UNIT_MENU content:', UNIT_MENU);
 
@@ -43,7 +41,6 @@ export default function Sidebar({ user, open, onClose, onLogout }) {
         </div>
 
         <nav className="sidebar-nav">
-          {/* Render menu groups if they exist, otherwise show a fallback message */}
           {UNIT_MENU && UNIT_MENU.length ? (
             UNIT_MENU.map((group, i) => (
               <div key={group.heading ?? i} className="nav-group">

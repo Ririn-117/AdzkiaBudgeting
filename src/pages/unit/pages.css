@@ -1,4 +1,3 @@
-/* ===== Gaya khusus halaman Unit/Prodi ===== */
 .u-syncbar { display: flex; justify-content: flex-end; }
 .u-sync { padding: 0.35rem 0.8rem; border-radius: 6px; background: #eff6ff; color: #1e3a8a; font-size: 0.78rem; font-weight: 600; }
 .u-inline-select { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; font-weight: 700; color: #334155; }
@@ -11,7 +10,6 @@
 .u-step-head h2 b { padding: 0.15rem 0.45rem; border-radius: 5px; background: #e2e5f4; color: #334155; font-size: 0.78rem; }
 .u-body-text { margin: 0.8rem 0; font-size: 0.92rem; line-height: 1.6; color: #334155; }
 
-/* Daftar pengajuan */
 .u-status-cell { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; }
 .u-status-note { display: flex; gap: 0.4rem; margin: 0; padding: 0.45rem 0.6rem; border-radius: 6px; background: #f8fafc; font-size: 0.78rem; color: #334155; line-height: 1.4; }
 .u-status-note svg { flex-shrink: 0; margin-top: 2px; color: #1e3a8a; }
@@ -21,7 +19,6 @@
 .u-title-link { color: #0f172a; text-decoration: none; display: inline-flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .u-title-link:hover { color: #1e3a8a; text-decoration: underline; }
 
-/* Form pengajuan */
 .u-pagu-box { position: relative; min-width: 240px; padding: 0.8rem 1rem; background: #fff; border-left: 4px solid #334155; border-radius: 8px; box-shadow: 0 1px 4px rgba(20, 24, 100, 0.1); }
 .u-pagu-box span { display: block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #475569; }
 .u-pagu-box strong { font-size: 1.4rem; color: #1e3a8a; }
@@ -64,7 +61,6 @@
 .u-autosave { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.84rem; color: #475569; }
 .u-autosave i { width: 9px; height: 9px; border-radius: 50%; background: #0f9d63; }
 
-/* Import */
 .u-eyebrow { margin: 0 0 0.5rem; font-size: 0.78rem; color: #64748b; }
 .u-eyebrow span { margin-right: 0.5rem; padding: 0.2rem 0.55rem; border-radius: 4px; background: #e2e5f4; color: #334155; font-weight: 700; }
 .u-stepper { display: flex; gap: 1.2rem; align-items: center; margin: 0; padding: 0.6rem 1rem; list-style: none; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(20, 24, 100, 0.07); }
@@ -85,7 +81,6 @@
 .u-flag { padding: 0.15rem 0.45rem; border-radius: 4px; font-weight: 700; }
 .u-flag.red { background: #fde4e4; color: #b4121f; } .u-flag.amber { background: #fef3c7; color: #92400e; }
 
-/* LPJ */
 .u-alert-lpj { align-items: center; flex-wrap: wrap; }
 .u-alert-lpj > div { flex: 1; min-width: 240px; }
 .u-help-head { display: flex; align-items: center; gap: 0.8rem; }
@@ -98,7 +93,6 @@
 .u-checklist li { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; border-radius: 8px; background: #f8fafc; color: #64748b; font-size: 0.88rem; }
 .u-checklist li.ok { background: #e9fbf3; color: #0b6b44; font-weight: 600; }
 
-/* Notifikasi */
 .u-notif-group { display: flex; flex-direction: column; gap: 0.8rem; }
 .u-group-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; color: #334155; }
 .u-group-head .dot { display: inline-block; width: 9px; height: 9px; margin-right: 0.4rem; border-radius: 50%; }
@@ -123,7 +117,6 @@
 .u-footnote { font-size: 0.8rem; font-weight: 600; color: #334155; }
 .u-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
 
-/* Profil */
 .u-verified { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.9rem; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(20, 24, 100, 0.08); }
 .u-verified i { width: 9px; height: 9px; border-radius: 50%; background: #0f9d63; flex-shrink: 0; }
 .u-verified b { display: block; font-size: 0.78rem; color: #0b6b44; } .u-verified span { font-size: 0.78rem; color: #475569; }

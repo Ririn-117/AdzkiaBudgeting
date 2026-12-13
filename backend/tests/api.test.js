@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -85,7 +84,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(reg.status, 201);
     assert.equal(reg.data.user.status, 'aktif');
 
-    // Akun Unit/Prodi hasil daftar mandiri langsung bisa login
     const selfLogin = await api('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'dosen.baru@adzkia.ac.id', password: 'password123', role: 'unit_prodi' },
@@ -93,7 +91,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(selfLogin.status, 200);
     assert.ok(selfLogin.data.token);
 
-    // Role pimpinan menunggu persetujuan Administrator
     const regBkpu = await api('/api/auth/register', {
       method: 'POST',
       body: { fullName: 'Staf Baru', email: 'staf.baru@adzkia.ac.id', unit: 'unit-bapk', role: 'bkpu', password: 'password123' },
@@ -106,7 +103,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(pendingLogin.status, 403);
 
-    // Administrator tidak boleh daftar mandiri, email non-institusi ditolak
     const regAdmin = await api('/api/auth/register', {
       method: 'POST',
       body: { fullName: 'X', email: 'x@adzkia.ac.id', unit: 'unit-bapk', role: 'administrator', password: 'password123' },
@@ -129,7 +125,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const bkpuToken = await loginAs('bkpu', 'bkpu');
     const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
 
-    // Create draft
     const created = await api('/api/submissions', {
       method: 'POST',
       token: unitToken,
@@ -151,13 +146,11 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(created.data.submission.total_amount, 4800000);
     assert.equal(created.data.submission.status, 'draft');
 
-    // Submit to BKPU
     const submitted = await api(`/api/submissions/${subCode}/submit`, { method: 'POST', token: unitToken });
     assert.equal(submitted.status, 200);
     assert.equal(submitted.data.submission.status, 'verifikasi');
     assert.equal(submitted.data.submission.locked, 1);
 
-    // BKPU sends back for revisi
     const rev = await api(`/api/submissions/${subCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -167,12 +160,10 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(rev.data.submission.status, 'revisi');
     assert.equal(rev.data.submission.locked, 0);
 
-    // Unit resubmits
     const resub = await api(`/api/submissions/${subCode}/submit`, { method: 'POST', token: unitToken });
     assert.equal(resub.status, 200);
     assert.equal(resub.data.submission.status, 'verifikasi');
 
-    // BKPU approves -> WR2 review
     const bkpuOk = await api(`/api/submissions/${subCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -181,7 +172,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(bkpuOk.status, 200);
     assert.equal(bkpuOk.data.submission.workflow_stage, 'wr2_review');
 
-    // WR2 approves -> disetujui & phase cairkan
     const wr2Ok = await api(`/api/submissions/${subCode}/approve`, {
       method: 'POST',
       token: wr2Token,
@@ -231,7 +221,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const bkpuToken = await loginAs('bkpu', 'bkpu');
     const bendaharaToken = await loginAs('bendahara', 'bendahara_kampus');
 
-    // Request Termin 1 on approved PGMI-2025-006 (total 41,500,000)
     const req1 = await api('/api/disbursements', {
       method: 'POST',
       token: unitToken,
@@ -241,7 +230,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(req1.data.disbursement.status, 'menunggu_bkpu');
     const disb1Code = req1.data.disbursement.code;
 
-    // Yayasan cannot even see/process before BKPU assigns the category
     const earlyYayasan = await api(`/api/disbursements/${disb1Code}/process`, {
       method: 'POST',
       token: yayasanToken,
@@ -249,7 +237,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(earlyYayasan.status, 403);
 
-    // BKPU verifies and routes to Yayasan Akademik
     const bkpuVerify = await api(`/api/disbursements/${disb1Code}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -258,7 +245,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(bkpuVerify.status, 200);
     assert.equal(bkpuVerify.data.disbursement.status, 'menunggu_yayasan');
 
-    // Yayasan ACC -> waiting final Bendahara ACC (not yet cair)
     const yayasanAcc = await api(`/api/disbursements/${disb1Code}/process`, {
       method: 'POST',
       token: yayasanToken,
@@ -267,7 +253,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(yayasanAcc.status, 200);
     assert.equal(yayasanAcc.data.disbursement.status, 'menunggu_bendahara');
 
-    // Bendahara final ACC -> cair
     const proc1 = await api(`/api/disbursements/${disb1Code}/process`, {
       method: 'POST',
       token: bendaharaToken,
@@ -276,7 +261,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(proc1.status, 200);
     assert.equal(proc1.data.disbursement.status, 'cair');
 
-    // Termin 2 before LPJ is verified should be blocked
     const req2Blocked = await api('/api/disbursements', {
       method: 'POST',
       token: unitToken,
@@ -284,7 +268,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(req2Blocked.status, 400);
 
-    // Create LPJ for PGMI-2025-006, update realisasi, submit, and verify by BKPU
     const lpjCreated = await api('/api/lpjs', {
       method: 'POST',
       token: unitToken,
@@ -308,7 +291,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(lpjVerified.status, 200);
     assert.equal(lpjVerified.data.lpj.status, 'disetujui');
 
-    // Now Termin 2 succeeds
     const req2Ok = await api('/api/disbursements', {
       method: 'POST',
       token: unitToken,
@@ -350,7 +332,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const yayasanToken = await loginAs('yayasan.akademik', 'yayasan');
     const rektorToken = await loginAs('rektor', 'rektor');
 
-    // Role checks (403 Forbidden)
     const unitAdmin = await api('/api/admin/users', { token: unitToken });
     assert.equal(unitAdmin.status, 403);
 
@@ -366,7 +347,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(rektorCreate.status, 403);
 
-    // Exceeding unit pagu on submit (unit pagu is 450,000,000)
     const overPagu = await api('/api/submissions', {
       method: 'POST',
       token: unitToken,
@@ -380,7 +360,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(overPagu.status, 400);
 
-    // Create normal draft, test disbursement on draft -> 400, then submit -> locked (409 on edit, 400 on delete)
     const draftRes = await api('/api/submissions', {
       method: 'POST',
       token: unitToken,
@@ -405,7 +384,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(subRes.status, 200);
     assert.equal(subRes.data.submission.status, 'verifikasi');
 
-    // Locked submission cannot be edited or deleted or resubmitted
     const editLocked = await api(`/api/submissions/${code}`, {
       method: 'PUT',
       token: unitToken,
@@ -419,7 +397,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const resubLocked = await api(`/api/submissions/${code}/submit`, { method: 'POST', token: unitToken });
     assert.equal(resubLocked.status, 400);
 
-    // Unit cannot verify or approve, BKPU cannot WR2-approve, Yayasan cannot verify
     const unitVerify = await api(`/api/submissions/${code}/verify`, {
       method: 'POST',
       token: unitToken,
@@ -441,7 +418,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(wr2Verify.status, 403);
 
-    // Disbursement exceeding approved amount on PGMI-2025-006
     const overDisb = await api('/api/disbursements', {
       method: 'POST',
       token: unitToken,
@@ -449,7 +425,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(overDisb.status, 400);
 
-    // Unit cannot process disbursement
     const unitProc = await api('/api/disbursements/SP2D-DUMMY/process', {
       method: 'POST',
       token: unitToken,
@@ -457,7 +432,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(unitProc.status, 403);
 
-    // WR II has no disbursement authority either
     const wr2Proc = await api('/api/disbursements/SP2D-DUMMY/process', {
       method: 'POST',
       token: wr2Token,
@@ -473,7 +447,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
     const rektorToken = await loginAs('rektor', 'rektor');
 
-    // Create & approve a new submission to test LPJ revision flow cleanly
     const sub = await api('/api/submissions', {
       method: 'POST',
       token: unitToken,
@@ -502,7 +475,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(a1.status, 200);
 
-    // Create LPJ
     const lpjRes = await api('/api/lpjs', {
       method: 'POST',
       token: unitToken,
@@ -512,7 +484,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const lpjCode = lpjRes.data.lpj.code;
     assert.equal(lpjRes.data.lpj.status, 'draft');
 
-    // Non-unit role cannot edit LPJ
     const rektorEditLpj = await api(`/api/lpjs/${lpjCode}`, {
       method: 'PUT',
       token: rektorToken,
@@ -520,7 +491,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(rektorEditLpj.status, 403);
 
-    // Unit updates realisasi & submits
     const upd1 = await api(`/api/lpjs/${lpjCode}`, {
       method: 'PUT',
       token: unitToken,
@@ -533,7 +503,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(subLpj1.status, 200);
     assert.equal(subLpj1.data.lpj.status, 'verifikasi');
 
-    // BKPU revisi without note -> 400
     const revNoNote = await api(`/api/lpjs/${lpjCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -541,7 +510,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(revNoNote.status, 400);
 
-    // BKPU revisi with note -> 200, status revisi
     const revOk = await api(`/api/lpjs/${lpjCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -550,7 +518,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(revOk.status, 200);
     assert.equal(revOk.data.lpj.status, 'revisi');
 
-    // Unit updates after revision and resubmits
     const upd2 = await api(`/api/lpjs/${lpjCode}`, {
       method: 'PUT',
       token: unitToken,
@@ -563,7 +530,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(subLpj2.status, 200);
     assert.equal(subLpj2.data.lpj.status, 'verifikasi');
 
-    // BKPU approves -> final disetujui
     const appLpj = await api(`/api/lpjs/${lpjCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
@@ -572,7 +538,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(appLpj.status, 200);
     assert.equal(appLpj.data.lpj.status, 'disetujui');
 
-    // Final LPJ cannot be modified
     const editFinal = await api(`/api/lpjs/${lpjCode}`, {
       method: 'PUT',
       token: unitToken,
@@ -607,7 +572,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
   });
 
   it('Post-login role selection & Admin multi-role assignment work properly', async () => {
-    // Login tanpa memilih role (seperti di halaman Login baru)
     const loginRes = await api('/api/auth/login', {
       method: 'POST',
       body: { identifier: 'unit@adzkia.ac.id', password: 'password123' },
@@ -615,7 +579,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(loginRes.status, 200);
     assert.deepEqual(loginRes.data.user.roles, ['unit_prodi']);
 
-    // Coba pilih role yang tidak diizinkan -> 403
     const forbidden = await api('/api/auth/select-role', {
       method: 'POST',
       token: loginRes.data.token,
@@ -623,7 +586,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(forbidden.status, 403);
 
-    // Admin memberikan role tambahan 'bkpu' ke akun unit
     const adminToken = await loginAs('admin', 'administrator');
     const updateRes = await api(`/api/admin/users/${loginRes.data.user.id}`, {
       method: 'PUT',
@@ -633,7 +595,6 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(updateRes.status, 200);
     assert.deepEqual(updateRes.data.user.roles, ['unit_prodi', 'bkpu']);
 
-    // Sekarang akun unit dapat memilih role 'bkpu' setelah login
     const selectOk = await api('/api/auth/select-role', {
       method: 'POST',
       token: loginRes.data.token,

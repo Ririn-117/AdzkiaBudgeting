@@ -1,6 +1,5 @@
 import { useFinance } from '../../components/finance/shared';
 import { useAuth } from '../../context/AuthContext';
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -56,15 +55,12 @@ export default function PengajuanCreate() {
   const [itemForm, setItemForm] = useState(EMPTY_ITEM);
   const [itemErr, setItemErr] = useState({});
 
-  // Simpan otomatis draft (hanya di sesi browser ini; file tidak ikut tersimpan)
   useEffect(() => {
     const t = setTimeout(() => {
       try {
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, items }));
         setSavedAt(new Date());
-      } catch {
-        /* abaikan jika penyimpanan tidak tersedia */
-      }
+      } catch {} {}
     }, 600);
     return () => clearTimeout(t);
   }, [form, items]);
@@ -79,7 +75,6 @@ export default function PengajuanCreate() {
     ? savedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':')
     : '--:--';
 
-  /* ---------- Item RAB ---------- */
   const submitItem = () => {
     const e = {};
     if (!itemForm.name.trim()) e.name = 'Nama item wajib diisi.';
@@ -97,7 +92,6 @@ export default function PengajuanCreate() {
     toast.push('Item anggaran ditambahkan.');
   };
 
-  /* ---------- Kirim / simpan ---------- */
   const validate = () => {
     const e = {};
     if (!form.name.trim()) e.name = 'Nama kegiatan wajib diisi.';
@@ -115,9 +109,7 @@ export default function PengajuanCreate() {
     try {
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, items }));
       setSavedAt(new Date());
-    } catch {
-      /* abaikan */
-    }
+    } catch {}
     try {
       const created = await createSubmission({
         ...form,
@@ -129,9 +121,7 @@ export default function PengajuanCreate() {
       });
       try {
         sessionStorage.removeItem(DRAFT_KEY);
-      } catch {
-        /* abaikan */
-      }
+      } catch {} {}
       toast.push(`Draft ${created.id} berhasil disimpan ke database.`);
       navigate(`${BASE}/pengajuan`);
     } catch (err) {
@@ -150,9 +140,7 @@ export default function PengajuanCreate() {
       const created = await createSubmission({ ...form, items, submit: true });
       try {
         sessionStorage.removeItem(DRAFT_KEY);
-      } catch {
-        /* abaikan */
-      }
+      } catch {} {}
       toast.push(`Pengajuan ${created.id} berhasil dikirim ke BKPU dan tersimpan di database.`);
       navigate(`${BASE}/pengajuan`);
     } catch (err) {
@@ -176,7 +164,6 @@ export default function PengajuanCreate() {
         }
       />
 
-      {/* Bagian 1 */}
       <section className="card u-section u-section-navy">
         <div className="u-section-head">
           <span className="u-section-icon navy"><ClipboardList size={20} /></span>
@@ -244,7 +231,6 @@ export default function PengajuanCreate() {
         </div>
       </section>
 
-      {/* Bagian 2 */}
       <section className="card u-section u-section-maroon">
         <div className="u-section-head">
           <span className="u-section-icon maroon"><Calculator size={20} /></span>
@@ -315,7 +301,6 @@ export default function PengajuanCreate() {
         </div>
       </section>
 
-      {/* Footer aksi */}
       <section className="card u-form-foot">
         <p className="u-autosave">
           <i /> Perubahan draft otomatis tersimpan pada <b>{timeLabel} WIB</b>

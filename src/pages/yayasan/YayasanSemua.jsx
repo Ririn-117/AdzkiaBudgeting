@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -27,7 +26,6 @@ import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { useToast } from '../../components/ui/Toast';
 import { BASE } from '../../data/yayasanData';
 
-// Data statis 7 baris persis seperti di screenshot pengguna
 const MOCK_SEMUA_PERMINTAAN = [
   {
     id: 'YYS-CAIR-2025-014',
@@ -193,7 +191,6 @@ export default function YayasanSemua() {
   const [kategoriFilter, setKategoriFilter] = useState('');
   const [waktuFilter, setWaktuFilter] = useState('');
 
-  // Filtering
   const filtered = MOCK_SEMUA_PERMINTAAN.filter((row) => {
     if (tab === 'menunggu' && !row.statusAlur.includes('MENUNGGU')) return false;
     if (tab === 'transfer' && !row.statusAlur.includes('ANTREAN')) return false;
@@ -273,7 +270,6 @@ export default function YayasanSemua() {
 
   return (
     <div className="yys-page">
-      {/* Header & Breadcrumb */}
       <div className="yys-header-area">
         <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <span>Persetujuan Pencairan</span>
@@ -290,7 +286,6 @@ export default function YayasanSemua() {
           </div>
 
           <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
-            {/* Buku Kas Utama BSI Card */}
             <div
               style={{
                 display: 'flex',
@@ -334,7 +329,6 @@ export default function YayasanSemua() {
               </div>
             </div>
 
-            {/* Cetak Ledger Button */}
             <button
               type="button"
               className="yys-btn-outline"
@@ -346,9 +340,7 @@ export default function YayasanSemua() {
         </div>
       </div>
 
-      {/* 5 Top Summary Cards */}
       <div className="yys-kpi-grid cols-5">
-        {/* Card 1: TOTAL MASUK */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TOTAL MASUK</span>
@@ -371,7 +363,6 @@ export default function YayasanSemua() {
           </div>
         </div>
 
-        {/* Card 2: MENUNGGU OTORISASI */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">MENUNGGU OTORISASI</span>
@@ -394,7 +385,6 @@ export default function YayasanSemua() {
           </div>
         </div>
 
-        {/* Card 3: ANTREAN TRANSFER */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">ANTREAN TRANSFER</span>
@@ -417,7 +407,6 @@ export default function YayasanSemua() {
           </div>
         </div>
 
-        {/* Card 4: TELAH DICAIRKAN */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TELAH DICAIRKAN</span>
@@ -440,7 +429,6 @@ export default function YayasanSemua() {
           </div>
         </div>
 
-        {/* Card 5: DITOLAK / BATAL */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">DITOLAK / BATAL</span>
@@ -464,9 +452,7 @@ export default function YayasanSemua() {
         </div>
       </div>
 
-      {/* Tabs & Filter Container */}
       <div className="yys-table-card">
-        {/* Tab Row */}
         <div className="yys-tab-row">
           <div className="yys-tab-group">
             <button
@@ -522,7 +508,6 @@ export default function YayasanSemua() {
           </button>
         </div>
 
-        {/* Filter Bar */}
         <div className="yys-filter-box" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', gap: '0.65rem', flex: 1, flexWrap: 'wrap' }}>
             <div className="yys-filter-search" style={{ maxWidth: 380, position: 'relative' }}>
@@ -574,7 +559,6 @@ export default function YayasanSemua() {
           </div>
         </div>
 
-        {/* Table */}
         <div style={{ overflowX: 'auto' }}>
           <table className="yys-table">
             <thead>
@@ -592,7 +576,6 @@ export default function YayasanSemua() {
             <tbody>
               {filtered.map((r) => (
                 <tr key={r.id}>
-                  {/* Col 1: NO. PERMINTAAN & TGL */}
                   <td>
                     <span className="yys-row-id">{r.id}</span>
                     <span className="yys-row-ref" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
@@ -600,14 +583,12 @@ export default function YayasanSemua() {
                     </span>
                   </td>
 
-                  {/* Col 2: UNIT & PIC */}
                   <td>
                     <span className="yys-row-unit">{r.unit}</span>
                     <span className="yys-row-ref">{r.pic}</span>
                     <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>{r.picId}</span>
                   </td>
 
-                  {/* Col 3: NAMA KEGIATAN & REF SK */}
                   <td style={{ maxWidth: 260 }}>
                     <span className="yys-row-prog" title={r.kegiatan}>
                       {r.kegiatanShort || r.kegiatan}
@@ -626,7 +607,6 @@ export default function YayasanSemua() {
                     )}
                   </td>
 
-                  {/* Col 4: KATEGORI YAYASAN */}
                   <td>
                     <span
                       className="yys-pill-badge"
@@ -661,7 +641,6 @@ export default function YayasanSemua() {
                     </span>
                   </td>
 
-                  {/* Col 5: NOMINAL DIMINTA */}
                   <td>
                     <strong
                       style={{
@@ -675,7 +654,6 @@ export default function YayasanSemua() {
                     <div style={{ fontSize: '0.68rem', color: '#64748b' }}>{r.terminInfo}</div>
                   </td>
 
-                  {/* Col 6: REALISASI KASIR */}
                   <td>
                     {r.realisasiStatus === 'pending' ? (
                       <span
@@ -706,7 +684,6 @@ export default function YayasanSemua() {
                     )}
                   </td>
 
-                  {/* Col 7: STATUS ALUR */}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <span
                       className="yys-pill-badge"
@@ -738,7 +715,6 @@ export default function YayasanSemua() {
                     </span>
                   </td>
 
-                  {/* Col 8: AKSI */}
                   <td>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
                       {r.actions.includes('eye') && (
@@ -804,7 +780,6 @@ export default function YayasanSemua() {
           </table>
         </div>
 
-        {/* Pagination bar */}
         <div className="yys-table-foot-banner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span>Menampilkan 1 - 7 dari 22 berkas pencairan kas</span>
@@ -871,7 +846,6 @@ export default function YayasanSemua() {
         </div>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">

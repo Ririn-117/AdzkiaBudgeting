@@ -23,7 +23,6 @@
   font-family: ui-monospace, Consolas, monospace;
 }
 
-/* Hero */
 .hero {
   padding: 1.5rem 1.75rem;
 }
@@ -76,7 +75,6 @@
   max-width: 640px;
 }
 
-/* Kartu angka */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -154,7 +152,6 @@
   border-radius: 99px;
 }
 
-/* Umum section */
 .section-head {
   display: flex;
   align-items: center;
@@ -166,7 +163,6 @@
   color: var(--primary, #1e3a8a);
 }
 
-/* Pipeline */
 .pipeline {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -232,7 +228,6 @@
   color: #fff;
 }
 
-/* Peringatan */
 .warn-title svg {
   color: #d97706 !important;
 }
@@ -293,7 +288,6 @@
   color: var(--primary, #1e3a8a);
 }
 
-/* Timeline */
 .timeline {
   list-style: none;
   margin: 0;
@@ -361,7 +355,6 @@
   color: #475569;
 }
 
-/* Helpdesk */
 .help-head {
   display: flex;
   align-items: center;
@@ -412,7 +405,6 @@
   color: #64748b;
 }
 
-/* Responsif */
 @media (max-width: 1200px) {
   .stat-grid,
   .pipeline {

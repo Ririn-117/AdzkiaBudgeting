@@ -1,11 +1,9 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// GET /api/notifications
 router.get('/', requireAuth, (req, res) => {
   const { category = '', unread = '' } = req.query;
   const rows = getDb().prepare(`
@@ -32,7 +30,6 @@ router.get('/', requireAuth, (req, res) => {
   });
 });
 
-// PUT /api/notifications/read-all
 router.put('/read-all', requireAuth, (req, res) => {
   getDb().prepare(`
     UPDATE notifications SET is_read = 1
@@ -41,7 +38,6 @@ router.put('/read-all', requireAuth, (req, res) => {
   res.json({ message: 'Semua notifikasi ditandai telah dibaca.' });
 });
 
-// PUT /api/notifications/:id/read
 router.put('/:id/read', requireAuth, (req, res) => {
   const { read = true } = req.body || {};
   const info = getDb().prepare(`
@@ -52,7 +48,6 @@ router.put('/:id/read', requireAuth, (req, res) => {
   res.json({ message: 'Status notifikasi diperbarui.' });
 });
 
-// DELETE /api/notifications/:id
 router.delete('/:id', requireAuth, (req, res) => {
   const info = getDb().prepare(`
     DELETE FROM notifications

@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-// DATA CONTOH role WR II. Ganti dengan data dari REST API nanti.
 export const BASE = '/dashboard/wakil-rektor-2';
 export const TA = 'TA 2024/2025 Genap';
 export const OTP_THRESHOLD = 20000000;
@@ -80,7 +78,6 @@ export const FAC_PAGU = [
   ['Fak. Ekonomi & Bisnis Islam (FEBI)', 58, 'Rp 490 Jt', 'Rp 840 Jt'], ['LPPM, LPM & Unit Layanan', 60, 'Rp 530 Jt', 'Rp 870 Jt'],
 ];
 
-/* ---------- Notifikasi ---------- */
 export const INITIAL_NOTIFS = [
   { id: 'w1', cat: 'menunggu', unread: true, order: 6, tag: 'PRIORITAS TINGGI', tone: 'maroon', ref: 'PGMI-2025-004', time: '18 Menit Lalu', title: 'Workshop Pengembangan Modul Digital Berbasis AI', body: 'Usulan belanja sebesar **Rp 25.000.000** telah selesai ditelaah BKPU dan memenuhi ketentuan SBM 2025. Menunggu keputusan definitif pimpinan untuk realisasi.', foot: 'Posisi Dokumen: Di Meja WR II', actions: [{ label: 'Buka Lembar Keputusan', to: `${BASE}/pengajuan/PGMI-2025-004`, primary: true }] },
   { id: 'w2', cat: 'menunggu', unread: true, order: 5, tag: 'MENDEKATI BATAS SLA', tone: 'maroon', ref: 'TI-2025-008', time: '48 Jam Antrean', title: 'Pengadaan Server Lab Komputer Jurusan TI', body: 'Pengajuan senilai **Rp 58.000.000** telah berada di antrean meja WR II selama 48 jam kerja. Disarankan untuk segera diputuskan guna menghindari jeda pengadaan semester baru.', foot: 'SLA Toleransi Rektorat tersisa 6 jam', actions: [{ label: 'Tinjau Item', to: `${BASE}/pengajuan/TI-2025-008` }, { label: 'Disposisi Cepat', to: `${BASE}/pengajuan/TI-2025-008`, primary: true }] },
@@ -90,7 +87,6 @@ export const INITIAL_NOTIFS = [
   { id: 'w6', cat: 'menunggu', unread: false, order: 1, tag: 'ANTREAN BARU', tone: 'blue', ref: 'LPPM-2025-003', time: 'Kemarin, 16:45 WIB', title: 'Hibah Riset Dosen Pemula (10 Judul Terpilih)', body: 'Usulan senilai **Rp 45.000.000** lolos telaah BKPU dan masuk ke antrean otorisasi WR II.', foot: 'Lolos Telaah BKPU (SBM Sesuai)', actions: [{ label: 'Tinjau Item', to: `${BASE}/pengajuan/LPPM-2025-003` }] },
 ];
 
-/* ---------- Laporan ---------- */
 export const ENTITIES = [
   ['FTK (Tarbiyah & Keguruan)', 580, 820, 'Fakultas terbesar'], ['FTIK (Teknik & Komputer)', 385, 610, 'Pengadaan IT Lab'],
   ['FEBI (Ekonomi & Bisnis)', 280, 490, 'Seminar & Inkubator'], ['Lembaga & Biro Rektorat', 320.3, 740, 'LPPM, Sarpras, BPM'],

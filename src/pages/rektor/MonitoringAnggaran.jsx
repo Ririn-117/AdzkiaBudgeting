@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Banknote, CheckCircle2, ClipboardList, Download, Eye, FileCheck2, FileText, PiggyBank, Printer, RotateCcw, Scissors, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
@@ -68,7 +67,6 @@ export default function MonitoringAnggaran() {
         }
       />
 
-      {/* Filter */}
       <section className="card">
         <div className="rk-filters">
           <FilterSelect label="Periode Anggaran" value="TA 2024/2025 Genap" onChange={() => {}} options={MON_FILTERS.periode} />
@@ -83,7 +81,6 @@ export default function MonitoringAnggaran() {
         </div>
       </section>
 
-      {/* KPI */}
       <section className="rk-grid-kpi-6">
         <SummaryCard tone="navy" label="Total Usulan Pagu" icon={ClipboardList} value={formatRupiah(KPI.usulan)} sub="38 Program Kerja Diajukan">
           <p className="u-sum-sub">Fakultas & Unit • <b>100% Tercatat</b></p>
@@ -99,7 +96,6 @@ export default function MonitoringAnggaran() {
         <SummaryCard tone="maroon" label="Saldo Komitmen Cair" icon={PiggyBank} value={formatRupiah(KPI.sisaPagu)} sub="Termin Lanjutan Menanti SP2D" />
       </section>
 
-      {/* Grafik */}
       <section className="rk-grid-2">
         <div className="card">
           <div className="rk-sec-title">
@@ -149,7 +145,6 @@ export default function MonitoringAnggaran() {
         </div>
       </section>
 
-      {/* Ledger */}
       <section className="card">
         <div className="rk-sec-title">
           <div>
@@ -212,7 +207,6 @@ export default function MonitoringAnggaran() {
         </div>
       </section>
 
-      {/* Detail */}
       <Modal
         open={Boolean(detail)}
         wide

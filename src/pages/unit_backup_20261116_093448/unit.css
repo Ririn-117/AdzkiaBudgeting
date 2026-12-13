@@ -4,7 +4,6 @@
 .muted.strong { font-weight: 600; }
 .mono { font-family: ui-monospace, Consolas, monospace; }
 
-/* Hero */
 .hero { padding: 1.6rem 1.75rem; }
 .hero-chips { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.75rem; background: #e8eefc; color: #1f2a7a; border-radius: 99px; font-size: 0.78rem; font-weight: 600; }
@@ -13,7 +12,6 @@
 .hero-deadline { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0.4rem 0.8rem; background: #fdecee; color: #b4121f; border-radius: 6px; font-size: 0.9rem; font-weight: 700; }
 .hero-sub { margin: 0; color: #475569; font-size: 1rem; }
 
-/* Kartu angka */
 .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.9rem; }
 .stat-card { background: #fff; border-radius: 10px; border-top: 4px solid; padding: 0.95rem 1rem; box-shadow: 0 1px 3px rgba(20, 24, 100, 0.06); display: flex; flex-direction: column; gap: 0.35rem; }
 .tone-navy { border-color: #161a77; }
@@ -35,11 +33,9 @@
 .bar { height: 6px; margin-top: 0.35rem; background: #e5e7f3; border-radius: 99px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: #7a0c16; border-radius: 99px; }
 
-/* Umum section */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
 .section-head h2 svg { color: #161a77; }
 
-/* Pipeline */
 .pipeline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; }
 .pipe { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.85rem 0.9rem; border-radius: 8px; }
 .pipe-label { display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 0.2rem; }
@@ -56,7 +52,6 @@
 .pipe-tolak { background: #f1f2f7; color: #6b7280; }
 .pipe-tolak .pipe-count { background: #e5e7ef; }
 
-/* Peringatan */
 .warn-title svg { color: #f59e0b !important; }
 .live-dot { width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; }
 .alert-list { display: flex; flex-direction: column; gap: 0.8rem; }
@@ -71,7 +66,6 @@
 .alert-info strong { color: #7a0c16; }
 .alert-info a { color: #161a77; }
 
-/* Timeline */
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { position: relative; display: flex; gap: 0.8rem; padding-bottom: 1.1rem; }
 .timeline li:not(:last-child)::before { content: ''; position: absolute; left: 7px; top: 18px; bottom: 0; width: 2px; background: #e1e6f7; }
@@ -85,7 +79,6 @@
 .tl-head time { font-size: 0.85rem; color: #64748b; white-space: nowrap; }
 .tl-body p { margin: 0.2rem 0 0; font-size: 0.92rem; color: #1e293b; }
 
-/* Helpdesk */
 .help-head { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
 .help-head h2 { font-size: 1.15rem; }
 .help-head p { margin: 0.1rem 0 0; }
@@ -98,7 +91,6 @@
 .help-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; font-size: 0.85rem; color: #475569; }
 .help-foot span { display: inline-flex; align-items: center; gap: 0.4rem; }
 
-/* Responsif */
 @media (max-width: 1300px) {
   .stat-grid { grid-template-columns: repeat(3, 1fr); }
   .pipeline { grid-template-columns: repeat(3, 1fr); }

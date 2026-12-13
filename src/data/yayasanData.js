@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-// DATA KHUSUS ROLE YAYASAN (Portal Otorisator Yayasan)
 export const BASE = '/dashboard/yayasan';
 export const TA = 'TA 2024/2025 Genap (Aktif)';
 
@@ -487,7 +485,6 @@ export const INITIAL_NOTIFICATIONS = [
   },
 ];
 
-// DATA KHUSUS HALAMAN LAPORAN REKONSILIASI & AKUNTABILITAS (YayasanLaporan)
 export const LAPORAN_SUMMARY = {
   alokasiLegalRkat: 14850000000,
   alokasiSub: 'Kompilasi 4 FK/11 TA 2024/2025',
@@ -662,7 +659,6 @@ export const LAPORAN_TABLE_DATA = [
   },
 ];
 
-// DATA KHUSUS HALAMAN NOTIFIKASI & DISPATCH OTORISASI (YayasanNotifikasi)
 export const NOTIFIKASI_KPI = {
   nilaiMenunggu: 83000000,
   pengajuanMenunggu: 2,
@@ -772,7 +768,6 @@ export const NOTIFIKASI_BSI_CMS = {
   avgHarian: 'Rp 45 Jt/hr',
 };
 
-// DATA KHUSUS HALAMAN RIWAYAT KEPUTUSAN & AUDIT TRAIL (YayasanRiwayat)
 export const RIWAYAT_KPI = {
   totalKeputusan: 128,
   totalNominal: 4285450000,

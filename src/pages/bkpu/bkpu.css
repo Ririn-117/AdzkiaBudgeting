@@ -1,6 +1,3 @@
-/* ===== Gaya khusus role BKPU (melengkapi layout.css, ui.css, dan pages.css) ===== */
-
-/* Topbar & sidebar */
 .bk-chip { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 99px; background: #e0e8fb; color: #1e3a8a; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
 .bk-bell { position: relative; display: inline-flex; padding: 0.45rem; border-radius: 8px; color: #334155; text-decoration: none; }
 .bk-bell b { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: #b4121f; color: #fff; font-size: 0.7rem; line-height: 18px; text-align: center; }
@@ -10,7 +7,6 @@
 .bk-logout:hover { background: rgba(255, 255, 255, 0.2); }
 @media (max-width: 1100px) { .bk-chip { display: none; } }
 
-/* Util umum */
 .bk-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem; border-radius: 99px; background: #1e3a8a; color: #fff; font-size: 0.78rem; font-weight: 700; }
 .bk-pill.ghost { background: #eff6ff; color: #1e3a8a; }
 .bk-live-dot, .bk-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b4121f; }
@@ -33,7 +29,6 @@
 .bk-bang { margin-left: 4px; color: #b4121f; }
 .red { color: #b4121f !important; } .blue { color: #1e40af !important; }
 
-/* SLA & dokumen */
 .bk-sla { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.65rem; border-radius: 99px; font-size: 0.76rem; font-weight: 700; }
 .bk-sla.safe { background: #e0e8fb; color: #1e40af; } .bk-sla.fair { background: #e0e8fb; color: #1e40af; } .bk-sla.crit { background: #fde4e4; color: #b4121f; }
 .bk-doc { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.65rem; border-radius: 6px; font-size: 0.78rem; font-weight: 700; }
@@ -43,7 +38,6 @@
 .bk-donut small { font-size: 0.62rem; color: #64748b; }
 .bk-gap { padding: 0 0.3rem; color: #94a3b8; }
 
-/* Dashboard */
 .bk-hero { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; flex-wrap: wrap; background: #ffffff; padding: 1.4rem 1.6rem; }
 .bk-hero h1 { margin: 0.6rem 0 0.45rem; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
 .bk-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -90,7 +84,6 @@
 .bk-sbm-links { display: flex; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
 .bk-sbm-links a, .bk-sbm-links button { display: inline-flex; align-items: center; gap: 0.3rem; background: none; border: none; padding: 0; color: #1e3a8a; font: inherit; font-size: 0.84rem; font-weight: 700; text-decoration: none; cursor: pointer; }
 
-/* Verifikasi & ledger */
 .bk-tabs-card { padding: 0.7rem 0.9rem; }
 .bk-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 0.7rem 0.9rem; margin-bottom: 0.4rem; border-radius: 8px; background: #f8fafc; font-size: 0.86rem; font-weight: 600; }
 .bk-bulk label { display: inline-flex; align-items: center; gap: 0.5rem; }
@@ -103,7 +96,6 @@
 .bk-dots i { width: 8px; height: 8px; border-radius: 50%; } .bk-dots i.navy { background: #334155; } .bk-dots i.red { background: #b4121f; }
 .bk-sop { display: flex; flex: 1; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
-/* Silpa & pedoman (Semua LPJ) */
 .bk-silpa-head { display: flex; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .bk-silpa-head > div:nth-child(2) { flex: 1; min-width: 240px; }
 .bk-silpa-head h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 0.3rem; }
@@ -119,7 +111,6 @@
 .bk-guide li { display: flex; gap: 0.6rem; } .bk-guide svg { flex-shrink: 0; margin-top: 2px; color: #334155; }
 .bk-two-eq h2 { font-size: 1.1rem; font-weight: 800; margin-bottom: 0.5rem; }
 
-/* Telaah pengajuan & LPJ */
 .bk-toprow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .bk-status-pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; border-radius: 99px; background: #fff; border: 1px solid #e6e8f3; font-size: 0.8rem; font-weight: 700; color: #1e3a8a; }
 .bk-status-pill i { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
@@ -182,7 +173,6 @@
 .bk-help { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 1rem; border-radius: 12px; background: #eff6ff; color: #334155; }
 .bk-help > div { flex: 1; } .bk-help b, .bk-help small { display: block; } .bk-help b { color: #0f172a; font-size: 0.9rem; } .bk-help small { color: #475569; }
 
-/* Telaah LPJ */
 .bk-lpj-head { display: flex; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; border-top: 4px solid #334155; }
 .bk-lpj-head > div:first-child { flex: 1; min-width: 300px; }
 .bk-lpj-head h2 { margin: 0.6rem 0 0.9rem; font-size: 1.5rem; font-weight: 800; }
@@ -201,7 +191,6 @@
 .bk-tax.bad { background: #fff2f2; } .bk-tax.bad .bk-tax-head, .bk-tax.bad .bk-tax-head b, .bk-tax.bad .bk-tax-foot, .bk-tax.bad .bk-tax-foot span { color: #b4121f !important; }
 .bk-panel .u-kv { margin-bottom: 0.4rem; }
 
-/* Riwayat */
 .bk-flag { display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.4rem; font-size: 0.76rem; font-weight: 600; }
 .bk-flag.warn { color: #b45309; } .bk-flag.ok { color: #0b6b44; } .bk-flag.danger { color: #b4121f; }
 .bk-sbm-card { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
@@ -211,7 +200,6 @@
 .bk-comp { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1rem; border-radius: 10px; background: #f8fafc; }
 .bk-comp strong { display: block; font-size: 1.6rem; color: #1e3a8a; } .bk-comp small { color: #475569; }
 
-/* Notifikasi */
 .bk-notif-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem; }
 .bk-ntag { padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.7rem; letter-spacing: 0.03em; }
 .bk-sla-load { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.9rem 1rem; border-radius: 10px; background: #f8fafc; margin-bottom: 0.8rem; }
@@ -227,7 +215,6 @@
 .bk-avatar { display: inline-flex; width: 38px; height: 38px; align-items: center; justify-content: center; border-radius: 10px; background: #1e3a8a; color: #fff; font-size: 0.8rem; font-weight: 800; flex-shrink: 0; }
 .bk-contacts li:nth-child(2) .bk-avatar { background: #1e3a8a; } .bk-contacts li:nth-child(3) .bk-avatar { background: #eff6ff; color: #1e3a8a; }
 
-/* Profil */
 .bk-prof-card { display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; position: relative; overflow: hidden; }
 .bk-scope { margin-top: 1.2rem; padding: 1rem; border-radius: 10px; background: #f8fafc; }
 .bk-scope > p { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.7rem; font-size: 0.9rem; } .bk-scope > p svg { color: #1e3a8a; }
@@ -237,7 +224,6 @@
 .bk-lastpw { display: flex; align-items: center; gap: 0.6rem; margin: 0.9rem 0; padding: 0.8rem 1rem; border-radius: 8px; background: #f8fafc; font-size: 0.88rem; font-weight: 600; }
 .bk-lastpw b { margin-left: auto; } .bk-lastpw svg { color: #b4121f; }
 
-/* Responsif */
 @media (max-width: 1350px) {
   .bk-stat-grid { grid-template-columns: repeat(3, 1fr); }
   .bk-two, .bk-two-eq { grid-template-columns: 1fr; }

@@ -1,8 +1,5 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 const KEY = 'ebudgeting_session';
 
-// "Ingat saya" aktif -> localStorage (bertahan setelah browser ditutup)
-// tidak aktif        -> sessionStorage (hilang saat tab/browser ditutup)
 export function saveSession(session, remember) {
   clearSession();
   const storage = remember ? localStorage : sessionStorage;

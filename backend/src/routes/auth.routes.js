@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -27,7 +26,6 @@ function getAssignedRoles(db, userId, fallbackRole) {
   return roles;
 }
 
-// POST /api/auth/login
 router.post('/login', (req, res) => {
   const { identifier, password, role } = req.body || {};
   if (!identifier || !password) {
@@ -88,7 +86,6 @@ router.post('/login', (req, res) => {
   res.json({ token, user: { ...sanitizeUser(found), role: activeRole, roles: assignedRoles } });
 });
 
-// POST /api/auth/select-role
 router.post('/select-role', requireAuth, (req, res) => {
   const { role } = req.body || {};
   if (!role) {
@@ -126,7 +123,6 @@ router.post('/select-role', requireAuth, (req, res) => {
   });
 });
 
-// POST /api/auth/register
 router.post('/register', (req, res) => {
   const { fullName, email, unit, role, password } = req.body || {};
   if (!fullName || !email || !password) {
@@ -146,26 +142,37 @@ router.post('/register', (req, res) => {
     return res.status(409).json({ message: 'Email tersebut sudah terdaftar.' });
   }
 
-  // Administrator tidak boleh didaftarkan secara mandiri.
+  const YAYASAN_DIVISIONS = {
+    'yayasan:akademik': 'Yayasan - Bidang Akademik',
+    'yayasan:nonakademik': 'Yayasan - Bidang Non Akademik',
+    'yayasan:internal': 'Yayasan - Bidang Internal',
+  };
   const selfRegisterRoles = Object.values(ROLES).filter((r) => r !== ROLES.ADMINISTRATOR);
-  if (role && !selfRegisterRoles.includes(role)) {
+  const isYayasanDivision = Boolean(role && YAYASAN_DIVISIONS[role]);
+  if (role && !selfRegisterRoles.includes(role) && !isYayasanDivision) {
     return res.status(400).json({ message: 'Role yang diajukan tidak valid untuk pendaftaran mandiri.' });
   }
-  const assignedRole = role || ROLES.UNIT_PRODI;
+  const assignedRole = isYayasanDivision ? ROLES.YAYASAN : (role || ROLES.UNIT_PRODI);
+  const rank = isYayasanDivision ? YAYASAN_DIVISIONS[role] : '';
+  const employmentStatus = isYayasanDivision ? 'Pengurus Yayasan Adzkia' : '';
 
   let unitId = null;
-  if (unit) {
+  if (assignedRole === ROLES.UNIT_PRODI) {
+    if (!unit) {
+      return res.status(400).json({ message: 'Unit / program studi wajib dipilih untuk role Unit/Prodi.' });
+    }
     const unitRow = db.prepare('SELECT id FROM units WHERE code = ? OR name = ?').get(unit, unit);
     if (!unitRow) {
       return res.status(400).json({ message: 'Unit / program studi tidak ditemukan.' });
     }
     unitId = unitRow.id;
-  }
-  if (assignedRole === ROLES.UNIT_PRODI && !unitId) {
-    return res.status(400).json({ message: 'Unit / program studi wajib dipilih untuk role Unit/Prodi.' });
+  } else if (unit) {
+    const unitRow = db.prepare('SELECT id FROM units WHERE code = ? OR name = ?').get(unit, unit);
+    if (unitRow) {
+      unitId = unitRow.id;
+    }
   }
 
-  // Username unik dari bagian depan email (tanpa akhiran acak jika masih tersedia).
   const baseUsername = cleanEmail.split('@')[0].replace(/[^a-z0-9._-]/g, '') || 'user';
   let username = baseUsername;
   const usernameTaken = db.prepare('SELECT 1 FROM users WHERE LOWER(username) = ?');
@@ -175,14 +182,13 @@ router.post('/register', (req, res) => {
 
   const hash = bcrypt.hashSync(String(password), 10);
 
-  // Unit/Prodi langsung aktif; role pimpinan/keuangan menunggu persetujuan Administrator.
   const autoActive = assignedRole === ROLES.UNIT_PRODI;
   const status = autoActive ? 'aktif' : 'pending';
 
   const info = db.prepare(`
-    INSERT INTO users (username, email, password_hash, name, role, unit_id, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(username, cleanEmail, hash, String(fullName).trim(), assignedRole, unitId, status);
+    INSERT INTO users (username, email, password_hash, name, \`rank\`, employment_status, role, unit_id, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(username, cleanEmail, hash, String(fullName).trim(), rank, employmentStatus, assignedRole, unitId, status);
 
   db.prepare('INSERT INTO user_roles (user_id, role) VALUES (?, ?)').run(info.lastInsertRowid, assignedRole);
 
@@ -219,7 +225,6 @@ router.post('/register', (req, res) => {
   });
 });
 
-// POST /api/auth/forgot-password
 router.post('/forgot-password', (req, res) => {
   const { email } = req.body || {};
   if (!email) {
@@ -244,7 +249,6 @@ router.post('/forgot-password', (req, res) => {
   });
 });
 
-// POST /api/auth/reset-password
 router.post('/reset-password', (req, res) => {
   const { token, newPassword } = req.body || {};
   if (!token || !newPassword || String(newPassword).length < 8) {
@@ -267,7 +271,6 @@ router.post('/reset-password', (req, res) => {
   res.json({ message: 'Kata sandi berhasil diperbarui.' });
 });
 
-// POST /api/auth/logout
 router.post('/logout', requireAuth, (req, res) => {
   if (req.tokenJti) {
     getDb().prepare('UPDATE user_sessions SET is_active = 0 WHERE token_jti = ?').run(req.tokenJti);
@@ -275,14 +278,12 @@ router.post('/logout', requireAuth, (req, res) => {
   res.json({ message: 'Berhasil keluar dari sesi.' });
 });
 
-// GET /api/auth/me
 router.get('/me', requireAuth, (req, res) => {
   const db = getDb();
   const permissions = db.prepare('SELECT * FROM role_permissions WHERE role = ?').all(req.user.role);
   res.json({ user: req.user, permissions });
 });
 
-// PUT /api/auth/profile
 router.put('/profile', requireAuth, (req, res) => {
   const { phone, twofa_enabled, whatsapp_notif, revisi_notif, name } = req.body || {};
   const db = getDb();
@@ -320,7 +321,6 @@ router.put('/profile', requireAuth, (req, res) => {
   res.json({ message: 'Pembaruan profil disimpan.', user: sanitizeUser(updated) });
 });
 
-// POST /api/auth/profile/photo
 router.post('/profile/photo', requireAuth, uploadImage.single('photo'), (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'File foto wajib diunggah.' });
   const photoUrl = `/uploads/profiles/${req.file.filename}`;
@@ -328,7 +328,6 @@ router.post('/profile/photo', requireAuth, uploadImage.single('photo'), (req, re
   res.json({ message: 'Foto profil diperbarui.', photo_url: photoUrl });
 });
 
-// POST /api/auth/profile/signature
 router.post('/profile/signature', requireAuth, uploadImage.single('signature'), (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'File spesimen tanda tangan wajib diunggah.' });
   const sigUrl = `/uploads/profiles/${req.file.filename}`;
@@ -336,7 +335,6 @@ router.post('/profile/signature', requireAuth, uploadImage.single('signature'), 
   res.json({ message: 'Spesimen tanda tangan diperbarui.', signature_url: sigUrl });
 });
 
-// PUT /api/auth/change-password
 router.put('/change-password', requireAuth, (req, res) => {
   const { current, next } = req.body || {};
   if (!current || !next || String(next).length < 8) {
@@ -364,7 +362,6 @@ router.put('/change-password', requireAuth, (req, res) => {
   res.json({ message: 'Kata sandi berhasil diperbarui.' });
 });
 
-// GET /api/auth/sessions
 router.get('/sessions', requireAuth, (req, res) => {
   const sessions = getDb().prepare(`
     SELECT id, device, ip_address, location, is_active, last_active_at, created_at,
@@ -376,7 +373,6 @@ router.get('/sessions', requireAuth, (req, res) => {
   res.json({ sessions });
 });
 
-// DELETE /api/auth/sessions/:id
 router.delete('/sessions/:id', requireAuth, (req, res) => {
   const db = getDb();
   const info = db.prepare('UPDATE user_sessions SET is_active = 0 WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);

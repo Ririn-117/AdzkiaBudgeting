@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -25,7 +24,7 @@ export default function PengajuanImport() {
   const toast = useToast();
   const fileRef = useRef(null);
 
-  const [phase, setPhase] = useState('idle'); // idle | parsing | parsed | done
+  const [phase, setPhase] = useState('idle'); 
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('all');
@@ -66,7 +65,6 @@ export default function PengajuanImport() {
     setPhase('parsing');
     setTab('all');
     setPage(1);
-    // SIMULASI: isi berkas tidak dibaca. Data contoh dipakai sampai parser backend tersedia.
     setTimeout(() => setPhase('parsed'), 900);
   };
 

@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { parentPort, workerData } from 'node:worker_threads';
 import mysql from 'mysql2/promise';
 
@@ -11,17 +10,14 @@ let txConn = null;
 function normalizeSql(rawSql) {
   let sql = String(rawSql);
 
-  // Translate SQLite datetime helpers to MySQL
   sql = sql.replace(/datetime\(\s*'now'\s*,\s*'-1 day'\s*\)/gi, 'DATE_SUB(NOW(), INTERVAL 1 DAY)');
   sql = sql.replace(/datetime\(\s*'now'\s*\)/gi, 'NOW()');
 
-  // Translate SQLite UPSERT to MySQL ON DUPLICATE KEY UPDATE
   if (/ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/i.test(sql)) {
     sql = sql.replace(/ON\s+CONFLICT\s*\([^)]+\)\s*DO\s+UPDATE\s+SET/gi, 'ON DUPLICATE KEY UPDATE');
     sql = sql.replace(/excluded\.([a-zA-Z0-9_]+)/g, 'VALUES($1)');
   }
 
-  // Quote reserved column `key` in system_configs queries if unquoted
   if (/\bsystem_configs\b/i.test(sql)) {
     sql = sql.replace(/\(\s*key\s*,/gi, '(`key`,');
     sql = sql.replace(/WHERE\s+key\s*=/gi, 'WHERE `key` =');
@@ -34,7 +30,6 @@ function normalizeSql(rawSql) {
 function normalizeParam(val) {
   if (val === undefined) return null;
   if (typeof val === 'boolean') return val ? 1 : 0;
-  // Convert ISO 8601 strings (e.g. 2026-11-27T07:05:19.123Z) to MySQL DATETIME format
   if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(val)) {
     return val.slice(0, 19).replace('T', ' ');
   }
@@ -54,7 +49,6 @@ async function ensurePool(cfg) {
     pool = null;
   }
 
-  // Ensure target database exists in MySQL
   const bootstrap = await mysql.createConnection({
     host: cfg.host,
     port: cfg.port,
@@ -82,7 +76,6 @@ async function ensurePool(cfg) {
     dateStrings: true,
   });
 
-  // Enable PIPES_AS_CONCAT on every connection so `a || b` works as CONCAT in MySQL/MariaDB
   pool.on('connection', (conn) => {
     conn.query("SET SESSION sql_mode = CONCAT(@@sql_mode, ',PIPES_AS_CONCAT')");
   });

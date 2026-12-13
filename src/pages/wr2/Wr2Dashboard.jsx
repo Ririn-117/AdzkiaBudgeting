@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, ClipboardCheck, Printer, RotateCcw, ShieldCheck, SlidersHorizontal, Wallet } from 'lucide-react';

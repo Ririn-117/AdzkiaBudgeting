@@ -16,7 +16,6 @@
   color: var(--text);
 }
 
-/* Header atas */
 .topbar {
   display: flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 1.25rem 1rem 0;
@@ -31,7 +30,6 @@
   padding: 2rem 1rem;
 }
 
-/* Kartu */
 .login-card {
   position: relative;
   width: 100%; max-width: 440px;
@@ -61,7 +59,6 @@
 .card-title { margin: 0 0 0.35rem; font-size: 1.65rem; font-weight: 800; letter-spacing: -0.02em; }
 .card-subtitle { margin: 0 0 1.5rem; color: #4b5563; font-size: 0.95rem; }
 
-/* Form */
 .login-form { display: flex; flex-direction: column; gap: 1.1rem; }
 .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.4rem; }
 .input-wrap { position: relative; }
@@ -151,7 +148,6 @@
   font-size: 0.75rem; font-weight: 500; color: #4b5563;
 }
 
-/* Mobile */
 @media (max-width: 520px) {
   .login-main { padding: 1.25rem 0.75rem; }
   .login-card { padding: 1.5rem 1.15rem; }

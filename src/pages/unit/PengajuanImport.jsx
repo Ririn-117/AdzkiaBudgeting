@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import PengajuanImportLengkap from './PengajuanImportLengkap';
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -27,7 +26,7 @@ function PengajuanImportLama() {
   const toast = useToast();
   const fileRef = useRef(null);
 
-  const [phase, setPhase] = useState('idle'); // idle | parsing | parsed | done
+  const [phase, setPhase] = useState('idle'); 
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('all');
@@ -331,7 +330,6 @@ function PengajuanImportLama() {
   );
 }
 
-// Import lengkap menjadi default; format RAB/PDF lama tetap dapat digunakan.
 export default function PengajuanImport() {
   const [legacy, setLegacy] = useState(false);
   return <div>

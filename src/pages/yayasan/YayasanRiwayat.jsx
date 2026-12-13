@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import {
   FileText,
@@ -33,23 +32,19 @@ import {
 export default function YayasanRiwayat() {
   const toast = useToast();
 
-  // Search & filter states
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [kategoriFilter, setKategoriFilter] = useState('Semua');
   const [tahunFilter, setTahunFilter] = useState('Sepanjang 2025');
   const [nominalFilter, setNominalFilter] = useState('Semua');
 
-  // Active filter tags
   const [activeTags, setActiveTags] = useState([
     { id: 'tag-1', label: 'Otorisator: Prof. Dr. Irwan P.' },
     { id: 'tag-2', label: 'Tahun Buku: 2024/2025 Genap' },
   ]);
 
-  // Selected item for modal
   const [selectedItem, setSelectedItem] = useState(null);
 
-  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
 
   const removeTag = (tagId) => {
@@ -82,7 +77,6 @@ export default function YayasanRiwayat() {
     toast.push('Buku Register Otorisasi diekspor ke PDF (.pdf).');
   };
 
-  // Filtered rows
   const filteredList = RIWAYAT_LIST.filter((row) => {
     const matchSearch =
       search === '' ||
@@ -102,9 +96,7 @@ export default function YayasanRiwayat() {
 
   return (
     <div className="yys-page">
-      {/* 4 KPI Metric Cards */}
       <div className="yys-kpi-grid cols-4">
-        {/* Card 1: Total Keputusan 2025 */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TOTAL KEPUTUSAN 2025</span>
@@ -126,7 +118,6 @@ export default function YayasanRiwayat() {
           </div>
         </div>
 
-        {/* Card 2: Disetujui Penuh */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">DISETUJUI PENUH</span>
@@ -145,7 +136,6 @@ export default function YayasanRiwayat() {
           </div>
         </div>
 
-        {/* Card 3: Disetujui Bersyarat */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">DISETUJUI BERSYARAT</span>
@@ -164,7 +154,6 @@ export default function YayasanRiwayat() {
           </div>
         </div>
 
-        {/* Card 4: Ditolak Yayasan */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">DITOLAK YAYASAN</span>
@@ -184,9 +173,7 @@ export default function YayasanRiwayat() {
         </div>
       </div>
 
-      {/* Main Section Card */}
       <section className="yys-table-card">
-        {/* Header Banner */}
         <div className="yys-table-head-area" style={{ padding: '1.25rem 1.4rem' }}>
           <div className="yys-table-title-wrap">
             <div
@@ -235,7 +222,6 @@ export default function YayasanRiwayat() {
           </div>
         </div>
 
-        {/* Filter Controls Row */}
         <div style={{ padding: '0.85rem 1.4rem', borderBottom: '1px solid #f1f5f9', background: '#ffffff' }}>
           <div
             style={{
@@ -314,7 +300,6 @@ export default function YayasanRiwayat() {
             </div>
           </div>
 
-          {/* Active Filter Tags */}
           <div className="yys-active-filters-row">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <span style={{ fontWeight: 600 }}>Filter aktif:</span>
@@ -346,7 +331,6 @@ export default function YayasanRiwayat() {
           </div>
         </div>
 
-        {/* Table Area */}
         <div style={{ overflowX: 'auto' }}>
           <table className="yys-table yys-riwayat-table">
             <thead>
@@ -365,7 +349,6 @@ export default function YayasanRiwayat() {
             <tbody>
               {filteredList.map((row) => (
                 <tr key={row.id}>
-                  {/* Col 1 */}
                   <td>
                     <strong style={{ color: '#7a0c16', fontSize: '0.81rem', display: 'block' }}>
                       {row.id}
@@ -381,7 +364,6 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 2 */}
                   <td>
                     <strong style={{ color: '#0f172a', fontSize: '0.81rem', display: 'block' }}>
                       {row.unit}
@@ -394,7 +376,6 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 3 */}
                   <td>
                     <strong style={{ color: '#0f172a', fontSize: '0.8rem', display: 'block', maxWidth: 210 }}>
                       {row.program}
@@ -404,14 +385,12 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 4 */}
                   <td>
                     <span className="yys-pill-badge blue" style={{ whiteSpace: 'nowrap' }}>
                       {row.kategori}
                     </span>
                   </td>
 
-                  {/* Col 5 */}
                   <td>
                     <span style={{ color: '#64748b', textDecoration: 'line-through', fontSize: '0.72rem', display: 'block' }}>
                       — {formatRupiah(row.nominalDiajukan)}
@@ -441,7 +420,6 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 6 */}
                   <td>
                     <span className={`yys-pill-badge ${row.keputusanTone}`} style={{ whiteSpace: 'nowrap' }}>
                       {row.keputusanTone === 'green' && <Check size={11} />}
@@ -450,7 +428,6 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 7 */}
                   <td>
                     <strong style={{ color: '#0f172a', fontSize: '0.79rem', display: 'block' }}>
                       {row.tglPutusan}
@@ -460,7 +437,6 @@ export default function YayasanRiwayat() {
                     </span>
                   </td>
 
-                  {/* Col 8 */}
                   <td>
                     <div className="yys-user-cell">
                       <div className="avatar-mini">
@@ -485,7 +461,6 @@ export default function YayasanRiwayat() {
                     </div>
                   </td>
 
-                  {/* Col 9 */}
                   <td style={{ textAlign: 'center' }}>
                     <button
                       type="button"
@@ -503,7 +478,6 @@ export default function YayasanRiwayat() {
           </table>
         </div>
 
-        {/* Pagination Row */}
         <div className="yys-pagination-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span>Menampilkan 1 - 5 dari 128 riwayat keputusan</span>
@@ -546,7 +520,6 @@ export default function YayasanRiwayat() {
         </div>
       </section>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
@@ -557,7 +530,6 @@ export default function YayasanRiwayat() {
         </div>
       </footer>
 
-      {/* Lembar Detail Putusan Otorisator Modal */}
       {selectedItem && (
         <Modal
           open={Boolean(selectedItem)}
@@ -608,7 +580,6 @@ export default function YayasanRiwayat() {
           }
         >
           <div className="yys-putusan-modal">
-            {/* 1. Ringkasan Putusan Otorisator Card */}
             <div className="yys-putusan-ringkasan-card">
               <div style={{ flex: 1 }}>
                 <span style={{ fontSize: '0.69rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em', display: 'block', marginBottom: 2 }}>
@@ -648,7 +619,6 @@ export default function YayasanRiwayat() {
               </div>
             </div>
 
-            {/* 2. Catatan Resmi Otorisator */}
             <div className="yys-putusan-catatan-card">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#7a0c16' }}>
                 <FileText size={15} />
@@ -663,14 +633,12 @@ export default function YayasanRiwayat() {
               </div>
             </div>
 
-            {/* 3. Validasi Sertifikasi Otorisator Digital (BSrE) */}
             <div className="yys-putusan-bsre-card">
               <span style={{ fontSize: '0.69rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em', fontWeight: 700, display: 'block' }}>
                 VALIDASI SERTIFIKASI OTORISATOR DIGITAL (BSRE)
               </span>
 
               <div className="yys-bsre-grid">
-                {/* QR Code */}
                 <div className="yys-bsre-qr">
                   <svg width="78" height="78" viewBox="0 0 100 100" style={{ background: '#ffffff', border: '2px solid #7a0c16', padding: 3, borderRadius: 6 }}>
                     <rect x="10" y="10" width="25" height="25" fill="#7a0c16" />
@@ -692,7 +660,6 @@ export default function YayasanRiwayat() {
                   </span>
                 </div>
 
-                {/* Details */}
                 <div style={{ flex: 1 }}>
                   <strong style={{ fontSize: '0.88rem', color: '#0f172a', display: 'block' }}>
                     {YAYASAN.name}
@@ -712,7 +679,6 @@ export default function YayasanRiwayat() {
               </div>
             </div>
 
-            {/* 4. Kronologi Riwayat Perjalanan Berkas */}
             <div className="yys-putusan-timeline-card">
               <span style={{ fontSize: '0.69rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em', fontWeight: 700, display: 'block' }}>
                 KRONOLOGI RIWAYAT PERJALANAN BERKAS
@@ -738,7 +704,6 @@ export default function YayasanRiwayat() {
               </div>
             </div>
 
-            {/* 5. Tautan Arsip SK & Dokumen Keuangan */}
             <div className="yys-putusan-arsip-card">
               <span style={{ fontSize: '0.69rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em', fontWeight: 700, display: 'block' }}>
                 TAUTAN ARSIP SK &amp; DOKUMEN KEUANGAN

@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Timer } from 'lucide-react';
 import { SLA_META } from '../../data/bkpuData';
@@ -45,7 +44,6 @@ export function Toggle({ checked, onChange, label }) {
   );
 }
 
-// Pagination dengan elipsis untuk jumlah halaman besar
 export function BigPager({ page, pageCount, onChange }) {
   const nums = [...new Set([1, 2, 3, pageCount, page - 1, page, page + 1])].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b);
   const items = [];

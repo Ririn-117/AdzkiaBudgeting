@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -31,7 +30,6 @@ export default function YayasanKeputusan() {
   const toast = useToast();
   const { pending, approveRequest, rejectRequest, rekeningKas } = useYayasan();
 
-  // Find item by ID or default to first item
   const item = pending.find((p) => p.id === id) || pending[0];
 
   const [tindakan, setTindakan] = useState('penuh');
@@ -84,7 +82,6 @@ export default function YayasanKeputusan() {
 
   return (
     <div className="yys-page">
-      {/* Header & Breadcrumb */}
       <div className="yys-header-area">
         <div className="yys-breadcrumb">
           <Link to={BASE}>Portal Yayasan</Link>
@@ -125,11 +122,8 @@ export default function YayasanKeputusan() {
         </div>
       </div>
 
-      {/* Main 2 Column Grid */}
       <div className="yys-detail-grid">
-        {/* Left Column (65%) */}
         <div>
-          {/* Section 1: Header Doc ID & Program Info */}
           <div className="yys-detail-header-card">
             <div className="yys-doc-id-row">
               <div className="yys-doc-id-box">
@@ -149,7 +143,6 @@ export default function YayasanKeputusan() {
               </div>
             </div>
 
-            {/* Nama Program */}
             <div>
               <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', letterSpacing: '0.04em' }}>
                 NAMA PROGRAM / KEGIATAN
@@ -162,7 +155,6 @@ export default function YayasanKeputusan() {
               </p>
             </div>
 
-            {/* 4 Detail Boxes */}
             <div className="yys-meta-grid-4">
               <div className="yys-meta-box">
                 <Building size={18} className="yys-meta-box-icon" />
@@ -202,7 +194,6 @@ export default function YayasanKeputusan() {
             </div>
           </div>
 
-          {/* Section 2: Komputasi & Likuiditas */}
           <div className="yys-komputasi-section">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
               <div>
@@ -218,7 +209,6 @@ export default function YayasanKeputusan() {
               </span>
             </div>
 
-            {/* Maroon Banner */}
             <div className="yys-banner-maroon">
               <div className="yys-banner-maroon-left">
                 <span className="yys-banner-maroon-tag">
@@ -239,7 +229,6 @@ export default function YayasanKeputusan() {
               </div>
             </div>
 
-            {/* 4 Submetrics */}
             <div className="yys-submetrics-4">
               <div className="yys-submetric-card">
                 <div className="yys-submetric-label">Pagu Disetujui WR II</div>
@@ -272,7 +261,6 @@ export default function YayasanKeputusan() {
               </div>
             </div>
 
-            {/* Sumber Rekening Pengeluaran */}
             <div className="yys-sumber-rek-bar">
               <div className="yys-sumber-rek-left">
                 <div
@@ -309,7 +297,6 @@ export default function YayasanKeputusan() {
             </div>
           </div>
 
-          {/* Section 3: Audit Trail Dokumen */}
           <div className="yys-audit-docs-section">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem' }}>
               <div>
@@ -325,7 +312,6 @@ export default function YayasanKeputusan() {
               </span>
             </div>
 
-            {/* List 4 Documents */}
             {(item.auditDocs || []).map((doc, idx) => (
               <div key={doc.id || idx} className="yys-doc-item">
                 <div className="yys-doc-left">
@@ -365,7 +351,6 @@ export default function YayasanKeputusan() {
             ))}
           </div>
 
-          {/* Section 4: Riwayat Alur Permintaan & Telaah */}
           <div className="yys-timeline-section">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
               <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
@@ -404,9 +389,7 @@ export default function YayasanKeputusan() {
           </div>
         </div>
 
-        {/* Right Column (35%) */}
         <div>
-          {/* Card 1: Plafon Kategori Yayasan */}
           <div className="yys-table-card" style={{ padding: '1.15rem 1.25rem', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
               <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>
@@ -435,7 +418,6 @@ export default function YayasanKeputusan() {
             </div>
           </div>
 
-          {/* Card 2: Form Keputusan Otorisator */}
           <form className="yys-form-decision-card" onSubmit={handleSubmit}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.4rem' }}>
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#7a0c16' }} />
@@ -448,7 +430,6 @@ export default function YayasanKeputusan() {
               TINDAKAN OTORISASI
             </span>
 
-            {/* 4 Radio Options */}
             <div className="yys-radio-group">
               <label className={`yys-radio-label ${tindakan === 'penuh' ? 'checked' : ''}`}>
                 <input
@@ -509,7 +490,6 @@ export default function YayasanKeputusan() {
               </label>
             </div>
 
-            {/* Catatan Lembar Keputusan */}
             <div style={{ marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 700, color: '#334155', marginBottom: 4 }}>
                 <span>Catatan Lembar Keputusan</span>
@@ -533,7 +513,6 @@ export default function YayasanKeputusan() {
               />
             </div>
 
-            {/* Checkbox verification */}
             <div style={{ background: '#f8fafc', padding: '0.65rem 0.75rem', borderRadius: 7, border: '1px solid #e2e8f0', marginBottom: '1rem' }}>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', cursor: 'pointer', fontSize: '0.72rem', color: '#334155', lineHeight: 1.4 }}>
                 <input
@@ -548,7 +527,6 @@ export default function YayasanKeputusan() {
               </label>
             </div>
 
-            {/* Submit Action Buttons */}
             <button type="submit" className="yys-btn-submit-decision">
               <Check size={16} /> Setujui & Terbitkan Instruksi Kasir
             </button>
@@ -564,7 +542,6 @@ export default function YayasanKeputusan() {
         </div>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
@@ -575,7 +552,6 @@ export default function YayasanKeputusan() {
         </div>
       </footer>
 
-      {/* Modal Preview Document */}
       {previewDoc && (
         <Modal
           open={!!previewDoc}

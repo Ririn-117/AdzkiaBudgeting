@@ -1,11 +1,9 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
 import { loginRequest, selectRoleRequest, logoutRequest, getMeRequest } from '../services/authService';
 import { saveSession, getSession, clearSession } from '../utils/authStorage';
 
 const AuthContext = createContext(null);
 
-// Sesi lama dari versi mock (token palsu) tidak valid di backend -> buang.
 function loadInitialSession() {
   const s = getSession();
   if (!s?.token || String(s.token).startsWith('mock-token-')) {
@@ -26,7 +24,6 @@ function isRemembered() {
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(loadInitialSession);
 
-  // Validasi token tersimpan ke backend saat aplikasi dibuka.
   useEffect(() => {
     const current = getSession();
     if (!current?.token) return undefined;
@@ -73,7 +70,6 @@ export function AuthProvider({ children }) {
     return next.user;
   }, []);
 
-  // Perbarui sebagian data user (mis. foto profil) agar sidebar/topbar ikut berubah.
   const updateUser = useCallback((patch) => {
     setSession((prev) => {
       if (!prev?.user) return prev;
@@ -114,7 +110,6 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth harus dipakai di dalam AuthProvider');

@@ -15,14 +15,12 @@ const fail = (message, status = 400) => { throw Object.assign(new Error(message)
 
 function context(db, user, lock = false) {
   if (!user.unit_id) fail('Akun belum terhubung dengan Unit/Prodi.');
-  // Lock unit and period only inside this import transaction.
   const unit = db.prepare(`SELECT * FROM units WHERE id = ?${lock ? ' FOR UPDATE' : ''}`).get(user.unit_id);
   if (!unit) fail('Unit tidak ditemukan.');
   const period = db.prepare(`SELECT id, label FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1${lock ? ' FOR UPDATE' : ''}`).get();
   if (!period) fail('Belum ada periode anggaran aktif. Hubungi Administrator.');
   const allocation = db.prepare('SELECT amount FROM period_unit_allocations WHERE period_id = ? AND unit_id = ?').get(period.id, unit.id);
   const pagu = Number(allocation?.amount ?? unit.pagu_allocated ?? 0);
-  // Sama dengan sisa pagu pada dashboard/Buat Pengajuan saat ini.
   const used = Number(db.prepare("SELECT COALESCE(SUM(total_amount),0) AS total FROM submissions WHERE unit_id=? AND funding_source='pagu' AND status<>'draft'").get(unit.id).total);
   return { unit, period, available: Math.max(0, pagu - used) };
 }
@@ -41,7 +39,6 @@ router.post('/parse', ...unitOnly, uploadExcel.single('file'), (req, res, next) 
       if (!sheet?.['!ref']) continue;
       const range = XLSX.utils.decode_range(sheet['!ref']);
       if (range.e.r > LIMITS[name] + 1000 || range.e.c > 30) fail(`Sheet ${name} terlalu besar. Maksimum ${LIMITS[name]} baris data; hapus baris/kolom kosong berlebih.`);
-      // Jangan menggunakan hasil cache formula, yang mungkin sudah tidak sesuai.
       for (const [cell, value] of Object.entries(sheet)) {
         if (!cell.startsWith('!') && value?.f) fail(`Sheet ${name}, sel ${cell}: gunakan nilai langsung, bukan formula. Salin lalu Paste Values.`);
         if (!cell.startsWith('!') && value?.t === 'e') fail(`Sheet ${name}, sel ${cell}: terdapat nilai error Excel.`);
@@ -97,7 +94,6 @@ router.post('/:id/confirm', ...unitOnly, (req, res, next) => {
         created.push({ key:g.key, title:g.title, total:g.total, ...g.imported });
       }
       const complete = batch.groups.every(g => !g.valid || g.imported);
-      // JSON menyimpan semua hasil; kolom submission_id lama menunjuk pengajuan pertama saja.
       tx.prepare('UPDATE excel_imports SET parsed_rows_json=?, status=?, submission_id=COALESCE(submission_id,?) WHERE id=?').run(JSON.stringify(batch),complete?'confirmed':'parsed',created[0].id,imp.id);
       return { created, groups: batch.groups, available: available - (submit ? selection.total : 0), unitName: unit.name };
     });

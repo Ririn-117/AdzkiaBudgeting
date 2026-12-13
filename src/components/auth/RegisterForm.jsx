@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -21,8 +20,17 @@ import TextField from './TextField';
 import SelectField from './SelectField';
 import PasswordInput from './PasswordInput';
 
-// Administrator tidak bisa diajukan lewat pendaftaran mandiri.
-const REGISTER_ROLE_OPTIONS = LOGIN_ROLE_OPTIONS.filter((o) => o.value !== ROLES.ADMINISTRATOR);
+const REGISTER_ROLE_OPTIONS = LOGIN_ROLE_OPTIONS
+  .filter((o) => o.value !== ROLES.ADMINISTRATOR)
+  .flatMap((o) =>
+    o.value === ROLES.YAYASAN
+      ? [
+          { value: 'yayasan:akademik', label: 'Yayasan - Bidang Akademik' },
+          { value: 'yayasan:nonakademik', label: 'Yayasan - Bidang Non Akademik' },
+          { value: 'yayasan:internal', label: 'Yayasan - Bidang Internal' },
+        ]
+      : [o]
+  );
 
 const INITIAL = {
   fullName: '',
@@ -41,8 +49,8 @@ function validate(v) {
   if (!v.fullName.trim()) e.fullName = 'Nama lengkap wajib diisi.';
   if (!v.email.trim()) e.email = 'Email institusi wajib diisi.';
   else if (!EMAIL_PATTERN.test(v.email.trim())) e.email = 'Gunakan email institusi berakhiran @adzkia.ac.id.';
-  if (!v.unit) e.unit = 'Pilih unit / program studi.';
   if (!v.role) e.role = 'Pilih role yang diajukan.';
+  if (v.role === ROLES.UNIT_PRODI && !v.unit) e.unit = 'Pilih unit / program studi.';
   if (!v.password) e.password = 'Kata sandi wajib diisi.';
   else if (v.password.length < 8) e.password = 'Kata sandi minimal 8 karakter.';
   if (!v.confirmPassword) e.confirmPassword = 'Konfirmasi kata sandi wajib diisi.';
@@ -71,11 +79,21 @@ export default function RegisterForm() {
     return () => { active = false; };
   }, []);
 
-  const setField = (name) => (e) =>
+  const setField = (name) => (e) => {
+    const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setValues((prev) => ({
       ...prev,
-      [name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
+      [name]: val,
+      ...(name === 'role' && val !== ROLES.UNIT_PRODI ? { unit: '' } : {}),
     }));
+    if (name === 'role' && val !== ROLES.UNIT_PRODI) {
+      setErrors((prev) => {
+        if (!prev.unit) return prev;
+        const { unit: _removed, ...rest } = prev;
+        return rest;
+      });
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,7 +105,8 @@ export default function RegisterForm() {
 
     setSubmitting(true);
     try {
-      const result = await registerRequest(values);
+      const payload = values.role === ROLES.UNIT_PRODI ? values : { ...values, unit: '' };
+      const result = await registerRequest(payload);
       setSuccessMessage(result.message);
     } catch (err) {
       setFormError(err.message || 'Pendaftaran gagal. Silakan coba lagi.');
@@ -147,18 +166,7 @@ export default function RegisterForm() {
           error={errors.email}
         />
 
-        <div className="form-grid">
-          <SelectField
-            id="unit"
-            label="Unit / Program Studi"
-            icon={Building2}
-            placeholder="Pilih Unit/Prodi"
-            options={unitOptions}
-            value={values.unit}
-            onChange={setField('unit')}
-            disabled={submitting}
-            error={errors.unit}
-          />
+        <div className={values.role === ROLES.UNIT_PRODI ? 'form-grid' : undefined}>
           <SelectField
             id="role"
             label="Role yang Diajukan"
@@ -170,6 +178,19 @@ export default function RegisterForm() {
             disabled={submitting}
             error={errors.role}
           />
+          {values.role === ROLES.UNIT_PRODI && (
+            <SelectField
+              id="unit"
+              label="Unit / Program Studi"
+              icon={Building2}
+              placeholder="Pilih Unit/Prodi"
+              options={unitOptions}
+              value={values.unit}
+              onChange={setField('unit')}
+              disabled={submitting}
+              error={errors.unit}
+            />
+          )}
         </div>
 
         <div className="form-grid">

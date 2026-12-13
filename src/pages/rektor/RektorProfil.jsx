@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { BadgeCheck, Copy, Download, FileSignature, Fingerprint, Landmark, Lock, ScrollText, ShieldCheck, UserCheck, Wallet } from 'lucide-react';
 import { REKTOR_PROFILE as P } from '../../data/rektorData';

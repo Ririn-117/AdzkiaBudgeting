@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -162,9 +161,7 @@ export default function PengajuanList() {
     const targetId = toDelete.id;
     try {
       await deleteSubmission(targetId);
-    } catch {
-      /* tetap hapus dari tampilan jika hanya ada di lokal */
-    }
+    } catch {}
     setRows((prev) => prev.filter((r) => r.id !== targetId));
     setSelected((prev) => prev.filter((id) => id !== targetId));
     toast.push(`Draft ${targetId} dihapus.`);

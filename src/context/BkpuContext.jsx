@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { BASE, INITIAL_LOGS, INITIAL_LPJS, INITIAL_SUBMISSIONS } from '../data/bkpuData';
 import { useLocation } from 'react-router-dom';
@@ -133,7 +132,6 @@ export function BkpuProvider({ children }) {
   }, []);
   
 
-  // type: 'forward' | 'revise' | 'reject'
   const decideSubmission = useCallback((sub, type, note) => {
     const stage = { forward: 'wr2', revise: 'perbaikan', reject: 'ditolak' }[type];
     const result = { forward: 'lolos', revise: 'revisi', reject: 'tolak' }[type];
@@ -236,7 +234,6 @@ export function BkpuProvider({ children }) {
   return <BkpuContext.Provider value={value}>{children}</BkpuContext.Provider>;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
 export function useBkpu() {
   const ctx = useContext(BkpuContext);
   if (!ctx) throw new Error('useBkpu harus dipakai di dalam BkpuProvider');

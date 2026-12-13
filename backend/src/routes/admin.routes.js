@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { getDb, runTransaction } from '../database/db.js';
@@ -30,7 +29,6 @@ function normalizeRoleList(roles, role) {
   return [...new Set(list.filter((r) => validSet.has(r)))];
 }
 
-// Users Management
 router.get('/users', (req, res) => {
   const { q = '', role = '', status = '' } = req.query;
   const db = getDb();
@@ -124,7 +122,6 @@ router.delete('/users/:id', (req, res) => {
   res.json({ message: 'Pengguna dihapus.' });
 });
 
-// Role & Permission Matrix
 router.get('/roles', (_req, res) => {
   const permissions = getDb().prepare('SELECT * FROM role_permissions ORDER BY module, role').all();
   res.json({ permissions });
@@ -161,7 +158,6 @@ router.put('/roles', (req, res) => {
   res.json({ message: 'Matriks hak akses berhasil disimpan.' });
 });
 
-// System Configs
 router.get('/configs', (_req, res) => {
   const configs = getDb().prepare('SELECT * FROM system_configs ORDER BY tab, `key`').all();
   res.json({ configs });
@@ -179,7 +175,6 @@ router.put('/configs', (req, res) => {
   res.json({ message: 'Konfigurasi sistem berhasil disimpan.' });
 });
 
-// Audit Logs
 router.get('/audit-logs', (req, res) => {
   const { module = '', status = '', date = '', page = '1', size = '30' } = req.query;
   const rows = getDb().prepare(`

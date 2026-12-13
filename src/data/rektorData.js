@@ -1,7 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-// DATA CONTOH untuk role Rektor (read-only), mengikuti desain.
-// Ganti dengan data dari API saat backend siap.
-
 export const REKTOR_BASE = '/dashboard/rektor';
 
 export const REKTOR_PROFILE = {
@@ -22,7 +18,6 @@ export const REKTOR_PROFILE = {
 
 export const PERIOD = { ta: 'TA 2024/2025', semester: 'Genap' };
 
-/* ====================== DASHBOARD ====================== */
 export const KPI = {
   usulan: 1842000000,
   usulanProgram: 38,
@@ -92,7 +87,6 @@ export const EWS = [
   },
 ];
 
-/* ====================== MONITORING ANGGARAN ====================== */
 export const MON_FILTERS = {
   periode: ['TA 2024/2025 Genap'],
   satker: ['Semua Fakultas & Lembaga', 'FTK', 'FTIK', 'FEBI', 'LPPM', 'Sarpras'],
@@ -184,7 +178,6 @@ export const LEDGER = [
   },
 ];
 
-/* ====================== LAPORAN ANGGARAN ====================== */
 export const LA_META = {
   noDokumen: '412/LPR/REK/ADZ/2025',
   skRektor: '018/KEP-REK/2025',
@@ -216,7 +209,6 @@ export const LA_MATRIX = [
 
 export const LA_TOTAL = { berkas: 38, diajukan: 1842000000, disetujui: 1565300000, rasio: 84.9, efisiensi: 45200000, cair: 1185000000, bsre: 88 };
 
-/* ====================== LAPORAN PENCAIRAN ====================== */
 export const PENCAIRAN_SUMMARY = {
   total: { berkas: 22, amount: 1407500000 },
   transfer: { berkas: 16, amount: 1235000000 },
@@ -251,7 +243,6 @@ export const PENCAIRAN_STATUS = {
   yayasan: { label: 'Menunggu Yayasan', tone: 'amber' },
 };
 
-/* ====================== LAPORAN LPJ ====================== */
 export const LPJ_SUMMARY = {
   pencairan: { amount: 1280000000, kegiatan: 31 },
   terdaftar: { amount: 940500000, persen: 73.5 },
@@ -316,7 +307,6 @@ export const LPJ_STATUS_OPTIONS = [
   ['uji', 'Dalam Uji Kuitansi'],
 ];
 
-/* ====================== NOTIFIKASI ====================== */
 export const NOTIF_TABS = [
   { key: 'all', label: 'Semua Peringatan' },
   { key: 'unread', label: 'Belum Dibaca' },
@@ -370,7 +360,6 @@ export const NOTIF_INITIAL = [
   },
 ];
 
-// Arsip lebih lama (dimuat saat tombol "Muat Arsip Lebih Lama" ditekan)
 export const NOTIF_ARCHIVE = [
   {
     id: 'n6', cat: 'realisasi', unread: false, accent: 'green', icon: 'wallet', tag: 'PENCAIRAN SP2D BERHASIL', tagTone: 'green',

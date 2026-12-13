@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import {
   Activity, Building2, CheckCircle2, CircleDollarSign, Clock3, Download,
@@ -385,9 +384,7 @@ export function AdminRoles() {
     }
     try {
       await api.put('/admin/roles', { permissions });
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   };
 
   return (
@@ -683,7 +680,6 @@ export function AdminPeriods() {
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-          {/* 1. Informasi Periode & Total Pagu */}
           <div>
             <h4 style={{ margin: '0 0 0.65rem', fontSize: '0.95rem', color: '#0f172a', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.35rem' }}>
               1. Informasi Periode, Total Pagu, Jadwal Pengajuan & Pencairan
@@ -744,7 +740,6 @@ export function AdminPeriods() {
             </div>
           </div>
 
-          {/* 2. Belanja Wajib (Dipotong Terlebih Dahulu) */}
           <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '0.5rem' }}>
               <div>
@@ -809,7 +804,6 @@ export function AdminPeriods() {
             </div>
           </div>
 
-          {/* 3. Distribusi ke Unit / Prodi (% dari Sisa Anggaran) */}
           <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem', gap: '0.5rem' }}>
               <div>
@@ -938,9 +932,7 @@ export function AdminUnits() {
       await api.post('/master/units', form);
       setOpen(false);
       load();
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   };
 
   const totalPagu = units.reduce((a, u) => a + Number(u.pagu_allocated || 0), 0);
@@ -974,9 +966,7 @@ export function AdminConfig() {
   const saveCfg = async () => {
     try {
       await api.put('/admin/configs', { configs });
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   };
 
   const currentTabConfigs = configs.filter((c) => c.tab === tab);

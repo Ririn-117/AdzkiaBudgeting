@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { LPJ_CHECKLIST, LPJ_STATUS, ROLES } from '../config/constants.js';
@@ -18,7 +17,6 @@ function findLpj(idOrCode) {
   `).get(idOrCode, Number(idOrCode) || -1);
 }
 
-// GET /api/lpjs
 router.get('/', requireAuth, (req, res) => {
   const { q = '', status = '', page = '1', size = '20' } = req.query;
   const db = getDb();
@@ -56,7 +54,6 @@ router.get('/', requireAuth, (req, res) => {
   });
 });
 
-// GET /api/lpjs/:idOrCode
 router.get('/:idOrCode', requireAuth, (req, res) => {
   const row = findLpj(req.params.idOrCode);
   if (!row) return res.status(404).json({ message: 'Laporan LPJ tidak ditemukan.' });
@@ -71,7 +68,6 @@ router.get('/:idOrCode', requireAuth, (req, res) => {
   res.json({ lpj: row, documents, checklist });
 });
 
-// All financial mutations must use the itemized, transactional workflow.
 router.use(requireAuth, (req,res,next) => {
   if (['POST','PUT','PATCH','DELETE'].includes(req.method)) return res.status(410).json({message:'Gunakan modul LPJ per kegiatan (API /finance/activities).'});
   next();

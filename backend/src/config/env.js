@@ -1,5 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-/* global process */
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';

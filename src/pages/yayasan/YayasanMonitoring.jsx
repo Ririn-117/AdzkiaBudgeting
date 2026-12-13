@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -159,9 +158,7 @@ export default function YayasanMonitoring() {
 
   return (
     <div className="yys-page">
-      {/* 3 Top Summary KPI Cards */}
       <div className="yys-kpi-grid cols-3">
-        {/* Card 1: ALOKASI PLAFON SAH */}
         <div className="yys-kpi-card border-top-blue">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">ALOKASI PLAFON SAH</span>
@@ -185,7 +182,6 @@ export default function YayasanMonitoring() {
           </div>
         </div>
 
-        {/* Card 2: REALISASI PERBANKAN / KAS */}
         <div className="yys-kpi-card border-top-maroon">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">REALISASI PERBANKAN / KAS</span>
@@ -211,7 +207,6 @@ export default function YayasanMonitoring() {
           </div>
         </div>
 
-        {/* Card 3: CADANGAN & KOMITMEN SISA */}
         <div className="yys-kpi-card border-top-purple">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">CADANGAN & KOMITMEN SISA</span>
@@ -238,9 +233,7 @@ export default function YayasanMonitoring() {
         </div>
       </div>
 
-      {/* Middle Section (2 Columns: Matriks Penyerapan + Pangsa Pencairan) */}
       <div className="yys-monitoring-split">
-        {/* Left: Matriks Penyerapan 3 Kategori */}
         <div className="yys-matriks-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -262,7 +255,6 @@ export default function YayasanMonitoring() {
             Distribusi perbandingan alokasi disetujui vs dana dicairkan kasir
           </p>
 
-          {/* 3 Rows */}
           {MATRIKS_KATEGORI.map((m) => (
             <div key={m.id} className="yys-matriks-row">
               <div className="yys-matriks-header">
@@ -288,7 +280,6 @@ export default function YayasanMonitoring() {
             </div>
           ))}
 
-          {/* Bottom 3 Summary statistics */}
           <div className="yys-matriks-bottom-info">
             <div className="yys-matriks-info-box">
               <div className="yys-matriks-info-label">Alokasi Utama</div>
@@ -305,7 +296,6 @@ export default function YayasanMonitoring() {
           </div>
         </div>
 
-        {/* Right: Pangsa Pencairan Donut Chart */}
         <div className="yys-donut-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0f172a' }}>
@@ -316,12 +306,9 @@ export default function YayasanMonitoring() {
             </span>
           </div>
 
-          {/* Donut Graphic */}
           <div className="yys-donut-container">
             <svg viewBox="0 0 100 100" className="yys-donut-svg">
-              {/* Background circle */}
               <circle cx="50" cy="50" r="38" fill="none" stroke="#f1f5f9" strokeWidth="14" />
-              {/* Arc 1: Pendidikan & Dev (60%) */}
               <circle
                 cx="50"
                 cy="50"
@@ -332,7 +319,6 @@ export default function YayasanMonitoring() {
                 strokeDasharray="143.25 238.76"
                 strokeDashoffset="60"
               />
-              {/* Arc 2: Sekretariat & BSDM (26.7%) */}
               <circle
                 cx="50"
                 cy="50"
@@ -343,7 +329,6 @@ export default function YayasanMonitoring() {
                 strokeDasharray="63.74 238.76"
                 strokeDashoffset="-83.25"
               />
-              {/* Arc 3: Sosial & Dakwah (13.3%) */}
               <circle
                 cx="50"
                 cy="50"
@@ -362,7 +347,6 @@ export default function YayasanMonitoring() {
             </div>
           </div>
 
-          {/* Legend List */}
           <div className="yys-donut-legend">
             <div className="yys-donut-legend-item">
               <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -391,7 +375,6 @@ export default function YayasanMonitoring() {
         </div>
       </div>
 
-      {/* Bottom Section: Rincian Kegiatan & Realisasi Pencairan Kasir */}
       <div className="yys-table-card">
         <div className="yys-table-head-area" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <div className="yys-table-title-wrap">
@@ -429,7 +412,6 @@ export default function YayasanMonitoring() {
           </div>
         </div>
 
-        {/* 9 Columns Table */}
         <div style={{ overflowX: 'auto' }}>
           <table className="yys-table">
             <thead>
@@ -448,19 +430,16 @@ export default function YayasanMonitoring() {
             <tbody>
               {filteredKegiatan.map((k) => (
                 <tr key={k.id}>
-                  {/* Unit / Prodi */}
                   <td>
                     <strong style={{ fontSize: '0.78rem', color: '#0f172a', display: 'block' }}>{k.unit}</strong>
                     <span className="yys-row-ref">Kode Akun: {k.kodeAkun}</span>
                   </td>
 
-                  {/* Nama Kegiatan */}
                   <td style={{ maxWidth: 260 }}>
                     <span className="yys-row-prog">{k.kegiatan}</span>
                     <span className="yys-row-ref" style={{ color: '#2563eb' }}>No. SPP: {k.noSpp}</span>
                   </td>
 
-                  {/* Kategori Yayasan */}
                   <td>
                     <span
                       className="yys-pill-badge"
@@ -484,22 +463,18 @@ export default function YayasanMonitoring() {
                     </span>
                   </td>
 
-                  {/* Anggaran Disetujui */}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <strong>{formatRupiah(k.disetujui)}</strong>
                   </td>
 
-                  {/* Dicairkan Kasir */}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <strong style={{ color: '#7a0c16' }}>{formatRupiah(k.dicairkan)}</strong>
                   </td>
 
-                  {/* Sisa Saldo */}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <strong style={{ color: '#1e40af' }}>{formatRupiah(k.sisa)}</strong>
                   </td>
 
-                  {/* Persentase */}
                   <td style={{ minWidth: 110, whiteSpace: 'nowrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <div style={{ flex: 1, height: 6, background: '#e2e8f0', borderRadius: 99, overflow: 'hidden' }}>
@@ -517,14 +492,12 @@ export default function YayasanMonitoring() {
                     </div>
                   </td>
 
-                  {/* Status */}
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <span className="yys-pill-badge blue">
                       {k.status}
                     </span>
                   </td>
 
-                  {/* Aksi */}
                   <td style={{ textAlign: 'center' }}>
                     <button
                       type="button"
@@ -537,7 +510,6 @@ export default function YayasanMonitoring() {
                 </tr>
               ))}
 
-              {/* Total Konsolidasi Row */}
               <tr className="yys-table-konsolidasi-row">
                 <td colSpan={3}>
                   <strong style={{ fontSize: '0.82rem' }}>TOTAL KONSOLIDASI YAYASAN</strong>
@@ -563,7 +535,6 @@ export default function YayasanMonitoring() {
         </div>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">

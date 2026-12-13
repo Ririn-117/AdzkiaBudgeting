@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useRef, useState } from 'react';
 import { BadgeCheck, Building2, Camera, Download, IdCard, KeyRound, Mail, Monitor, PenLine, Pencil, Save, ShieldCheck, Shield, Smartphone, Upload, UserRound, Gavel, ShieldAlert, ClipboardCheck, Ban, RefreshCw } from 'lucide-react';
 import { WR2 } from '../../data/wr2Data';

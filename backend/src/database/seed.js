@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import bcrypt from 'bcryptjs';
 import { getDb, runTransaction, closeDb } from './db.js';
 import { initSchema } from './schema.js';
@@ -9,7 +8,6 @@ function ensureDefaultRolesAndAccounts(db) {
   const passwordHash = bcrypt.hashSync('password123', 10);
   const bapkUnit = db.prepare('SELECT id FROM units WHERE code = ?').get('unit-bapk');
 
-  // Migrasi akun yayasan tunggal lama ke Yayasan Bidang Akademik jika belum ada yayasan.akademik
   const oldYayasan = db.prepare("SELECT id FROM users WHERE email = 'yayasan@adzkia.ac.id'").get();
   const hasAkademik = db.prepare("SELECT id FROM users WHERE email = 'yayasan.akademik@adzkia.ac.id'").get();
   if (oldYayasan && !hasAkademik) {
@@ -47,7 +45,6 @@ function ensureDefaultRolesAndAccounts(db) {
     insertUserRole.run(row.id, role);
   }
 
-  // Pastikan matriks hak akses untuk Bendahara Kampus tersedia
   const bendaharaPerms = {
     'Usulan RKAT': [1, 0, 0, 0, 0, 0],
     'Verifikasi Dokumen': [1, 0, 0, 0, 1, 0],
@@ -112,7 +109,6 @@ export function seedIfEmpty({ force = false } = {}) {
 
   runTransaction((tx) => {
 
-    // 1. Units
     const insertUnit = tx.prepare(`
       INSERT INTO units (code, name, parent_faculty, type, head_name, bsi_account, bsi_bank_name, pagu_allocated, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -139,7 +135,6 @@ export function seedIfEmpty({ force = false } = {}) {
     const lppmUnit = tx.prepare('SELECT id FROM units WHERE code = ?').get('unit-lppm');
     const baakUnit = tx.prepare('SELECT id FROM units WHERE code = ?').get('unit-baak');
 
-    // 2. Users (matching authService.js MOCK_USERS)
     const passwordHash = bcrypt.hashSync('password123', 10);
     const insertUser = tx.prepare(`
       INSERT INTO users (username, email, password_hash, name, nidn, \`rank\`, employment_status, phone, role, unit_id, status, twofa_enabled, yayasan_category)
@@ -159,7 +154,6 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const u of usersData) insertUser.run(...u);
 
-    // 2b. User Roles (daftar role yang diizinkan oleh Admin untuk tiap user)
     const insertUserRole = tx.prepare(`
       INSERT INTO user_roles (user_id, role) VALUES (?, ?)
     `);
@@ -173,7 +167,6 @@ export function seedIfEmpty({ force = false } = {}) {
     const wr2User = tx.prepare('SELECT id FROM users WHERE username = ?').get('wr2');
     const adminUser = tx.prepare('SELECT id FROM users WHERE username = ?').get('admin');
 
-    // 3. Role Permissions Matrix
     const modules = [
       'Usulan RKAT',
       'Verifikasi Dokumen',
@@ -251,7 +244,6 @@ export function seedIfEmpty({ force = false } = {}) {
       }
     }
 
-    // 4. Budget Periods
     const insertPeriod = tx.prepare(`
       INSERT INTO budget_periods (code, academic_year, semester, label, status, start_date, end_date, rkat_deadline, lpj_deadline)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -261,7 +253,6 @@ export function seedIfEmpty({ force = false } = {}) {
 
     const activePeriod = tx.prepare('SELECT id FROM budget_periods WHERE code = ?').get('TA-2024-2-GENAP');
 
-    // 5. Budget Categories
     const insertCat = tx.prepare(`
       INSERT INTO budget_categories (code, name, pillar, spend_category, plafon, status)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -275,7 +266,6 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const c of cats) insertCat.run(...c);
 
-    // 6. SBM Tariffs
     const insertSbm = tx.prepare(`
       INSERT INTO sbm_tariffs (component, unit, max_rate, spend_category, year)
       VALUES (?, ?, ?, ?, ?)
@@ -290,7 +280,6 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const s of sbms) insertSbm.run(...s);
 
-    // 7. Submissions (matching unitData.js)
     const insertSub = tx.prepare(`
       INSERT INTO submissions (
         code, period_id, unit_id, user_id, title, pic, category, source,
@@ -428,7 +417,6 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const s of submissionsData) insertSub.run(...s);
 
-    // RAB items & timelines for each submission
     const insertItem = tx.prepare(`
       INSERT INTO submission_items (submission_id, account_code, name, spec, spend_category, qty, unit, price, subtotal)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -469,7 +457,6 @@ export function seedIfEmpty({ force = false } = {}) {
     const sub002 = tx.prepare('SELECT id FROM submissions WHERE code = ?').get('PGMI-2025-002');
     const sub004 = tx.prepare('SELECT id FROM submissions WHERE code = ?').get('PGMI-2025-004');
 
-    // 7b. Submission Documents (Proposal, KAK/TOR, Surat Permohonan)
     const insertSubDoc = tx.prepare(`
       INSERT INTO submission_documents (submission_id, doc_type, file_name, file_path, file_size, mime_type, uploaded_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -481,7 +468,6 @@ export function seedIfEmpty({ force = false } = {}) {
     insertSubDoc.run(sub002.id, 'KAK/TOR', 'TOR_Spesifikasi_Teknis_Microteaching.pdf', '/uploads/docs/TOR_Spesifikasi_Teknis_Microteaching.pdf', 980000, 'application/pdf', '2025-04-04 07:52:00');
     insertSubDoc.run(sub004.id, 'Proposal', 'Proposal_Workshop_Modul_Digital_AI.pdf', '/uploads/docs/Proposal_Workshop_Modul_Digital_AI.pdf', 1245000, 'application/pdf', '2025-04-18 08:45:00');
 
-    // 8. Disbursements (matching unitData.js)
     const insertDisb = tx.prepare(`
       INSERT INTO disbursements (
         code, submission_id, unit_id, requested_by, termin, termin_note, amount,
@@ -495,7 +481,6 @@ export function seedIfEmpty({ force = false } = {}) {
     const disb003 = tx.prepare('SELECT id FROM disbursements WHERE code = ?').get('PC-2025-003');
     const disb006 = tx.prepare('SELECT id FROM disbursements WHERE code = ?').get('PC-2025-006');
 
-    // 9. LPJs (matching unitData.js)
     const insertLpj = tx.prepare(`
       INSERT INTO lpjs (
         code, submission_id, disbursement_id, unit_id, user_id, title, extra_label,
@@ -518,7 +503,6 @@ export function seedIfEmpty({ force = false } = {}) {
     insertLpjDoc.run(lpj001.id, 'Berita acara kegiatan', 'BAP_Kegiatan_LPJ_001.pdf', '/uploads/lpj/BAP_Kegiatan_LPJ_001.pdf', 510000, 1, 'Terverifikasi SPI', '2025-02-08 09:40:00');
     insertLpjDoc.run(lpj003.id, 'Kuitansi asli bermeterai', 'Kuitansi_Semnas_LPJ_003.pdf', '/uploads/lpj/Kuitansi_Semnas_LPJ_003.pdf', 910000, 0, 'Menunggu verifikasi BKPU', '2025-04-12 14:00:00');
 
-    // 10. Notifications
     const insertNotif = tx.prepare(`
       INSERT INTO notifications (user_id, role_target, category, tag, tag_tone, ref_code, title, body, footnote, accent, icon, critical, is_read, actions_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -556,7 +540,6 @@ export function seedIfEmpty({ force = false } = {}) {
       '2025-04-18 14:20:00'
     );
 
-    // 11. System Configs
     const insertCfg = tx.prepare(`
       INSERT INTO system_configs (\`key\`, tab, label, value)
       VALUES (?, ?, ?, ?)
@@ -573,7 +556,6 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const c of configs) insertCfg.run(...c);
 
-    // 12. Audit Logs
     const insertAudit = tx.prepare(`
       INSERT INTO audit_logs (user_id, user_name, user_role, module, action, title, detail, ip_address, status, tone, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -588,7 +570,6 @@ export function seedIfEmpty({ force = false } = {}) {
   return true;
 }
 
-// Allow running directly: node src/database/seed.js
 const isDirectRun = process.argv[1] && process.argv[1].endsWith('seed.js');
 if (isDirectRun) {
   const force = process.argv.includes('--force');

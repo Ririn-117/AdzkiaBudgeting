@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Banknote, Building2, Clock4, Download, FileCheck2, Landmark, Printer, Receipt, Search, ShieldCheck, Wallet } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';

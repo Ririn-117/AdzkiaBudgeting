@@ -108,8 +108,6 @@
 
 .admin-two-col {
   display: grid;
-  /* minmax(0, 1fr): kolom tidak ikut melebar mengikuti min-width tabel (.u-table 820px);
-     tabel tetap bisa digulir di dalam .u-scroll */
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1.25rem;
 }

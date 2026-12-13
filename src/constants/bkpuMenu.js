@@ -1,11 +1,9 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import {
   Bell, ClipboardCheck, ClipboardList, FileText, FolderOpen, History, LayoutDashboard, UserCircle, Wallet,
 } from 'lucide-react';
 
 const B = '/dashboard/bkpu';
 
-// badge: 'queue' | 'lpj' | 'notif' dihitung dari data di BkpuContext
 export const BKPU_MENU = [
   { heading: null, items: [{ label: 'Dashboard', to: B, icon: LayoutDashboard, end: true }] },
   {

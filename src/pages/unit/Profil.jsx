@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck, Bell, Camera, ClipboardList, Contact, History, IdCard, Lock, Mail, MonitorSmartphone, Network,

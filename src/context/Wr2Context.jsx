@@ -1,6 +1,3 @@
-
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
-
 import {
   createContext,
   useCallback,
@@ -149,7 +146,6 @@ export function Wr2Provider({ children }) {
     return () => { active = false; };
   }, []);
 
-  // Mengambil data pengajuan dari API
   useEffect(() => {
     let active = true;
 
@@ -209,7 +205,6 @@ export function Wr2Provider({ children }) {
     };
   }, []);
 
-  // type: 'setuju' | 'bertahap' | 'revisi' | 'tolak'
   const decide = useCallback((subs, type, note) => {
     const t = stamp();
 
@@ -312,7 +307,6 @@ export function Wr2Provider({ children }) {
       });
   }, []);
 
-  // Mengelola notifikasi (tunggu respons API)
   const setRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);
     setNotifs((prev) =>
@@ -330,7 +324,6 @@ export function Wr2Provider({ children }) {
     setNotifs((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
-  // Data yang dibagikan ke halaman WR2
   const value = useMemo(
     () => ({
       submissions,
@@ -377,7 +370,6 @@ export function Wr2Provider({ children }) {
   );
 }
 
-// Custom hook untuk mengakses Wr2Context
 export function useWr2() {
   const ctx = useContext(Ctx);
 

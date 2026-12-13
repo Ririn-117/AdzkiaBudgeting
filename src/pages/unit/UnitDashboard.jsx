@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -106,7 +105,6 @@ export default function UnitDashboard() {
         </section>
       )}
 
-      {/* Hero */}
       <section className="card hero">
         <div className="hero-chips">
           <span className="chip"><GraduationCap size={14} /> {user?.unit_name || PROFILE.prodiLong}</span>
@@ -131,7 +129,6 @@ export default function UnitDashboard() {
         </p>
       </section>
 
-      {/* Kartu angka */}
       <section className="stat-grid">
         <StatCard
           tone="navy" label="Total Pagu Anggaran" icon={Wallet}
@@ -162,7 +159,6 @@ export default function UnitDashboard() {
         </StatCard>
       </section>
 
-      {/* Pipeline */}
       <section className="card">
         <div className="section-head">
           <h2><Workflow size={20} /> Status Pipeline Usulan Anggaran</h2>
@@ -181,7 +177,6 @@ export default function UnitDashboard() {
         </div>
       </section>
 
-      {/* Peringatan */}
       <section className="card">
         <div className="section-head">
           <h2 className="warn-title"><BellRing size={20} /> Peringatan & Tenggat Kritis <span className="u-badge u-badge-sky" style={{ marginLeft: 8 }}>Contoh</span></h2>
@@ -204,7 +199,6 @@ export default function UnitDashboard() {
         </div>
       </section>
 
-      {/* Log aktivitas */}
       <section className="card">
         <div className="section-head">
           <h2><History size={20} /> Log Aktivitas Keuangan</h2>

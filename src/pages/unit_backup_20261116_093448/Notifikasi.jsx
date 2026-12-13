@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -20,7 +19,6 @@ const TABS = [
 ];
 const PERIODS = [['7', '7 Hari Terakhir'], ['30', '30 Hari Terakhir'], ['all', 'Semua Waktu']];
 
-// Teks dengan **tebal** sederhana
 function Rich({ text }) {
   return text.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : <span key={i}>{part}</span>));
 }

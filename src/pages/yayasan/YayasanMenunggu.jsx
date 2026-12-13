@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -35,7 +34,6 @@ export default function YayasanMenunggu() {
   const [selectedNominal, setSelectedNominal] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
 
-  // Filter
   const filtered = pending.filter((item) => {
     const matchQ =
       !q ||
@@ -118,7 +116,6 @@ export default function YayasanMenunggu() {
     setSelectedIds([]);
   };
 
-  // Totals
   const totalPlafon = filtered.reduce((acc, curr) => acc + (curr.paguDisetujui || curr.nilaiDiminta), 0);
   const totalDiminta = filtered.reduce((acc, curr) => acc + curr.nilaiDiminta, 0);
   const totalLalu = filtered.reduce((acc, curr) => acc + (curr.pencairanLalu || 0), 0);
@@ -126,7 +123,6 @@ export default function YayasanMenunggu() {
 
   return (
     <div className="yys-page">
-      {/* Header & Breadcrumb */}
       <div className="yys-header-area">
         <div className="yys-breadcrumb">
           <span>Persetujuan Pencairan</span>
@@ -162,9 +158,7 @@ export default function YayasanMenunggu() {
         </div>
       </div>
 
-      {/* 4 Summary KPI Cards */}
       <div className="yys-kpi-grid cols-4">
-        {/* Card 1: Berkas Menunggu */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">BERKAS MENUNGGU KEPUTUSAN</span>
@@ -184,7 +178,6 @@ export default function YayasanMenunggu() {
           </div>
         </div>
 
-        {/* Card 2: Total Nominal */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">TOTAL NOMINAL PERMOHONAN</span>
@@ -201,7 +194,6 @@ export default function YayasanMenunggu() {
           </div>
         </div>
 
-        {/* Card 3: Rata-rata Waktu */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">RATA-RATA WAKTU ANTREAN</span>
@@ -221,7 +213,6 @@ export default function YayasanMenunggu() {
           </div>
         </div>
 
-        {/* Card 4: Integritas Dokumen BKPU */}
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
             <span className="yys-kpi-title">INTEGRITAS DOKUMEN BKPU</span>
@@ -240,7 +231,6 @@ export default function YayasanMenunggu() {
         </div>
       </div>
 
-      {/* Filter Box & Parameter Aktif */}
       <div className="yys-table-card">
         <div className="yys-filter-box">
           <div className="yys-filter-search">
@@ -292,7 +282,6 @@ export default function YayasanMenunggu() {
           </button>
         </div>
 
-        {/* Parameter Aktif Bar */}
         <div className="yys-param-active-bar">
           <strong style={{ color: '#475569', fontSize: '0.72rem' }}>PARAMETER AKTIF:</strong>
           <span className="yys-param-chip">Tahun Anggaran: 2024/2025 Genap</span>
@@ -302,7 +291,6 @@ export default function YayasanMenunggu() {
           <span className="yys-param-chip">Tampil: {filtered.length} Pengajuan</span>
         </div>
 
-        {/* Sub-Header Bar */}
         <div className="yys-sub-header-bar">
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
             <input
@@ -327,7 +315,6 @@ export default function YayasanMenunggu() {
           </div>
         </div>
 
-        {/* 12-Column Table */}
         <div style={{ overflowX: 'auto' }}>
           <table className="yys-table">
             <thead>
@@ -441,7 +428,6 @@ export default function YayasanMenunggu() {
                 );
               })}
 
-              {/* Total Footer Row */}
               <tr className="yys-table-total-row">
                 <td></td>
                 <td colSpan={5}>
@@ -471,7 +457,6 @@ export default function YayasanMenunggu() {
           </table>
         </div>
 
-        {/* Pagination & Status Footer */}
         <div className="yys-table-foot-banner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <span>Menampilkan 1 - {filtered.length} dari {filtered.length} permohonan aktif</span>
@@ -508,7 +493,6 @@ export default function YayasanMenunggu() {
         </div>
       </div>
 
-      {/* Footer bar */}
       <footer className="yys-footer-bar">
         <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">

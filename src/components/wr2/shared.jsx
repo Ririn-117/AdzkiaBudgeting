@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { useState } from 'react';
 import Modal from '../ui/Modal';
 
@@ -6,7 +5,6 @@ export { Donut, Toggle, BigPager, fmtJt, sum, uniq } from '../bkpu/shared';
 
 export const fmtM = (n) => `Rp ${(n / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
 
-// Donut multi-segmen sederhana: parts = [{ value, color }]
 export function Segments({ parts, size = 170, stroke = 22, children }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -28,7 +26,6 @@ export function Segments({ parts, size = 170, stroke = 22, children }) {
   );
 }
 
-// Simulasi: menerima 6 digit angka apa saja. Ganti dengan verifikasi OTP ke server nanti.
 export function OtpModal({ open, onClose, onVerified }) {
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');

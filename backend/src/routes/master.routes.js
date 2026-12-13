@@ -1,5 +1,4 @@
 import { CATEGORIES } from '../utils/financeRules.js';
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { Router } from 'express';
 import { getDb, runTransaction } from '../database/db.js';
 import { ROLES } from '../config/constants.js';
@@ -89,7 +88,6 @@ function computePeriodAllocation(rawTotalPagu, rawMandatory = [], rawUnitAllocat
   };
 }
 
-// Public/auth list of units (needed for register page too)
 router.get('/units', (req, res) => {
   const { q = '', type = '', status = '' } = req.query;
   const db = getDb();
@@ -143,7 +141,6 @@ router.delete('/units/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req,
   res.json({ message: 'Satuan kerja dihapus.' });
 });
 
-// Budget Periods
 router.get('/periods', requireAuth, (req, res) => {
   const { q = '', status = '' } = req.query;
   const db = getDb();
@@ -399,7 +396,6 @@ router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, 
   res.json({ period: attachPeriodDetails(db, [updated])[0] });
 });
 
-// Budget Categories
 router.get('/categories', requireAuth, (req, res) => {
   const { q = '', pillar = '' } = req.query;
   const rows = getDb().prepare(`
@@ -436,7 +432,6 @@ router.put('/categories/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLE
   res.json({ category: db.prepare('SELECT * FROM budget_categories WHERE id = ?').get(req.params.id) });
 });
 
-// SBM Tariffs
 router.get('/sbm', requireAuth, (_req, res) => {
   const rows = getDb().prepare('SELECT * FROM sbm_tariffs ORDER BY id ASC').all();
   res.json({ tariffs: rows });

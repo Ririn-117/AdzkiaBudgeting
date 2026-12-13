@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 import { getDb } from './db.js';
 import { migrateSubstitution } from './substitutionMigration.js';
 import { migratePaguDisbursement } from './paguDisbursementMigration.js';
@@ -358,7 +357,6 @@ export function initSchema() {
   const db = getDb();
   db.exec(MYSQL_SCHEMA_DDL);
 
-  // Safe migration for existing budget_periods table
   const newColumns = [
     ['total_pagu', 'DOUBLE NOT NULL DEFAULT 0'],
     ['submission_start_date', "VARCHAR(32) NOT NULL DEFAULT ''"],
