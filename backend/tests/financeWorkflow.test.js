@@ -7,7 +7,9 @@ import { seedIfEmpty } from '../src/database/seed.js';
 import { createApp } from '../src/app.js';
 import { today } from '../src/utils/financeRules.js';
 
-test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ substitusi', async () => {
+test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ substitusi', async (t) => {
+  // Keep the initial disbursement exactly H-15 within the test period.
+  t.mock.timers.enable({apis:['Date'],now:new Date(`${today().slice(0,4)}-06-10T05:00:00Z`)});
   const original=env.dbName;
   env.dbName=`adzkia_finance_test_${randomUUID().replaceAll('-','').slice(0,10)}`;
   let server;
@@ -20,7 +22,8 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     const pid=db.prepare("INSERT INTO budget_periods(code,academic_year,semester,label,status,start_date,end_date,rkat_deadline,lpj_deadline,total_pagu) VALUES ('TEST','Test','Genap','Test','aktif',?,?,?,?,10000000)").run(start,end,end,end).lastInsertRowid;
     const u=db.prepare("SELECT * FROM users WHERE username='unit'").get();
     db.prepare('INSERT INTO period_unit_allocations(period_id,unit_id,percentage,amount) VALUES (?,?,100,10000000)').run(pid,u.unit_id);
-    const sid=db.prepare("INSERT INTO submissions(code,period_id,unit_id,user_id,title,pic,category,start_date,end_date,total_amount,status,workflow_stage,locked) VALUES ('TEST-RAB',?,?,?,'Uji Pagu','PIC','Akademik',?,?,1000000,'disetujui','approved',1)").run(pid,u.unit_id,u.id,now,now).lastInsertRowid;
+    const activityDate=`${now.slice(0,7)}-25`;
+    const sid=db.prepare("INSERT INTO submissions(code,period_id,unit_id,user_id,title,pic,category,start_date,end_date,total_amount,status,workflow_stage,locked) VALUES ('TEST-RAB',?,?,?,'Uji Pagu','PIC','Akademik',?,?,1000000,'disetujui','approved',1)").run(pid,u.unit_id,u.id,activityDate,activityDate).lastInsertRowid;
     const item1=db.prepare("INSERT INTO submission_items(submission_id,name,qty,price,subtotal) VALUES (?,'Item A',1,400000,400000)").run(sid).lastInsertRowid;
     const item2=db.prepare("INSERT INTO submission_items(submission_id,name,qty,price,subtotal) VALUES (?,'Item B',1,600000,600000)").run(sid).lastInsertRowid;
     server=createApp().listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
@@ -53,7 +56,7 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     assert.equal((await request('/master/periods',admin)).periods.some(p=>p.id===draft.id),true);
     const updated=(await request(`/master/periods/${draft.id}`,admin,{label:'Periode Regresi Revisi'},200,'PUT')).period;
     assert.equal(updated.label,'Periode Regresi Revisi');
-    const submitLpj=async(id,realizations,final)=>{const f=new FormData();f.append('realizations',JSON.stringify(realizations));f.append('final',String(final));f.append('files',new Blob(['%PDF-1.4\n%%EOF'],{type:'application/pdf'}),'test.pdf');return request(`/finance/activities/${id}/lpj`,unit,f,201);};
+    const submitLpj=async(id,realizations,final)=>{const f=new FormData();f.append('realizations',JSON.stringify(realizations));f.append('final',String(final));if(final)f.append('confirmedCompleted','true');f.append('files',new Blob(['%PDF-1.4\n%%EOF'],{type:'application/pdf'}),'test.pdf');return request(`/finance/activities/${id}/lpj`,unit,f,201);};
     const pay=async(id)=>request(`/disbursements/${id}/process`,bendahara,{decision:'cair'});
     const approve=async(id)=>request(`/finance/activities/${id}/verify`,bkpu,{decision:'approve'});
     const d1=(await request('/disbursements',unit,{submission_id:sid,termin:'Termin 1 - Uang Muka',amount:500000},201)).disbursement;
@@ -94,9 +97,13 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     assert.equal(row.pic,'PIC substitusi');assert.equal(row.items.length,2);assert.equal(Number(row.items[0].qty),2);assert.equal(Number(row.items[0].price),50000);assert.equal(Number(row.items[0].subtotal),100000);assert.equal(row.items[0].unit,'Rim');assert.equal(row.items[0].spend_category,'ATK & Bahan');assert.equal(row.documents[0].file_name,'penawaran.pdf');
     const detail=await request(`/disbursements/${row.id}`,bendahara);assert.equal(detail.items.length,2);assert.equal(detail.activity.pic,'PIC substitusi');assert.equal(detail.documents.length,1);
     await request(`/disbursements/${row.id}`,yayasan,undefined,404);
-    await request(`/finance/substitusi/${row.id}/decision`,bkpu,{decision:'approve'});
+    await request(`/finance/substitusi/${row.id}/decision`,bkpu,{decision:'approve',yayasan_category:'Internal'});
+    // Setelah BKPU, substitusi masuk antrean Yayasan kategori Internal — akun Akademik tidak melihatnya.
     assert.equal((await request('/disbursements?size=10000',yayasan)).disbursements.some(r=>r.code===d),false);
     await request(`/disbursements/${row.id}/process`,yayasan,{decision:'cair'},403);
+    // Yayasan Internal memberi ACC -> menunggu ACC akhir Bendahara.
+    const ySub=await request(`/disbursements/${row.id}/process`,yayasanInternal,{decision:'cair'});
+    assert.equal(ySub.disbursement.status,'menunggu_bendahara');
     await pay(row.id);
     const activity=await request(`/finance/activities/${row.submission_id}`,unit);
     assert.equal(activity.items.length,2);

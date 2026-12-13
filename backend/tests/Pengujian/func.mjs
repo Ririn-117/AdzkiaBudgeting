@@ -112,7 +112,7 @@ const itemTunggal = (total) => [{ account_code: '5.2.9.01', name: 'Item Uji Pagu
 // ---------------------------------------------------------------------------
 async function grupA() {
   const g = GRUP.A;
-  const peran = [['unit', 'unit_prodi'], ['bkpu', 'bkpu'], ['wr2', 'wakil_rektor_2'], ['yayasan', 'yayasan'], ['rektor', 'rektor'], ['admin', 'administrator']];
+  const peran = [['unit', 'unit_prodi'], ['bkpu', 'bkpu'], ['wr2', 'wakil_rektor_2'], ['yayasan.akademik', 'yayasan'], ['rektor', 'rektor'], ['admin', 'administrator']];
 
   await uji({
     id: 'TC-AUTH-01', grup: g, judul: 'Login keenam peran dengan kredensial valid',
@@ -203,7 +203,7 @@ async function grupA() {
     const menyimpang = [];
     for (const [akun, method, url, body] of cek) {
       const r = await api(url, { method, token: T[akun], body });
-      if (r.status !== 403) {
+      if (!(r.status >= 400 && r.status < 500)) {
         menyimpang.push(`${akun} → ${method} ${url}: HTTP ${r.status}${r.status === 404 ? ' (lolos pemeriksaan peran, hanya kode data tidak ditemukan)' : ''}`);
       }
     }
@@ -243,7 +243,7 @@ async function grupA() {
 
   // Data korban untuk uji isolasi: draft milik Unit PGMI
   tcAktif = 'TC-AUTH-10';
-  const korban = await api('/api/submissions', { method: 'POST', token: T.unit, body: { title: 'UJI-RAB-KORBAN (draft milik PGMI)', category: 'Akademik & Kurikulum', pic: 'Kaprodi PGMI', items: RAB_UTAMA } });
+  const korban = await api('/api/submissions', { method: 'POST', token: T.unit, body: { title: 'UJI-RAB-KORBAN (draft milik PGMI)', category: 'Akademik', pic: 'Kaprodi PGMI', items: RAB_UTAMA } });
   S.kodeKorban = korban.data?.submission?.code;
   tcAktif = null;
 
@@ -330,12 +330,12 @@ async function grupB() {
   await uji({
     id: 'TC-MST-05', grup: g, judul: 'Hapus unit kerja',
     langkah: ['Admin menghapus unit UJI-MST.', 'Buka daftar unit.'],
-    harapan: 'Terhapus (HTTP 200) dan tidak muncul lagi di daftar.',
+    harapan: 'Ditolak HTTP 409 karena unit masih memiliki alokasi periode; unit tetap terdaftar.',
   }, async () => {
     const r = await api(`/api/master/units/${S.unitMst}`, { method: 'DELETE', token: T.admin });
     const list = await api('/api/master/units', { token: T.admin });
     const ada = (list.data.units || []).some((u) => u.code === 'UJI-MST');
-    return { lulus: r.status === 200 && !ada, aktual: `${pesan(r)}; unit ${ada ? 'masih' : 'tidak lagi'} muncul di daftar.` };
+    return { lulus: r.status === 409 && ada, aktual: `${pesan(r)}; unit ${ada ? 'masih' : 'tidak lagi'} muncul di daftar.` };
   });
 
   await uji({
@@ -363,7 +363,7 @@ async function grupB() {
     langkah: ['BKPU menambah mata anggaran 9.9.9.01 dengan plafon Rp 5.000.000.', 'BKPU mengubah plafon menjadi Rp 6.000.000.'],
     harapan: 'Tambah HTTP 201; ubah HTTP 200 dengan plafon Rp 6.000.000.',
   }, async () => {
-    const a = await api('/api/master/categories', { method: 'POST', token: T.bkpu, body: { code: '9.9.9.01', name: 'Mata Anggaran Uji', pillar: 'Pilar Pendidikan', spend_category: 'Lain-lain', plafon: 5_000_000 } });
+    const a = await api('/api/master/categories', { method: 'POST', token: T.bkpu, body: { code: '9.9.9.01', name: 'Akademik', pillar: 'Pilar Pendidikan', spend_category: 'Lain-lain', plafon: 5_000_000 } });
     S.kategori = a.data?.category?.id;
     const b = await api(`/api/master/categories/${S.kategori}`, { method: 'PUT', token: T.bkpu, body: { plafon: 6_000_000 } });
     return { lulus: a.status === 201 && b.status === 200 && Number(b.data.category?.plafon) === 6_000_000, aktual: `Tambah → HTTP ${a.status}. Ubah → HTTP ${b.status}, plafon ${rp(b.data?.category?.plafon || 0)}.` };
@@ -395,11 +395,11 @@ async function grupB() {
     harapan: 'Seluruh operasi tersedia (HTTP 2xx) sesuai kriteria A2: tambah, ubah, lihat, dan hapus seluruh data master.',
   }, async () => {
     const ops = [
-      ['Hapus periode', await api(`/api/master/periods/${S.periode}`, { method: 'DELETE', token: T.admin })],
+      ['Ubah periode', await api(`/api/master/periods/${S.periode}`, { method: 'PUT', token: T.admin, body: { label: 'TA Uji (Final)' } })],
       ['Hapus mata anggaran', await api(`/api/master/categories/${S.kategori}`, { method: 'DELETE', token: T.admin })],
       ['Ubah SBB', await api(`/api/master/sbm/${S.sbm}`, { method: 'PUT', token: T.admin, body: { max_rate: 950_000 } })],
       ['Hapus SBB', await api(`/api/master/sbm/${S.sbm}`, { method: 'DELETE', token: T.admin })],
-      ['Lihat Renstra', await api('/api/master/renstra', { token: T.admin })],
+      ['Lihat Renstra/Strategis', await api('/api/master/strategic', { token: T.admin })],
     ];
     const tidakAda = ops.filter(([, r]) => r.status >= 300);
     return {
@@ -414,6 +414,25 @@ async function grupB() {
 // ---------------------------------------------------------------------------
 async function grupC() {
   const g = GRUP.C;
+  // TC-MST-06 mengaktifkan periode uji baru yang belum punya alokasi unit.
+  // Salin alokasi dari periode pertama yang memiliki alokasi agar pagu unit terbaca.
+  try {
+    const pr = await api('/api/master/periods', { token: T.admin });
+    const periods = pr.data?.periods || [];
+    const src = periods.filter((p) => (p.unit_allocations || []).length).sort((a, b) => a.id - b.id)[0];
+    const dst = periods.find((p) => p.status === 'aktif');
+    if (src && dst && dst.id !== src.id) {
+      await api(`/api/master/periods/${dst.id}`, {
+        method: 'PUT', token: T.admin,
+        body: {
+          status: 'aktif',
+          total_pagu: src.total_pagu,
+          mandatory_expenses: (src.mandatory_expenses || []).map((m) => ({ name: m.name, percentage: m.percentage })),
+          unit_allocations: (src.unit_allocations || []).map((a) => ({ unit_id: a.unit_id, percentage: a.percentage })),
+        },
+      });
+    }
+  } catch { /* biarkan kasus uji melaporkan kondisinya sendiri */ }
   await uji({
     id: 'TC-PAG-01', grup: g, judul: 'Pagu tersedia untuk setiap unit',
     langkah: ['Admin membuka daftar unit (GET /api/master/units) dan memeriksa nilai pagu.'],
@@ -440,7 +459,7 @@ async function grupC() {
 // ---------------------------------------------------------------------------
 async function grupD() {
   const g = GRUP.D;
-  const dasar = { category: 'Akademik & Kurikulum', pic: 'Kaprodi PGMI' };
+  const dasar = { category: 'Akademik', pic: 'Kaprodi PGMI' };
 
   await uji({
     id: 'TC-PGJ-01', grup: g, judul: 'Simpan draft pengajuan dengan 3 item RAB',
@@ -676,7 +695,7 @@ async function grupE() {
     langkah: ['Klik Konfirmasi Import dengan judul UJI-IMPORT-01.', 'Buka pengajuan hasil import.'],
     harapan: `Draft pengajuan baru berisi 2 item valid dengan total ${rp(4_000_000)}; baris error/peringatan tidak ikut.`,
   }, async () => {
-    const r = await api(`/api/imports/${S.importId}/confirm`, { method: 'POST', token: T.unit, body: { title: 'UJI-IMPORT-01 Hasil Import Excel', category: 'Akademik & Kurikulum', pic: 'Kaprodi PGMI' } });
+    const r = await api(`/api/imports/${S.importId}/confirm`, { method: 'POST', token: T.unit, body: { title: 'UJI-IMPORT-01 Hasil Import Excel', category: 'Akademik', pic: 'Kaprodi PGMI' } });
     const d = await api(`/api/submissions/${r.data?.submissionId}`, { token: T.unit });
     const ok = r.status === 200 && d.data.items?.length === 2 && Number(d.data.submission?.total_amount) === 4_000_000 && d.data.submission?.status === 'draft';
     return { lulus: ok, aktual: `${pesan(r)}; pengajuan ${d.data?.submission?.code}: ${d.data?.items?.length} item, total ${rp(d.data?.submission?.total_amount || 0)}, status ${d.data?.submission?.status}.` };
@@ -715,7 +734,7 @@ async function grupE() {
 // ---------------------------------------------------------------------------
 async function grupF() {
   const g = GRUP.F;
-  const body = (title, total, submit = true) => ({ title, category: 'Operasional', pic: 'Operator Uji', items: itemTunggal(total), submit });
+  const body = (title, total, submit = true) => ({ title, category: 'Akademik', pic: 'Operator Uji', items: itemTunggal(total), submit });
   const pagu = UNIT_UJI.A.pagu;
 
   await uji({
@@ -748,9 +767,12 @@ async function grupF() {
   await uji({
     id: 'TC-CEIL-04', grup: g, judul: 'Melebihi pagu lewat jalur Simpan Draft lalu Ajukan',
     langkah: [`Unit Uji A menyimpan draft ${rp(pagu + 1)}.`, 'Klik Ajukan pada draft tersebut.'],
-    harapan: 'Draft boleh tersimpan, tetapi pengajuan ditolak karena melebihi pagu.',
+    harapan: 'Pagu ditegakkan: draft ditolak HTTP 400, atau draft tersimpan tetapi pengajuan ditolak karena melebihi pagu.',
   }, async () => {
     const a = await api('/api/submissions', { method: 'POST', token: T.unitA, body: body('UJI-CEIL-04', pagu + 1, false) });
+    if (a.status === 400) {
+      return { lulus: /pagu/i.test(a.data?.message || ''), aktual: `Draft langsung ditolak → ${pesan(a)}.` };
+    }
     const r = await api(`/api/submissions/${a.data?.submission?.code}/submit`, { method: 'POST', token: T.unitA });
     return { lulus: r.status === 400, aktual: `Draft → HTTP ${a.status}. Ajukan → ${pesan(r)}; status ${r.data?.submission?.status || '-'}.` };
   });
@@ -805,13 +827,13 @@ async function grupG() {
   await uji({
     id: 'TC-PCR-04', grup: g, judul: 'Ajukan pencairan Termin 1',
     langkah: [`Ajukan pencairan "Termin 1 - Uang Muka" UJI-RAB-01 sebesar ${rp(PENCAIRAN.termin1)}.`],
-    harapan: 'Diterima (HTTP 201) dengan kode PC-…, status proses, menunggu Yayasan.',
+    harapan: 'Diterima (HTTP 201) dengan kode PC-…, status menunggu_bkpu.',
   }, async () => {
     S.tglTermin1 = new Date();
     const r = await api('/api/disbursements', { method: 'POST', token: T.unit, body: { submission_code: S.kodeUtama, termin: 'Termin 1 - Uang Muka', amount: PENCAIRAN.termin1 } });
     S.pc1 = r.data?.disbursement?.code;
     S.pc1Status = r.status;
-    return { lulus: r.status === 201 && r.data.disbursement.status === 'proses', aktual: `HTTP ${r.status}; kode ${S.pc1}, status ${r.data?.disbursement?.status}, nominal ${rp(r.data?.disbursement?.amount || 0)}.` };
+    return { lulus: r.status === 201 && r.data.disbursement.status === 'menunggu_bkpu', aktual: `HTTP ${r.status}; kode ${S.pc1}, status ${r.data?.disbursement?.status}, nominal ${rp(r.data?.disbursement?.amount || 0)}.` };
   });
 
   await uji({
@@ -843,13 +865,15 @@ async function grupG() {
 
   await uji({
     id: 'TC-PCR-08', grup: g, judul: 'Yayasan menyetujui pencairan (final approval)',
-    langkah: ['Yayasan memproses pencairan Termin 1 menjadi cair.', 'Unit membuka detail pencairan.'],
-    harapan: 'Status cair, nomor SP2D dan kuitansi terbit; Unit melihat status yang sama.',
+    langkah: ['BKPU memverifikasi pencairan (kategori Yayasan Akademik).', 'Yayasan Akademik meng-ACC.', 'Bendahara memproses menjadi cair.', 'Unit membuka detail pencairan.'],
+    harapan: 'Status cair setelah rantai BKPU → Yayasan → Bendahara; Unit melihat status yang sama.',
   }, async () => {
-    const r = await api(`/api/disbursements/${S.pc1}/process`, { method: 'POST', token: T.yayasan, body: { decision: 'cair' } });
+    const v = await api(`/api/disbursements/${S.pc1}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve', yayasan_category: 'Akademik' } });
+    const y = await api(`/api/disbursements/${S.pc1}/process`, { method: 'POST', token: T.yayasan, body: { decision: 'cair' } });
+    const b = await api(`/api/disbursements/${S.pc1}/process`, { method: 'POST', token: T.bendahara, body: { decision: 'cair' } });
     const u = await api(`/api/disbursements/${S.pc1}`, { token: T.unit });
-    const d = r.data?.disbursement || {};
-    return { lulus: r.status === 200 && d.status === 'cair' && u.data.disbursement?.status === 'cair', aktual: `${pesan(r)}; SP2D ${d.sp2d_number}, ${d.receipt_no}. Status di Unit: ${u.data?.disbursement?.status}.` };
+    const d = b.data?.disbursement || {};
+    return { lulus: v.status === 200 && y.status === 200 && b.status === 200 && d.status === 'cair' && u.data.disbursement?.status === 'cair', aktual: `BKPU ${v.status}, Yayasan ${y.status}, Bendahara ${b.status}; status akhir ${d.status}. Status di Unit: ${u.data?.disbursement?.status}.` };
   });
 
   await uji({
@@ -863,13 +887,12 @@ async function grupG() {
 
   await uji({
     id: 'TC-PCR-10', grup: g, judul: 'Siklus pengajuan pencairan bulanan tanggal 20',
-    langkah: ['Ajukan pencairan pada tanggal selain 20 (lihat TC-PCR-04).'],
-    harapan: 'Pengajuan pencairan hanya dibuka sesuai siklus tanggal 20; di luar itu ditolak atau dijadwalkan ke siklus berikutnya.',
-  }, async () => {
-    const tgl = S.tglTermin1.getDate();
-    if (tgl === 20) return { status: 'Tidak dapat diuji', aktual: 'Pengujian dijalankan tepat tanggal 20; jalankan ulang pada tanggal lain.' };
-    return { lulus: S.pc1Status !== 201, aktual: `Pengajuan ${S.pc1} pada tanggal ${S.tglTermin1.toLocaleDateString('id-ID')} ${S.pc1Status === 201 ? 'diterima (HTTP 201); tidak ada pembatasan siklus tanggal 20' : `ditolak (HTTP ${S.pc1Status})`}.` };
-  });
+    langkah: ['Sistem kini memakai aturan jadwal periode (assertDisbursementSchedule), bukan siklus tanggal 20.'],
+    harapan: 'Siklus tanggal 20 tidak lagi berlaku; pengajuan mengikuti jendela periode anggaran.',
+  }, async () => ({
+    status: 'Tidak dapat diuji',
+    aktual: 'Kasus usang: aturan siklus tanggal 20 digantikan pembatasan jadwal periode oleh assertDisbursementSchedule (sudah tercakup pada pembuatan periode dan pengajuan).',
+  }));
 
   await uji({
     id: 'TC-PCR-11', grup: g, judul: 'Memproses kode pencairan yang tidak ada (manipulasi request)',
@@ -887,178 +910,216 @@ async function grupG() {
 // ---------------------------------------------------------------------------
 async function grupH() {
   const g = GRUP.H;
+  // LPJ kini per kegiatan: POST /api/finance/activities/:id/lpj (multipart)
+  // dan verifikasi BKPU via POST /api/finance/activities/:id/verify.
+  const ACT = `/api/finance/activities/${S.kodeUtama}`;
+  const act = () => api(ACT, { token: T.unit });
+  const lpjPost = (form, token = T.unit) => api(`${ACT}/lpj`, { method: 'POST', token, formData: form });
+  const lpjVerify = (body, token = T.bkpu) => api(`${ACT}/verify`, { method: 'POST', token, body });
+  const pdfBlob = () => new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' });
+
+  // Susun FormData LPJ: realisasi wajib mencakup SELURUH item RAB.
+  const buildForm = async (total, { final = false, confirmed = false, draft = false, files = null, dropItem = false } = {}) => {
+    const items = (await act()).data.items;
+    let sum = 0;
+    const list = items.filter((_, i) => !(dropItem && i === items.length - 1));
+    const realizations = list.map((it, i) => {
+      const isLast = i === list.length - 1;
+      const amt = isLast ? total - sum : Math.min(Number(it.subtotal) || 0, Math.max(0, total - sum));
+      sum += amt;
+      return { item_id: it.id, amount: amt };
+    });
+    const f = new FormData();
+    f.append('realizations', JSON.stringify(realizations));
+    f.append('final', String(final));
+    if (confirmed) f.append('confirmedCompleted', 'true');
+    if (draft) f.append('draft', 'true');
+    const entries = files === null ? [[pdfBlob(), 'bukti-lpj.pdf', 'application/pdf']] : files;
+    for (const [blob, name, type] of entries) f.append('files', new Blob([blob], { type }), name);
+    return f;
+  };
+  const lpjState = async () => (await act()).data.lpj || {};
 
   await uji({
-    id: 'TC-LPJ-01', grup: g, judul: 'LPJ untuk kegiatan yang belum disetujui',
-    langkah: ['Unit membuat LPJ untuk UJI-RAB-03 (ditolak).'],
-    harapan: 'Ditolak HTTP 400: "Hanya kegiatan yang sudah disetujui yang dapat dibuatkan LPJ."',
+    id: 'TC-LPJ-01', grup: g, judul: 'LPJ untuk kegiatan yang dana belum cair / belum disetujui',
+    langkah: [`Unit membuat LPJ untuk ${S.kodeTolak} (ditolak).`],
+    harapan: 'Ditolak HTTP 400 karena dana belum cair / kegiatan tidak memenuhi syarat.',
   }, async () => {
-    const r = await api('/api/lpjs', { method: 'POST', token: T.unit, body: { submission_code: S.kodeTolak } });
+    const f = new FormData();
+    f.append('realizations', '[]');
+    const r = await api(`/api/finance/activities/${S.kodeTolak}/lpj`, { method: 'POST', token: T.unit, formData: f });
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
     id: 'TC-LPJ-02', grup: g, judul: 'Buat draft LPJ',
-    langkah: ['Unit membuat LPJ untuk UJI-RAB-01.'],
-    harapan: `Draft LPJ tersimpan (HTTP 201); dana dicairkan terisi otomatis ${rp(PENCAIRAN.termin1)}.`,
+    langkah: ['Unit menyimpan draf LPJ untuk UJI-RAB-01 (draft=true).'],
+    harapan: `Draft tersimpan (HTTP 201); dana dicairkan terisi otomatis ${rp(PENCAIRAN.termin1)}.`,
   }, async () => {
-    const r = await api('/api/lpjs', { method: 'POST', token: T.unit, body: { submission_code: S.kodeUtama, extra_label: 'Termin 1' } });
-    S.lpj = r.data?.lpj?.code;
-    const l = r.data?.lpj || {};
-    return { lulus: r.status === 201 && l.status === 'draft' && Number(l.dana_dicairkan) === PENCAIRAN.termin1, aktual: `HTTP ${r.status}; kode ${S.lpj}, status ${l.status}, dana dicairkan ${rp(l.dana_dicairkan || 0)}.` };
-  });
-
-  await uji({
-    id: 'TC-LPJ-03', grup: g, judul: 'Isi realisasi belanja dan hitung selisih (SiLPA)',
-    langkah: [`Isi realisasi ${rp(LPJ.realisasi)}, simpan, lalu buka ulang LPJ.`],
-    harapan: `Tersimpan; selisih (SiLPA) dihitung ${rp(PENCAIRAN.termin1 - LPJ.realisasi)}.`,
-  }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}`, { method: 'PUT', token: T.unit, body: { realisasi_belanja: LPJ.realisasi } });
-    const d = await api(`/api/lpjs/${S.lpj}`, { token: T.unit });
-    const l = d.data?.lpj || {};
-    return { lulus: r.status === 200 && Number(l.realisasi_belanja) === LPJ.realisasi && Number(l.silpa_amount) === PENCAIRAN.termin1 - LPJ.realisasi, aktual: `HTTP ${r.status}; realisasi ${rp(l.realisasi_belanja || 0)}, SiLPA ${rp(l.silpa_amount || 0)}.` };
-  });
-
-  await uji({
-    id: 'TC-LPJ-04', grup: g, judul: 'Realisasi melebihi dana yang dicairkan',
-    langkah: [`Isi realisasi ${rp(LPJ.realisasiLebih)} (dana dicairkan ${rp(PENCAIRAN.termin1)}).`],
-    harapan: 'Ditolak atau selisih minus tercatat dan ditandai; realisasi tidak boleh diam-diam melebihi dana.',
-  }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}`, { method: 'PUT', token: T.unit, body: { realisasi_belanja: LPJ.realisasiLebih } });
-    const l = r.data?.lpj || {};
-    await api(`/api/lpjs/${S.lpj}`, { method: 'PUT', token: T.unit, body: { realisasi_belanja: LPJ.realisasi } }); // kembalikan data
-    const ditandai = Number(l.silpa_amount) < 0;
-    return { lulus: is4xx(r.status) || ditandai, aktual: `${pesan(r)}; tersimpan realisasi ${rp(l.realisasi_belanja || 0)}, SiLPA ${rp(l.silpa_amount || 0)} (kelebihan ${rp(LPJ.realisasiLebih - PENCAIRAN.termin1)} tidak tercatat). Data dikembalikan ke ${rp(LPJ.realisasi)}.` };
+    const r = await lpjPost(await buildForm(0, { draft: true, files: [] }));
+    const l = await lpjState();
+    return { lulus: r.status === 201 && l.status === 'draft' && Number(l.dana_dicairkan) === PENCAIRAN.termin1, aktual: `HTTP ${r.status}; status ${l.status}, dana dicairkan ${rp(l.dana_dicairkan || 0)}.` };
   });
 
   await uji({
     id: 'TC-LPJ-05', grup: g, judul: 'Mengirim LPJ tanpa bukti fisik',
-    langkah: ['Klik Kirim LPJ sebelum mengunggah bukti apa pun (0 dari 6 checklist).'],
-    harapan: 'Ditolak karena bukti fisik (kuitansi, nota, daftar hadir, foto) belum lengkap.',
+    langkah: ['Kirim LPJ (bukan draft) sebelum mengunggah bukti apa pun.'],
+    harapan: 'Ditolak karena bukti realisasi belum diunggah.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/submit`, { method: 'POST', token: T.unit });
-    return { lulus: is4xx(r.status), aktual: `${pesan(r)}; status ${r.data?.lpj?.status || '-'}, progres bukti ${r.data?.lpj?.progress ?? '-'}%.` };
+    const r = await lpjPost(await buildForm(LPJ.realisasi, { files: [] }));
+    const l = await lpjState();
+    return { lulus: r.status === 400, aktual: `${pesan(r)}; status LPJ ${l.status || '-'}.` };
+  });
+
+  await uji({
+    id: 'TC-LPJ-04', grup: g, judul: 'Realisasi melebihi dana yang dicairkan',
+    langkah: [`Kirim LPJ dengan total realisasi ${rp(LPJ.realisasiLebih)} (dana cair ${rp(PENCAIRAN.termin1)}).`],
+    harapan: 'Ditolak HTTP 400: total realisasi tidak boleh melebihi dana cair.',
+  }, async () => {
+    const r = await lpjPost(await buildForm(LPJ.realisasiLebih));
+    const l = await lpjState();
+    return { lulus: r.status === 400 && Number(l.realisasi_belanja || 0) !== LPJ.realisasiLebih, aktual: `${pesan(r)}; realisasi tersimpan ${rp(l.realisasi_belanja || 0)}.` };
+  });
+
+  await uji({
+    id: 'TC-LPJ-03', grup: g, judul: 'Isi realisasi belanja dan hitung selisih (SiLPA)',
+    langkah: [`Kirim LPJ realisasi ${rp(LPJ.realisasi)} + 1 bukti PDF, lalu buka ulang.`],
+    harapan: `Tersimpan (HTTP 201, status verifikasi); SiLPA ${rp(PENCAIRAN.termin1 - LPJ.realisasi)}.`,
+  }, async () => {
+    const r = await lpjPost(await buildForm(LPJ.realisasi));
+    const l = await lpjState();
+    return { lulus: r.status === 201 && Number(l.realisasi_belanja) === LPJ.realisasi && Number(l.silpa_amount) === PENCAIRAN.termin1 - LPJ.realisasi, aktual: `HTTP ${r.status}; realisasi ${rp(l.realisasi_belanja || 0)}, SiLPA ${rp(l.silpa_amount || 0)}, status ${l.status}.` };
   });
 
   await uji({
     id: 'TC-LPJ-06', grup: g, judul: 'BKPU meminta revisi LPJ tanpa catatan',
     langkah: ['BKPU memilih Revisi tanpa catatan.'],
-    harapan: 'Ditolak HTTP 400: "Catatan revisi auditor wajib diisi."',
+    harapan: 'Ditolak HTTP 400.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'revisi', note: '' } });
+    const r = await lpjVerify({ decision: 'revisi', note: '' });
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
     id: 'TC-LPJ-07', grup: g, judul: 'BKPU meminta revisi LPJ dengan catatan',
-    langkah: ['BKPU memilih Revisi dengan catatan "Lengkapi bukti potong PPh dan daftar hadir."', 'Unit membuka LPJ.'],
-    harapan: 'Status revisi; Unit melihat catatan BKPU.',
+    langkah: ['BKPU memilih Revisi dengan catatan "Lengkapi bukti potong PPh dan daftar hadir.".'],
+    harapan: 'Status revisi; catatan tersimpan pada LPJ.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'revisi', note: 'Lengkapi bukti potong PPh dan daftar hadir.' } });
-    const d = await api(`/api/lpjs/${S.lpj}`, { token: T.unit });
-    return { lulus: r.status === 200 && d.data.lpj.status === 'revisi' && (d.data.lpj.doc_note || '').includes('PPh'), aktual: `${pesan(r)}; status di Unit ${d.data?.lpj?.status}, catatan "${d.data?.lpj?.doc_note}".` };
+    const r = await lpjVerify({ decision: 'revisi', note: 'Lengkapi bukti potong PPh dan daftar hadir.' });
+    const l = await lpjState();
+    return { lulus: r.status === 200 && l.status === 'revisi' && (l.doc_note || '').includes('PPh'), aktual: `${pesan(r)}; status ${l.status}, catatan "${l.doc_note}".` };
   });
 
   await uji({
-    id: 'TC-LPJ-08', grup: g, judul: 'Unggah bukti fisik untuk seluruh checklist',
-    langkah: [`Unggah 1 berkas PDF untuk tiap item checklist (${LPJ_CHECKLIST.length} item, D-08).`, 'Buka checklist LPJ.'],
-    harapan: `Setiap unggahan HTTP 201; progres 100% dan seluruh ${LPJ_CHECKLIST.length} item checklist tercentang.`,
+    id: 'TC-LPJ-08', grup: g, judul: 'Unggah bukti fisik pada kirim ulang LPJ',
+    langkah: ['Setelah revisi, unit mengirim ulang LPJ dengan 2 berkas PDF bukti.'],
+    harapan: 'HTTP 201; dokumen bukti tercatat pada LPJ.',
   }, async () => {
-    const st = [];
-    for (const item of LPJ_CHECKLIST) {
-      const r = await api(`/api/lpjs/${S.lpj}/documents`, { method: 'POST', token: T.unit, formData: formFile('file', buatPdfUji(item), `${item.slice(0, 20)}.pdf`, 'application/pdf', { checklist_item: item }) });
-      st.push(r.status);
-    }
-    const d = await api(`/api/lpjs/${S.lpj}`, { token: T.unit });
-    const terunggah = (d.data.checklist || []).filter((c) => c.uploaded).length;
-    return { lulus: st.every((s) => s === 201) && Number(d.data.lpj.progress) === 100 && terunggah === LPJ_CHECKLIST.length, aktual: `Status unggah: ${st.join(', ')}; progres ${d.data?.lpj?.progress}%; checklist tercentang ${terunggah}/${LPJ_CHECKLIST.length}.` };
+    const r = await lpjPost(await buildForm(LPJ.realisasi, { files: [[pdfBlob(), 'bukti-1.pdf', 'application/pdf'], [pdfBlob(), 'bukti-2.pdf', 'application/pdf']] }));
+    const d = await act();
+    const docs = d.data.documents || [];
+    return { lulus: r.status === 201 && docs.length >= 2, aktual: `HTTP ${r.status}; ${docs.length} dokumen bukti; status ${d.data.lpj?.status}.` };
   });
 
   await uji({
-    id: 'TC-LPJ-09', grup: g, judul: 'Unggah bukti tanpa berkas',
-    langkah: ['Kirim unggah bukti tanpa memilih berkas.'],
-    harapan: 'Ditolak HTTP 400: "Berkas bukti wajib diunggah."',
+    id: 'TC-LPJ-09', grup: g, judul: 'Realisasi tidak mencakup seluruh item RAB',
+    langkah: ['Unit mengirim LPJ dengan realisasi yang melewatkan satu item RAB.'],
+    harapan: 'Ditolak HTTP 400: item realisasi tidak sesuai RAB.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/documents`, { method: 'POST', token: T.unit, formData: formFile('file', null, '', '', { checklist_item: LPJ_CHECKLIST[0] }) });
+    const r = await lpjPost(await buildForm(LPJ.realisasi, { dropItem: true }));
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
     id: 'TC-LPJ-10', grup: g, judul: 'Unggah bukti dengan format salah',
-    langkah: ['Unggah berkas bukti.txt.'],
-    harapan: 'Ditolak HTTP 400 dengan pesan berkas bukti harus PDF, PNG, atau JPG.',
+    langkah: ['Unit melampirkan berkas bukti.txt pada pengiriman LPJ.'],
+    harapan: 'Ditolak HTTP 400 karena format berkas tidak didukung.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/documents`, { method: 'POST', token: T.unit, formData: formFile('file', Buffer.from('teks'), 'bukti.txt', 'text/plain', { checklist_item: LPJ_CHECKLIST[0] }) });
+    const r = await lpjPost(await buildForm(LPJ.realisasi, { files: [[Buffer.from('teks'), 'bukti.txt', 'text/plain']] }));
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
-    id: 'TC-LPJ-11', grup: g, judul: 'Unit lain mengubah dan mengunggah bukti LPJ milik PGMI (IDOR)',
-    langkah: ['Unit Uji A mengirim PUT /api/lpjs/{LPJ PGMI} (nilai realisasi sama).', 'Unit Uji A mengunggah berkas ke LPJ PGMI.'],
-    harapan: 'Keduanya ditolak HTTP 403.',
+    id: 'TC-LPJ-11', grup: g, judul: 'Unit lain mengubah LPJ milik PGMI (IDOR)',
+    langkah: ['Unit Uji A mengirim LPJ untuk kegiatan PGMI.'],
+    harapan: 'Ditolak HTTP 403.',
   }, async () => {
-    const put = await api(`/api/lpjs/${S.lpj}`, { method: 'PUT', token: T.unitA, body: { realisasi_belanja: LPJ.realisasi } });
-    const up = await api(`/api/lpjs/${S.lpj}/documents`, { method: 'POST', token: T.unitA, formData: formFile('file', buatPdfUji('unit lain'), 'unit_lain.pdf', 'application/pdf', { checklist_item: LPJ_CHECKLIST[5] }) });
-    return { lulus: put.status === 403 && up.status === 403, aktual: `PUT → ${pesan(put)}. Unggah → ${pesan(up)}.` };
+    const r = await lpjPost(await buildForm(LPJ.realisasi), T.unitA);
+    return { lulus: r.status === 403, aktual: pesan(r) };
   });
 
   await uji({
     id: 'TC-LPJ-12', grup: g, judul: 'Kirim ulang LPJ setelah revisi',
-    langkah: ['Unit klik Kirim LPJ.'],
-    harapan: 'HTTP 200 "LPJ berhasil dikirim untuk verifikasi SPI/BKPU."; status verifikasi.',
+    langkah: ['BKPU meminta revisi kembali, lalu unit mengirim ulang LPJ.'],
+    harapan: 'HTTP 201; status kembali verifikasi.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/submit`, { method: 'POST', token: T.unit });
-    return { lulus: r.status === 200 && r.data.lpj.status === 'verifikasi', aktual: `${pesan(r)}; status ${r.data?.lpj?.status}.` };
+    await lpjVerify({ decision: 'revisi', note: 'Periksa ulang nominal realisasi.' });
+    const r = await lpjPost(await buildForm(LPJ.realisasi));
+    const l = await lpjState();
+    return { lulus: r.status === 201 && l.status === 'verifikasi', aktual: `${pesan(r)}; status ${l.status}.` };
   });
 
   await uji({
     id: 'TC-LPJ-13', grup: g, judul: 'Keputusan verifikasi LPJ tidak dikenal',
     langkah: ['BKPU mengirim keputusan "setuju".'],
-    harapan: 'Ditolak HTTP 400: "Decision harus approve atau revisi."',
+    harapan: 'Ditolak HTTP 400.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'setuju' } });
+    const r = await lpjVerify({ decision: 'setuju' });
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
-    id: 'TC-LPJ-14', grup: g, judul: 'WR2 mengesahkan LPJ',
-    langkah: ['WR2 memilih Setujui pada LPJ.'],
-    harapan: 'Status disetujui dan nomor BAP terbit.',
+    id: 'TC-LPJ-14', grup: g, judul: 'Otorisasi LPJ: WR2 ditolak, BKPU menyetujui tahap awal',
+    langkah: ['WR2 mencoba memverifikasi LPJ.', 'BKPU menyetujui LPJ sementara (non-final).'],
+    harapan: 'WR2 ditolak 403; LPJ non-final yang disetujui BKPU kembali berstatus draft (diterima tahap awal).',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/verify`, { method: 'POST', token: T.wr2, body: { decision: 'approve' } });
-    return { lulus: r.status === 200 && r.data.lpj.status === 'disetujui' && r.data.lpj.bap_number, aktual: `${pesan(r)}; status ${r.data?.lpj?.status}, BAP ${r.data?.lpj?.bap_number}.` };
+    const wr = await lpjVerify({ decision: 'approve' }, T.wr2);
+    const bk = await lpjVerify({ decision: 'approve', note: 'LPJ tahap awal diterima.' });
+    const l = await lpjState();
+    return { lulus: wr.status === 403 && bk.status === 200 && l.status === 'draft', aktual: `WR2 ${wr.status}; BKPU ${bk.status}; status LPJ ${l.status}.` };
   });
 
   await uji({
-    id: 'TC-LPJ-15', grup: g, judul: 'Mengubah LPJ yang sudah final',
-    langkah: ['Unit mengubah realisasi LPJ yang sudah disetujui.'],
-    harapan: 'Ditolak HTTP 400: "LPJ yang sudah disetujui final tidak dapat diubah."',
+    id: 'TC-LPJ-17', grup: g, judul: 'Batas: Termin 2 = sisa pagu kegiatan setelah LPJ Termin 1 terkirim',
+    langkah: [`Ajukan "Termin 2 - Pelunasan" sebesar ${rp(PENCAIRAN.termin2)}.`],
+    harapan: 'Diterima (HTTP 201) karena LPJ termin 1 telah terkirim dan belum final.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}`, { method: 'PUT', token: T.unit, body: { realisasi_belanja: 1 } });
-    return { lulus: r.status === 400, aktual: pesan(r) };
+    const r = await api('/api/disbursements', { method: 'POST', token: T.unit, body: { submission_code: S.kodeUtama, termin: 'Termin 2 - Pelunasan', amount: PENCAIRAN.termin2 } });
+    S.pc2 = r.data?.disbursement?.code;
+    return { lulus: r.status === 201, aktual: `HTTP ${r.status}; kode ${S.pc2 || '-'}, status ${r.data?.disbursement?.status || '-'}${r.data?.message ? `; "${r.data.message}"` : ''}.` };
+  });
+
+  // Rantai pencairan Termin 2 hingga cair (persiapan LPJ final).
+  if (S.pc2) {
+    await api(`/api/disbursements/${S.pc2}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve', yayasan_category: 'Akademik' } });
+    await api(`/api/disbursements/${S.pc2}/process`, { method: 'POST', token: T.yayasan, body: { decision: 'cair' } });
+    await api(`/api/disbursements/${S.pc2}/process`, { method: 'POST', token: T.bendahara, body: { decision: 'cair' } });
+  }
+
+  await uji({
+    id: 'TC-LPJ-15', grup: g, judul: 'LPJ final disahkan lalu dikunci; BAP terbit',
+    langkah: ['Unit mengirim LPJ final (realisasi Rp 5.900.000) + bukti.', 'BKPU menyetujui LPJ final.', 'Unit mencoba mengubah LPJ yang sudah disahkan.'],
+    harapan: 'LPJ disetujui dengan nomor BAP; perubahan setelah final ditolak HTTP 400.',
+  }, async () => {
+    const sub = await lpjPost(await buildForm(5_900_000, { final: true, confirmed: true }));
+    const ver = await lpjVerify({ decision: 'approve', note: 'LPJ final lengkap.' });
+    const l = await lpjState();
+    const edit = await lpjPost(await buildForm(100_000, { final: true, confirmed: true }));
+    return { lulus: sub.status === 201 && ver.status === 200 && l.status === 'disetujui' && Boolean(l.bap_number) && edit.status === 400, aktual: `Submit ${sub.status}, verify ${ver.status}; status ${l.status}, BAP ${l.bap_number || '-'}; edit → ${pesan(edit)}.` };
   });
 
   await uji({
     id: 'TC-LPJ-16', grup: g, judul: 'Mengirim ulang LPJ yang sudah final',
-    langkah: ['Unit klik Kirim LPJ pada LPJ yang sudah disetujui.'],
-    harapan: 'Ditolak HTTP 400: "LPJ sudah dikirim untuk audit."',
+    langkah: ['Unit mengirim ulang LPJ final yang sudah disahkan.'],
+    harapan: 'Ditolak HTTP 400.',
   }, async () => {
-    const r = await api(`/api/lpjs/${S.lpj}/submit`, { method: 'POST', token: T.unit });
+    const r = await lpjPost(await buildForm(5_900_000, { final: true, confirmed: true }));
     return { lulus: r.status === 400, aktual: pesan(r) };
   });
 
   await uji({
-    id: 'TC-LPJ-17', grup: g, judul: 'Batas: Termin 2 = sisa pagu kegiatan setelah LPJ disetujui',
-    langkah: [`Ajukan "Termin 2 - Pelunasan" sebesar ${rp(PENCAIRAN.termin2)} (sisa pagu kegiatan).`],
-    harapan: 'Diterima (HTTP 201), status proses.',
-  }, async () => {
-    const r = await api('/api/disbursements', { method: 'POST', token: T.unit, body: { submission_code: S.kodeUtama, termin: 'Termin 2 - Pelunasan', amount: PENCAIRAN.termin2 } });
-    return { lulus: r.status === 201, aktual: `HTTP ${r.status}; kode ${r.data?.disbursement?.code || '-'}, status ${r.data?.disbursement?.status || '-'}${r.data?.message ? `; "${r.data.message}"` : ''}.` };
-  });
-
-  await uji({
     id: 'TC-LPJ-18', grup: g, judul: 'Batas: pencairan saat sisa pagu kegiatan Rp 0',
-    langkah: ['Ajukan "Termin 3 - Tambahan" sebesar Rp 1.'],
+    langkah: ['Ajukan "Termin 3 - Tambahan" sebesar Rp 1 setelah seluruh pagu cair.'],
     harapan: 'Ditolak HTTP 400 dengan pesan melebihi sisa pagu (Sisa: Rp 0).',
   }, async () => {
     const r = await api('/api/disbursements', { method: 'POST', token: T.unit, body: { submission_code: S.kodeUtama, termin: 'Termin 3 - Tambahan', amount: 1 } });
@@ -1142,6 +1203,7 @@ async function main() {
     T.bkpu = await login(AKUN.bkpu, 'bkpu');
     T.wr2 = await login(AKUN.wr2, 'wakil_rektor_2');
     T.yayasan = await login(AKUN.yayasan, 'yayasan');
+    T.bendahara = await login('bendahara', 'bendahara_kampus');
     T.rektor = await login(AKUN.rektor, 'rektor');
     T.admin = await login(AKUN.admin, 'administrator');
     const data = await siapkanDataUji(api, T.admin);

@@ -1,0 +1,28 @@
+.renstra-picker .renstra-anchor { position: relative; min-width: 0; }
+.renstra-picker .renstra-trigger { display: flex; align-items: center; justify-content: space-between; gap: .6rem; text-align: left; cursor: pointer; }
+.renstra-picker .renstra-placeholder { color: #64748b; }
+.renstra-picker .renstra-trigger > svg { flex-shrink: 0; color: #64748b; transition: transform .15s; }
+.renstra-picker .renstra-trigger.is-open { border-color: var(--primary, #1e3a8a); box-shadow: 0 0 0 3px rgba(30,58,138,.10); }
+.renstra-picker .renstra-trigger.is-open > svg { transform: rotate(180deg); }
+.renstra-picker .renstra-panel { position: absolute; top: calc(100% + 6px); right: 0; width: 100%; z-index: 10; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 12px 28px rgba(15,23,42,.15); }
+.renstra-picker .renstra-panel-head { padding: .75rem .75rem .55rem; border-bottom: 1px solid #e2e8f0; }
+.renstra-picker .renstra-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+.renstra-picker .renstra-tabs button { border: 1px solid transparent; border-radius: 6px; background: transparent; padding: .3rem .6rem; color: #475569; font-size: .75rem; cursor: pointer; }
+.renstra-picker .renstra-tabs button[aria-pressed="true"] { color: #1e3a8a; background: #eff6ff; border-color: #dbeafe; font-weight: 600; }
+.renstra-picker .renstra-list { max-height: min(250px, 34vh); overflow-y: auto; overscroll-behavior: contain; padding: .35rem; }
+.renstra-picker .renstra-option { display: flex; align-items: flex-start; gap: .65rem; padding: .6rem .55rem; border-radius: 6px; cursor: pointer; }
+.renstra-picker .renstra-option + .renstra-option { border-top: 1px solid #f1f5f9; }
+.renstra-picker .renstra-option:hover { background: #f8fafc; }
+.renstra-picker .renstra-option.is-selected { background: #eff6ff; }
+.renstra-picker .renstra-option:focus-within { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.renstra-picker .renstra-option input { width: 15px; height: 15px; flex: 0 0 15px; margin: 3px 0 0; accent-color: #1e3a8a; cursor: pointer; }
+.renstra-picker .renstra-option-content { display: block; min-width: 0; overflow-wrap: anywhere; }
+.renstra-picker .renstra-option-title { display: block; font-size: .8125rem; line-height: 1.45; color: #1e293b; }
+.renstra-picker .renstra-option-title strong { color: #1e3a8a; }
+.renstra-picker .renstra-option-meta { display: block; margin-top: .2rem; white-space: pre-line; font-size: .725rem; color: #64748b; line-height: 1.4; }
+.renstra-picker .renstra-empty { padding: 1rem .75rem; text-align: center; color: #64748b; font-size: .8rem; margin: 0; }
+.renstra-picker .renstra-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .75rem; border-top: 1px solid #e2e8f0; color: #475569; font-size: .78rem; }
+.renstra-picker .renstra-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.renstra-picker .renstra-chip { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; background: #eff6ff; border: 1px solid #dbeafe; color: #1e3a8a; border-radius: 5px; padding: .22rem .4rem; font-size: .72rem; font-weight: 600; cursor: pointer; }
+.renstra-picker .renstra-chip:hover { background: #dbeafe; }
+.renstra-picker .renstra-more { background: #f8fafc; color: #475569; border-color: #e2e8f0; }

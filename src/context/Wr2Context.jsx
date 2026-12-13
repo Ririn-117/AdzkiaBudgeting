@@ -7,11 +7,6 @@ import {
   useState,
 } from 'react';
 
-import {
-  INITIAL_LOGS,
-  INITIAL_SUBMISSIONS,
-} from '../data/wr2Data';
-
 import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { formatShortDate } from '../services/unitService';
@@ -44,24 +39,6 @@ function mapWr2Notification(n, i) {
 }
 
 const Ctx = createContext(null);
-
-const stamp = () => {
-  const d = new Date();
-
-  return {
-    date: d.toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }),
-    time: d
-      .toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-      .replace('.', ':'),
-  };
-};
 
 function mapDbSubmissionToWr2(s) {
   let stage = 'menunggu';
@@ -107,6 +84,16 @@ function mapDbSubmissionToWr2(s) {
   };
 }
 
+function mapDbActivityToLog(a, i) {
+  return {
+    id: `log-${a.id || i}`,
+    tone: a.tone || 'slate',
+    title: a.title || a.action || 'Aktivitas',
+    time: formatShortDate(a.created_at),
+    text: [a.user_name, a.detail].filter(Boolean).join(' — ') || '',
+  };
+}
+
 export function Wr2Provider({ children }) {
   const { pathname } = useLocation();
   const [submissions, setSubmissions] = useState([]);
@@ -116,6 +103,30 @@ export function Wr2Provider({ children }) {
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
   const [logs, setLogs] = useState([]);
+
+  const loadSubmissions = useCallback(() => {
+    setLoading(true);
+    return api.get('/submissions?size=200')
+      .then((res) => {
+        if (!Array.isArray(res?.submissions)) return;
+        setSubmissions(
+          res.submissions
+            .filter((s) => s.workflow_stage === 'wr2_review' || ['disetujui', 'revisi', 'ditolak'].includes(s.status))
+            .map(mapDbSubmissionToWr2)
+        );
+        setError(null);
+      })
+      .catch((e) => setError(e))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const loadLogs = useCallback(() => {
+    api.get('/dashboard')
+      .then((res) => {
+        if (Array.isArray(res?.activities)) setLogs(res.activities.map(mapDbActivityToLog));
+      })
+      .catch(() => {});
+  }, []);
 
   const refreshNotifs = useCallback(async () => {
     setNotifsLoading(true);
@@ -148,36 +159,13 @@ export function Wr2Provider({ children }) {
     return () => { active = false; };
   }, []);
 
+  // Ambil data pengajuan & log aktual dari API
   useEffect(() => {
-    let active = true;
-
-    setLoading(true);
-
-    api.get('/reports')
-      .then((res) => {
-        if (!active) return;
-        setSubmissions(res.submissions.filter(s => s.funding_source === 'pagu' && ['wr2_review','approved','revisi_unit','rejected'].includes(s.workflow_stage)).map(mapDbSubmissionToWr2));
-        setError(null);
-      })
-      .catch((e) => {
-        if (active) {
-          setError(e);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [pathname]);
+    loadSubmissions();
+    loadLogs();
+  }, [loadSubmissions, loadLogs, pathname]);
 
   const decide = useCallback((subs, type, note) => {
-    const t = stamp();
-
     const approve =
       type === 'setuju' || type === 'bertahap';
 
@@ -207,67 +195,14 @@ export function Wr2Provider({ children }) {
           {
             decision: decisionApi,
             note: note || '',
-            title: s.title,
-            unit: s.unit,
-            pic: s.pic,
-            category: s.category,
-            amount: s.amount,
           }
         )
       )
     )
       .then(() => {
         setError(null);
-
-        setSubmissions((prev) => {
-          let n = prev.filter((x) => x.sk).length;
-
-          return prev.map((s) => {
-            if (!ids.includes(s.id)) return s;
-
-            n += 1;
-
-            return {
-              ...s,
-              stage: approve
-                ? 'disetujui'
-                : type === 'revisi'
-                  ? 'revisi'
-                  : 'ditolak',
-              result: type,
-              sk: approve
-                ? `${String(100 + n).padStart(3, '0')}/SK-ANGG/UA/2025`
-                : null,
-              decidedAt: `${t.date} ${t.time} WIB`,
-              note: note || 'Sesuai telaah BKPU.',
-            };
-          });
-        });
-
-        setLogs((prev) => [
-          ...subs.map((s) => ({
-            id: `${s.id}-${Date.now()}`,
-            tone: approve
-              ? 'blue'
-              : type === 'revisi'
-                ? 'maroon'
-                : 'red',
-            title: approve
-              ? 'Persetujuan Otorisasi'
-              : type === 'revisi'
-                ? 'Disposisi Catatan Revisi'
-                : 'Penolakan Usulan',
-            time: `${t.time} WIB`,
-            text: `Usulan ${s.id} (${s.title}) senilai Rp ${new Intl.NumberFormat('id-ID').format(s.amount)} ${
-              approve
-                ? 'diterbitkan SK.'
-                : type === 'revisi'
-                  ? 'dikembalikan ke unit.'
-                  : 'ditolak.'
-            }`,
-          })),
-          ...prev,
-        ]);
+        loadSubmissions();
+        loadLogs();
       })
       .catch((e) => {
         setError(e);
@@ -275,7 +210,7 @@ export function Wr2Provider({ children }) {
       .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [loadSubmissions, loadLogs]);
 
   const setRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);

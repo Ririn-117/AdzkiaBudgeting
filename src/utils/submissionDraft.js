@@ -3,11 +3,12 @@ export function draftForm(submission) {
   return {
     name: submission.title || '', category: submission.category || '', pic: submission.pic || '',
     start: submission.start_date || '', end: submission.end_date || '', background: submission.background || '',
+    program_id: submission.program_id ?? null, indicator_id: submission.indicator_id ?? null,
   };
 }
 
-export function submissionPayload({ name, category, pic, start, end, background, items = [], submit = false }) {
-  return {
+export function submissionPayload({ name, category, pic, start, end, background, items = [], submit = false, program_id, indicator_id, indicator_ids }) {
+  const payload = {
     title: name, category, pic, start_date: start, end_date: end, background,
     items: items.map(it => ({
       account_code: it.code || '', name: it.name, spec: it.spec || '',
@@ -16,6 +17,10 @@ export function submissionPayload({ name, category, pic, start, end, background,
     })),
     submit,
   };
+  if (program_id !== undefined) payload.program_id = program_id;
+  if (indicator_id !== undefined) payload.indicator_id = indicator_id;
+  if (indicator_ids !== undefined) payload.indicator_ids = indicator_ids;
+  return payload;
 }
 
 export async function persistExistingDraft(api, id, form) {

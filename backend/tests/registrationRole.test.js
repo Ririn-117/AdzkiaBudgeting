@@ -19,11 +19,11 @@ for (const [role, category, id] of [
       }
       return [{insertId:42,affectedRows:1}];
     } };
-    await normalizedQuery(conn, REGISTER_USER_SQL, ['newuser','newuser@adzkia.ac.id','hash','Test',r.rank,r.employmentStatus,r.assignedRole,null,'pending',r.yayasanCategory]);
+    await normalizedQuery(conn, REGISTER_USER_SQL, ['newuser','newuser@adzkia.ac.id','hash','Test','198001012010011001','1987654321',r.rank,r.employmentStatus,r.assignedRole,null,'pending',r.yayasanCategory]);
     const write = calls.find(x=>x.sql.startsWith('INSERT INTO users'));
     assert.match(write.sql,/`yayasan_category_id`/);
     assert.doesNotMatch(write.sql,/`yayasan_category`|`role`/);
-    assert.deepEqual(write.args,['newuser','newuser@adzkia.ac.id','hash','Test',r.rank,r.employmentStatus,null,'pending',id]);
+    assert.deepEqual(write.args,['newuser','newuser@adzkia.ac.id','hash','Test','198001012010011001','1987654321',r.rank,r.employmentStatus,null,'pending',id]);
     assert.ok(calls.some(x=>x.sql.startsWith('INSERT INTO user_roles') && x.args[0]===42 && x.args[1]==='yayasan'));
     assert.deepEqual(reportScope({role:'yayasan',yayasan_category:category}).disbursementParams,[category]);
   });

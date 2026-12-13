@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Contact,
+  Hash,
   KeyRound,
   Loader2,
   Mail,
@@ -35,6 +36,8 @@ const REGISTER_ROLE_OPTIONS = LOGIN_ROLE_OPTIONS
 const INITIAL = {
   fullName: '',
   email: '',
+  nip: '',
+  nidn: '',
   unit: '',
   role: '',
   password: '',
@@ -165,6 +168,30 @@ export default function RegisterForm() {
           disabled={submitting}
           error={errors.email}
         />
+
+        <div className="form-grid">
+          <TextField
+            id="nip"
+            label="NIP (opsional)"
+            icon={Hash}
+            placeholder="Masukkan NIP"
+            autoComplete="off"
+            value={values.nip}
+            onChange={setField('nip')}
+            disabled={submitting}
+          />
+          <TextField
+            id="nidn"
+            label="NIDN (opsional)"
+            icon={Hash}
+            placeholder="Masukkan NIDN"
+            autoComplete="off"
+            value={values.nidn}
+            onChange={setField('nidn')}
+            disabled={submitting}
+          />
+        </div>
+        <p style={{ margin: '-0.5rem 0 0', fontSize: '0.8rem', color: 'var(--muted, #64748b)' }}>NIP dan NIDN sama-sama opsional — boleh diisi salah satu, keduanya, atau dikosongkan.</p>
 
         <div className={values.role === ROLES.UNIT_PRODI ? 'form-grid' : undefined}>
           <SelectField

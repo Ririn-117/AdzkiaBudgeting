@@ -1,7 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import {
-  INITIAL_PENDING,
-  INITIAL_LOGS,
   INITIAL_SUMMARY,
   CATEGORIES_3_PILAR,
   CHART_DATA,
@@ -203,6 +201,73 @@ export function YayasanProvider({ children }) {
     return true;
   };
 
+  // Minta Revisi — wajib catatan; unit dapat memperbaiki & mengirim ulang
+  const reviseRequest = async (id, note = '') => {
+    const item = pending.find((p) => p.id === id);
+    if (!item || !String(note).trim()) return false;
+
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'revisi',
+        note: note.trim(),
+      });
+    } catch {
+      return false;
+    }
+
+    setPending((prev) => prev.filter((p) => p.id !== id));
+    setLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        status: 'Perlu Revisi',
+        tone: 'amber',
+        time: 'Baru saja',
+        title: item.program,
+        ref: item.ref,
+        nominal: item.nilaiDiminta,
+        note: note.trim(),
+      },
+      ...prev,
+    ]);
+    setSummary((prev) => ({
+      ...prev,
+      menungguPersetujuan: Math.max(0, prev.menungguPersetujuan - 1),
+      totalNilaiMenunggu: Math.max(0, prev.totalNilaiMenunggu - item.nilaiDiminta),
+    }));
+    return true;
+  };
+
+  // Tunda/Klarifikasi — wajib catatan; status tetap menunggu_yayasan,
+  // item TIDAK keluar dari antrean karena Yayasan masih harus memutuskan.
+  const clarifyRequest = async (id, note = '') => {
+    const item = pending.find((p) => p.id === id);
+    if (!item || !String(note).trim()) return false;
+
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'klarifikasi',
+        note: note.trim(),
+      });
+    } catch {
+      return false;
+    }
+
+    setLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        status: 'Klarifikasi',
+        tone: 'amber',
+        time: 'Baru saja',
+        title: item.program,
+        ref: item.ref,
+        nominal: item.nilaiDiminta,
+        note: note.trim(),
+      },
+      ...prev,
+    ]);
+    return true;
+  };
+
   const markNotificationRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);
     setNotifs((prev) =>
@@ -243,6 +308,8 @@ export function YayasanProvider({ children }) {
     setSelectedItem,
     approveRequest,
     rejectRequest,
+    reviseRequest,
+    clarifyRequest,
     markNotificationRead,
     markAllNotificationsRead,
     removeNotification,

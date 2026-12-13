@@ -13,7 +13,7 @@ export const AKUN = {
   unit: 'unit', // Unit PGMI (pagu Rp 450.000.000)
   bkpu: 'bkpu',
   wr2: 'wr2',
-  yayasan: 'yayasan',
+  yayasan: 'yayasan.akademik',
   rektor: 'rektor',
   admin: 'admin',
 };
@@ -72,6 +72,18 @@ export function buatPdfUji(judul) {
  * @param {string} adminToken token Administrator
  */
 export async function siapkanDataUji(api, adminToken) {
+  // Alokasi pagu periode aktif dibatasi 100%; kosongkan ruang untuk unit uji
+  // dengan menurunkan sementara pagu unit BAPK sebesar Rp 30.000.000.
+  const unitsRes = await api('/api/master/units', { token: adminToken });
+  const donor = (unitsRes.data?.units || []).find((u) => u.code === 'unit-bapk') || (unitsRes.data?.units || [])[0];
+  if (donor) {
+    const donorPagu = Number(donor.pagu_allocated || 0);
+    const freeRes = await api(`/api/master/units/${donor.id}`, {
+      method: 'PUT', token: adminToken, catat: false,
+      body: { pagu_allocated: Math.max(0, donorPagu - 30_000_000) },
+    });
+    if (freeRes.status !== 200) throw new Error(`Gagal mengosongkan alokasi pagu: ${JSON.stringify(freeRes.data)}`);
+  }
   const unitIds = {};
   for (const [key, u] of Object.entries(UNIT_UJI)) {
     const res = await api('/api/master/units', {

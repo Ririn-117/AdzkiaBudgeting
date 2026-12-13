@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { ROLES } from '../config/constants.js';
 import { requireAuth } from '../middleware/auth.js';
+import { notificationScopeSql, notificationScopeParams } from '../utils/notificationScope.js';
+import { getCommittedPagu, getUnitPagu } from '../utils/pagu.js';
 
 const router = Router();
 
@@ -13,8 +15,8 @@ router.get('/', requireAuth, (req, res) => {
   const recentLogs = role === ROLES.UNIT_PRODI ? db.prepare('SELECT * FROM audit_logs WHERE user_id=? ORDER BY id DESC LIMIT 6').all(req.user.id) : role === ROLES.YAYASAN ? db.prepare('SELECT * FROM audit_logs WHERE user_id=? ORDER BY id DESC LIMIT 6').all(req.user.id) : db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 6').all();
   const unreadNotifs = db.prepare(`
     SELECT COUNT(*) AS cnt FROM notifications
-    WHERE is_read = 0 AND (user_id = ? OR role_target = ?)
-  `).get(req.user.id, role).cnt;
+    WHERE is_read = 0 AND ${notificationScopeSql}
+  `).get(...notificationScopeParams(req.user)).cnt;
 
   if (role === ROLES.UNIT_PRODI) {
     const unit = req.user.unit_id
@@ -23,12 +25,16 @@ router.get('/', requireAuth, (req, res) => {
     const periodAllocation = activePeriod && req.user.unit_id
       ? db.prepare('SELECT percentage, amount FROM period_unit_allocations WHERE period_id = ? AND unit_id = ?').get(activePeriod.id, req.user.unit_id)
       : null;
-    const pagu = periodAllocation ? Number(periodAllocation.amount || 0) : (unit?.pagu_allocated ?? 0);
+    const pagu = getUnitPagu(db, req.user.unit_id, activePeriod?.id) ?? unit?.pagu_allocated ?? 450000000;
     const allocationPercent = periodAllocation ? Number(periodAllocation.percentage || 0) : null;
 
-    const subs = db.prepare("SELECT status, total_amount FROM submissions WHERE funding_source = 'pagu' AND unit_id = ? AND (? IS NULL OR period_id = ?)").all(req.user.unit_id || -1, activePeriod?.id ?? null, activePeriod?.id ?? null).map(s=>({...s,total_amount:Number(s.total_amount||0)}));
+    const subs = db.prepare(`
+      SELECT status, total_amount FROM submissions
+      WHERE funding_source = 'pagu' AND (? IS NULL OR unit_id = ?)
+        AND (? IS NULL OR period_id = ?)
+    `).all(req.user.unit_id, req.user.unit_id, activePeriod?.id || null, activePeriod?.id || null);
     const sumStatus = (st) => subs.filter((s) => s.status === st);
-    const diajukan = subs.filter((s) => s.status !== 'draft').reduce((a, s) => a + s.total_amount, 0);
+    const diajukan = getCommittedPagu(db, { unitId: req.user.unit_id, periodId: activePeriod?.id || null });
     const disetujui = sumStatus('disetujui').reduce((a, s) => a + s.total_amount, 0);
     const dicairkan = db.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements

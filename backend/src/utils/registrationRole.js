@@ -23,6 +23,6 @@ export function resolveRegistrationRole(role) {
 }
 
 export const REGISTER_USER_SQL = `
-  INSERT INTO users (username, email, password_hash, name, \`rank\`, employment_status, role, unit_id, status, yayasan_category)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO users (username, email, password_hash, name, nidn, nip, \`rank\`, employment_status, role, unit_id, status, yayasan_category)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;

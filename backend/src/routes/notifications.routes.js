@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { notificationScopeSql as scopeSql, notificationScopeParams as scopeParams } from '../utils/notificationScope.js';
 
 const router = Router();
 
@@ -8,12 +9,12 @@ router.get('/', requireAuth, (req, res) => {
   const { category = '', unread = '' } = req.query;
   const rows = getDb().prepare(`
     SELECT * FROM notifications
-    WHERE (user_id = ? OR role_target = ?)
+    WHERE ${scopeSql}
       AND (? = '' OR category = ?)
       AND (? = '' OR is_read = ?)
     ORDER BY created_at DESC, id DESC
   `).all(
-    req.user.id, req.user.role,
+    ...scopeParams(req.user),
     category, category,
     unread, unread === 'true' ? 0 : unread === 'false' ? 1 : 0
   );
@@ -33,8 +34,8 @@ router.get('/', requireAuth, (req, res) => {
 router.put('/read-all', requireAuth, (req, res) => {
   getDb().prepare(`
     UPDATE notifications SET is_read = 1
-    WHERE user_id = ? OR role_target = ?
-  `).run(req.user.id, req.user.role);
+    WHERE ${scopeSql}
+  `).run(...scopeParams(req.user));
   res.json({ message: 'Semua notifikasi ditandai telah dibaca.' });
 });
 
@@ -42,8 +43,8 @@ router.put('/:id/read', requireAuth, (req, res) => {
   const { read = true } = req.body || {};
   const info = getDb().prepare(`
     UPDATE notifications SET is_read = ?
-    WHERE id = ? AND (user_id = ? OR role_target = ?)
-  `).run(read ? 1 : 0, req.params.id, req.user.id, req.user.role);
+    WHERE id = ? AND ${scopeSql}
+  `).run(read ? 1 : 0, req.params.id, ...scopeParams(req.user));
   if (!info.changes) return res.status(404).json({ message: 'Notifikasi tidak ditemukan.' });
   res.json({ message: 'Status notifikasi diperbarui.' });
 });
@@ -51,8 +52,8 @@ router.put('/:id/read', requireAuth, (req, res) => {
 router.delete('/:id', requireAuth, (req, res) => {
   const info = getDb().prepare(`
     DELETE FROM notifications
-    WHERE id = ? AND (user_id = ? OR role_target = ?)
-  `).run(req.params.id, req.user.id, req.user.role);
+    WHERE id = ? AND ${scopeSql}
+  `).run(req.params.id, ...scopeParams(req.user));
   if (!info.changes) return res.status(404).json({ message: 'Notifikasi tidak ditemukan.' });
   res.json({ message: 'Notifikasi dihapus.' });
 });

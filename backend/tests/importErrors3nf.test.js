@@ -6,8 +6,8 @@ import {inspectImportErrors,upgradeImportErrors} from '../src/database/upgradeIm
 const schema=fs.readFileSync(new URL('../src/database/schema3nf.sql',import.meta.url),'utf8');
 const fake=handler=>({calls:[],async query(sql,p=[]){this.calls.push({sql,p});return [handler(sql,p)??(/^\s*SELECT/i.test(sql)?[]:{insertId:42,affectedRows:1})];}});
 const batch={version:'pengajuan-v2',periodId:2,globalErrors:['global problem'],groups:[{key:'P1',row:2,title:'T',category:'Akademik',errors:['group problem'],items:[{row:3,name:'I',qty:1,price:10,errors:['item problem','second']}]}]};
-test('32 tables, 15 views, identical SQL copies and exclusive error parent',()=>{
- assert.equal([...schema.matchAll(/CREATE TABLE IF NOT EXISTS /g)].length,32);
+test('39 tables, 15 views, identical SQL copies and exclusive error parent',()=>{
+ assert.equal([...schema.matchAll(/CREATE TABLE IF NOT EXISTS /g)].length,39);
  assert.equal([...schema.matchAll(/CREATE OR REPLACE VIEW /g)].length,15);
  for(const f of ['../database/adzkia_ebudgeting_3nf.sql','../../database/adzkia_ebudgeting_3nf.sql'])assert.equal(fs.readFileSync(new URL(f,import.meta.url),'utf8'),schema);
  const ddl=schema.split('\n').find(s=>s.startsWith('CREATE TABLE IF NOT EXISTS import_errors '));

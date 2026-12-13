@@ -12,10 +12,10 @@ export async function selectRoleRequest(role) {
   return { token: data.token, user: data.user };
 }
 
-export async function registerRequest({ fullName, email, unit, role, password }) {
+export async function registerRequest({ fullName, email, unit, role, password, nip, nidn }) {
   return api.post(
     '/auth/register',
-    { fullName: fullName.trim(), email: email.trim(), unit, role, password },
+    { fullName: fullName.trim(), email: email.trim(), unit, role, password, nip: (nip || '').trim(), nidn: (nidn || '').trim() },
     { auth: false }
   );
 }

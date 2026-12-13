@@ -170,18 +170,6 @@ export default function Wr2Dashboard() {
           </ul>
         </section>
 
-        <section className="card">
-          <div className="bk-sec-head tight"><h2>Log Disposisi WR2</h2><span className="u-hint"><i className="bk-live-dot" /> Real-time</span></div>
-          <ul className="u-timeline">
-            {logs.slice(0, 3).map((l) => (
-              <li key={l.id} className={l.tone === 'maroon' ? 'tl-maroon' : ''}>
-                <i />
-                <div><div className="u-tl-head"><strong>{l.title}</strong><time>{l.time}</time></div><p>{l.text}</p></div>
-              </li>
-            ))}
-          </ul>
-          <Link to={`${BASE}/riwayat`} className="u-btn u-btn-soft u-btn-block">Buka Seluruh Riwayat Disposisi</Link>
-        </section>
       </div>
 
       <Modal open={ambang} title="Ambang Otorisasi" onClose={() => setAmbang(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setAmbang(false)}>Tutup</button>}>

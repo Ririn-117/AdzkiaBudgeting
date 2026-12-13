@@ -125,7 +125,7 @@ router.post('/select-role', requireAuth, (req, res) => {
 });
 
 router.post('/register', (req, res) => {
-  const { fullName, email, unit, role, password } = req.body || {};
+  const { fullName, email, unit, role, password, nip, nidn } = req.body || {};
   if (!fullName || !email || !password) {
     return res.status(400).json({ message: 'Nama lengkap, email, dan kata sandi wajib diisi.' });
   }
@@ -168,13 +168,22 @@ router.post('/register', (req, res) => {
     username = `${baseUsername}${i}`;
   }
 
+  const cleanNip = String(nip || '').trim() || null;
+  const cleanNidn = String(nidn || '').trim() || null;
+  if (cleanNip && db.prepare('SELECT id FROM users WHERE nip = ?').get(cleanNip)) {
+    return res.status(409).json({ message: 'NIP tersebut sudah digunakan oleh akun lain.' });
+  }
+  if (cleanNidn && db.prepare('SELECT id FROM users WHERE nidn = ?').get(cleanNidn)) {
+    return res.status(409).json({ message: 'NIDN tersebut sudah digunakan oleh akun lain.' });
+  }
+
   const hash = bcrypt.hashSync(String(password), 10);
 
   const autoActive = assignedRole === ROLES.UNIT_PRODI;
   const status = autoActive ? 'aktif' : 'pending';
 
   const info = db.prepare(REGISTER_USER_SQL).run(
-    username, cleanEmail, hash, String(fullName).trim(), rank, employmentStatus,
+    username, cleanEmail, hash, String(fullName).trim(), cleanNidn, cleanNip, rank, employmentStatus,
     assignedRole, unitId, status, yayasanCategory
   );
 

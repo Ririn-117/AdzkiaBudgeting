@@ -111,6 +111,7 @@ export default function PengajuanDetail() {
       ]}
       timeline={timelineList}
     >
+      <section className="card"><h2 className="u-h2">Indikator Renstra</h2>{s.indicators?.length ? <ul>{s.indicators.map(i=><li key={i.id}>{i.code} — {i.name}</li>)}</ul> : <p className="u-hint">Belum ada indikator yang dipilih.</p>}</section>
       <section className="card">
         <h2 className="u-h2">Ringkasan Rincian Anggaran (RAB)</h2>
         <div className="u-scroll">

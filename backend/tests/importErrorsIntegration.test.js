@@ -29,7 +29,7 @@ test('real SQL: upgrade old import error data, preserve projection and reject in
   const before=await read(c,'SELECT * FROM import_errors ORDER BY id');
   assert.deepEqual(await upgradeImportErrors(c),{already:false,rows:4});
   assert.deepEqual(await read(c,'SELECT * FROM v_import_errors ORDER BY id'),before);
-  assert.equal((await read(c,"SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'"))[0].n,32);
+  assert.equal((await read(c,"SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'"))[0].n,39);
   assert.equal((await read(c,"SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='VIEW'"))[0].n,15);
   assert.deepEqual(await upgradeImportErrors(c),{already:true,rows:4});
   await assert.rejects(()=>c.query("INSERT INTO import_errors(severity,message) VALUES ('error','no parent')"));

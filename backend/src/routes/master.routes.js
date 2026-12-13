@@ -2,7 +2,7 @@ import { CATEGORIES } from '../utils/financeRules.js';
 import { Router } from 'express';
 import { getDb, runTransaction } from '../database/db.js';
 import { ROLES } from '../config/constants.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
 import { logAudit } from '../utils/audit.js';
 
 const router = Router();
@@ -29,7 +29,7 @@ function attachPeriodDetails(db, periods) {
   }
 
   return periods.map((p) => ({
-    ...p,
+    ...p, lpj_deadline: p.end_date, disbursement_start_date: '', disbursement_end_date: '',
     mandatory_expenses: mandatoryByPeriod.get(p.id) || [],
     unit_allocations: unitByPeriod.get(p.id) || [],
   }));
@@ -77,6 +77,11 @@ function computePeriodAllocation(rawTotalPagu, rawMandatory = [], rawUnitAllocat
     return { error: `Total persentase distribusi unit (${unitTotalPercent}%) tidak boleh melebihi 100% dari sisa anggaran.` };
   }
 
+  const warnings = [];
+  if (unitList.length > 0 && unitTotalPercent < 99.999) {
+    warnings.push(`Total distribusi unit baru ${unitTotalPercent}% dari sisa anggaran — belum mencapai 100%.`);
+  }
+
   return {
     totalPagu,
     mandatoryList,
@@ -85,14 +90,18 @@ function computePeriodAllocation(rawTotalPagu, rawMandatory = [], rawUnitAllocat
     distributableAmount,
     unitList,
     unitTotalPercent,
+    warnings,
   };
 }
 
-router.get('/units', (req, res) => {
+// Publik untuk dropdown registrasi, tetapi data sensitif (pagu, rekening) hanya untuk Administrator.
+const UNIT_PUBLIC_COLS = 'id, code, name, parent_faculty, type, head_name, status, created_at';
+router.get('/units', optionalAuth, (req, res) => {
   const { q = '', type = '', status = '' } = req.query;
   const db = getDb();
+  const cols = req.user?.role === ROLES.ADMINISTRATOR ? '*' : UNIT_PUBLIC_COLS;
   const rows = db.prepare(`
-    SELECT * FROM units
+    SELECT ${cols} FROM units
     WHERE (? = '' OR LOWER(name || ' ' || code || ' ' || head_name) LIKE ?)
       AND (? = '' OR type = ?)
       AND (? = '' OR status = ?)
@@ -136,8 +145,31 @@ router.put('/units/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, re
 });
 
 router.delete('/units/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res) => {
-  const info = getDb().prepare('DELETE FROM units WHERE id = ?').run(req.params.id);
-  if (!info.changes) return res.status(404).json({ message: 'Satuan kerja tidak ditemukan.' });
+  const db = getDb();
+  const existing = db.prepare('SELECT id, name, code FROM units WHERE id = ?').get(req.params.id);
+  if (!existing) return res.status(404).json({ message: 'Satuan kerja tidak ditemukan.' });
+
+  const checks = [
+    ['pengajuan anggaran', 'SELECT COUNT(*) AS n FROM submissions WHERE unit_id = ?'],
+    ['pencairan dana', 'SELECT COUNT(*) AS n FROM disbursements WHERE unit_id = ?'],
+    ['laporan pertanggungjawaban', 'SELECT COUNT(*) AS n FROM lpjs WHERE unit_id = ?'],
+    ['akun pengguna', 'SELECT COUNT(*) AS n FROM users WHERE unit_id = ?'],
+    ['alokasi periode anggaran', 'SELECT COUNT(*) AS n FROM period_unit_allocations WHERE unit_id = ?'],
+    ['riwayat impor', 'SELECT COUNT(*) AS n FROM excel_imports WHERE unit_id = ?'],
+  ];
+  const blocking = [];
+  for (const [label, sql] of checks) {
+    const n = Number(db.prepare(sql).get(existing.id).n || 0);
+    if (n > 0) blocking.push(`${n} ${label}`);
+  }
+  if (blocking.length) {
+    return res.status(409).json({
+      message: `Satuan kerja "${existing.name}" tidak dapat dihapus karena masih memiliki transaksi: ${blocking.join(', ')}. Nonaktifkan status unit atau hapus data terkait terlebih dahulu.`,
+    });
+  }
+
+  db.prepare('DELETE FROM units WHERE id = ?').run(existing.id);
+  logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Unit/Prodi', action: 'delete', title: `Hapus satuan kerja ${existing.name}`, ipAddress: req.ip });
   res.json({ message: 'Satuan kerja dihapus.' });
 });
 
@@ -163,18 +195,18 @@ router.post('/periods', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res
     start_date,
     end_date,
     rkat_deadline,
-    lpj_deadline,
     total_pagu,
     submission_start_date,
     submission_end_date,
-    disbursement_start_date,
-    disbursement_end_date,
     mandatory_expenses,
     unit_allocations,
   } = req.body || {};
 
   if (!code || !academic_year || !semester || !start_date || !end_date) {
     return res.status(400).json({ message: 'Data periode anggaran belum lengkap.' });
+  }
+  if (total_pagu !== undefined && total_pagu !== null && total_pagu !== '' && !(Number(total_pagu) > 0)) {
+    return res.status(400).json({ message: 'Total pagu periode tidak boleh 0 atau negatif.' });
   }
 
   const db = getDb();
@@ -191,8 +223,8 @@ router.post('/periods', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res
   const normalizedStatus = String(status || 'aktif').toLowerCase();
   const subStart = submission_start_date || start_date;
   const subEnd = submission_end_date || rkat_deadline || end_date;
-  const disbStart = disbursement_start_date || start_date;
-  const disbEnd = disbursement_end_date || lpj_deadline || end_date;
+  const disbStart = '';
+  const disbEnd = '';
 
   let periodId = null;
   runTransaction((tx) => {
@@ -218,7 +250,7 @@ router.post('/periods', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res
       start_date,
       end_date,
       rkat_deadline || subEnd,
-      lpj_deadline || disbEnd,
+      end_date,
       calc.totalPagu,
       subStart,
       subEnd,
@@ -258,7 +290,7 @@ router.post('/periods', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res
   });
 
   const saved = db.prepare('SELECT * FROM budget_periods WHERE id = ?').get(periodId);
-  res.status(201).json({ period: attachPeriodDetails(db, [saved])[0] });
+  res.status(201).json({ period: attachPeriodDetails(db, [saved])[0], warnings: calc.warnings || [] });
 });
 
 router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, res) => {
@@ -274,12 +306,9 @@ router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, 
     start_date,
     end_date,
     rkat_deadline,
-    lpj_deadline,
     total_pagu,
     submission_start_date,
     submission_end_date,
-    disbursement_start_date,
-    disbursement_end_date,
     mandatory_expenses,
     unit_allocations,
   } = req.body || {};
@@ -337,11 +366,11 @@ router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, 
       start_date ?? null,
       end_date ?? null,
       rkat_deadline ?? null,
-      lpj_deadline ?? null,
+      end_date ?? existing.end_date,
       submission_start_date ?? null,
       submission_end_date ?? null,
-      disbursement_start_date ?? null,
-      disbursement_end_date ?? null,
+      '',
+      '',
       calc ? calc.totalPagu : null,
       calc ? calc.mandatoryTotalPercent : null,
       calc ? calc.mandatoryTotalAmount : null,
@@ -382,7 +411,7 @@ router.put('/periods/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR), (req, 
   });
 
   const updated = db.prepare('SELECT * FROM budget_periods WHERE id = ?').get(existing.id);
-  res.json({ period: attachPeriodDetails(db, [updated])[0] });
+  res.json({ period: attachPeriodDetails(db, [updated])[0], warnings: calc?.warnings || [] });
 });
 
 router.get('/categories', requireAuth, (req, res) => {
@@ -421,6 +450,13 @@ router.put('/categories/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLE
   res.json({ category: db.prepare('SELECT * FROM budget_categories WHERE id = ?').get(req.params.id) });
 });
 
+router.delete('/categories/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const info = getDb().prepare('DELETE FROM budget_categories WHERE id = ?').run(req.params.id);
+  if (!info.changes) return res.status(404).json({ message: 'Kategori tidak ditemukan.' });
+  res.json({ message: 'Kategori dihapus.' });
+});
+
+// SBM Tariffs
 router.get('/sbm', requireAuth, (_req, res) => {
   const rows = getDb().prepare('SELECT * FROM sbm_tariffs ORDER BY id ASC').all();
   res.json({ tariffs: rows });
@@ -437,6 +473,158 @@ router.post('/sbm', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (
     VALUES (?, ?, ?, ?, ?)
   `).run(component, unit, Number(max_rate), spend_category || 'Lain-lain', year || '2024');
   res.status(201).json({ tariff: db.prepare('SELECT * FROM sbm_tariffs WHERE id = ?').get(info.lastInsertRowid) });
+});
+
+router.put('/sbm/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const { component, unit, max_rate, spend_category, year } = req.body || {};
+  if (max_rate !== undefined && !(Number(max_rate) > 0)) {
+    return res.status(400).json({ message: 'Batas tarif harus lebih dari 0.' });
+  }
+  const info = getDb().prepare(`
+    UPDATE sbm_tariffs
+    SET component = COALESCE(?, component), unit = COALESCE(?, unit),
+        max_rate = COALESCE(?, max_rate), spend_category = COALESCE(?, spend_category),
+        year = COALESCE(?, year)
+    WHERE id = ?
+  `).run(component ?? null, unit ?? null, max_rate ?? null, spend_category ?? null, year ?? null, req.params.id);
+  if (!info.changes) return res.status(404).json({ message: 'Tarif SBB tidak ditemukan.' });
+  res.json({ tariff: getDb().prepare('SELECT * FROM sbm_tariffs WHERE id = ?').get(req.params.id) });
+});
+
+router.delete('/sbm/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const info = getDb().prepare('DELETE FROM sbm_tariffs WHERE id = ?').run(req.params.id);
+  if (!info.changes) return res.status(404).json({ message: 'Tarif SBB tidak ditemukan.' });
+  res.json({ message: 'Tarif SBB dihapus.' });
+});
+
+// Master Tujuan / Strategi / Program / Sasaran / Indikator
+const STRATEGIC_LEVELS = {
+  goals: { table: 'master_goals', label: 'Tujuan', parent: null },
+  strategies: { table: 'master_strategies', label: 'Strategi', parent: 'goal_id' },
+  programs: { table: 'master_programs', label: 'Program', parent: 'strategy_id' },
+  targets: { table: 'master_targets', label: 'Sasaran', parent: 'program_id' },
+  indicators: { table: 'master_indicators', label: 'Indikator', parent: 'target_id' },
+};
+const PARENT_TABLE = {
+  goal_id: 'master_goals',
+  strategy_id: 'master_strategies',
+  program_id: 'master_programs',
+  target_id: 'master_targets',
+};
+
+router.get('/strategic', requireAuth, (_req, res) => {
+  const db = getDb();
+  const out = {};
+  for (const [key, lv] of Object.entries(STRATEGIC_LEVELS)) {
+    out[key] = db.prepare(`SELECT * FROM ${lv.table} ORDER BY code ASC, id ASC`).all();
+  }
+  res.json(out);
+});
+
+function strategicGuard(req, res, levelKey) {
+  const lv = STRATEGIC_LEVELS[levelKey];
+  if (!lv) { res.status(404).json({ message: 'Level master tidak dikenal.' }); return null; }
+  return lv;
+}
+
+router.post('/strategic/:level', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const lv = strategicGuard(req, res, req.params.level);
+  if (!lv) return;
+  const { code, name, parent_id, description, unit, target_value, status } = req.body || {};
+  if (!code || !String(name || '').trim()) return res.status(400).json({ message: `Kode dan nama ${lv.label} wajib diisi.` });
+  const db = getDb();
+
+  let parentCol = null;
+  let parentId = null;
+  if (lv.parent) {
+    const body = req.body || {};
+    const pid = Number(body[lv.parent.replace('_id', '') + '_id'] ?? body.parent_id ?? 0);
+    parentId = pid;
+    const pTable = PARENT_TABLE[lv.parent];
+    const pRow = db.prepare(`SELECT id FROM ${pTable} WHERE id = ?`).get(parentId);
+    if (!pRow) return res.status(400).json({ message: `Induk ${lv.label} tidak valid.` });
+    parentCol = lv.parent;
+  }
+
+  const extraCols = level => {
+    if (level === 'indicators') return ', unit, target_value';
+    return '';
+  };
+  const extraVals = level => {
+    if (level === 'indicators') return `, ?, ?`;
+    return '';
+  };
+  const extraArgs = () => (req.params.level === 'indicators' ? [unit || '', target_value ?? null] : []);
+
+  try {
+    const info = db.prepare(`
+      INSERT INTO ${lv.table} (${parentCol ? parentCol + ', ' : ''}code, name, description, status${extraCols(req.params.level)})
+      VALUES (${parentCol ? '?, ' : ''}?, ?, ?, ?${extraVals(req.params.level)})
+    `).run(...(parentCol ? [parentId] : []), code, String(name).trim(), description || '', status || 'aktif', ...extraArgs());
+    logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Master Strategis', action: 'create', title: `Tambah ${lv.label} ${code}`, ipAddress: req.ip });
+    res.status(201).json({ item: db.prepare(`SELECT * FROM ${lv.table} WHERE id = ?`).get(info.lastInsertRowid) });
+  } catch (e) {
+    if (String(e?.message || '').includes('Duplicate')) return res.status(409).json({ message: `Kode ${lv.label} sudah dipakai pada induk yang sama.` });
+    throw e;
+  }
+});
+
+router.put('/strategic/:level/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const lv = strategicGuard(req, res, req.params.level);
+  if (!lv) return;
+  const db = getDb();
+  const existing = db.prepare(`SELECT * FROM ${lv.table} WHERE id = ?`).get(req.params.id);
+  if (!existing) return res.status(404).json({ message: `${lv.label} tidak ditemukan.` });
+  const { code, name, description, unit, target_value, status } = req.body || {};
+  db.prepare(`
+    UPDATE ${lv.table}
+    SET code = COALESCE(?, code), name = COALESCE(?, name), description = COALESCE(?, description),
+        status = COALESCE(?, status)
+        ${req.params.level === 'indicators' ? ', unit = COALESCE(?, unit), target_value = ?' : ''}
+    WHERE id = ?
+  `).run(code ?? null, name ?? null, description ?? null, status ?? null,
+    ...(req.params.level === 'indicators' ? [unit ?? null, target_value === undefined ? existing.target_value : target_value] : []), existing.id);
+  res.json({ item: db.prepare(`SELECT * FROM ${lv.table} WHERE id = ?`).get(existing.id) });
+});
+
+router.delete('/strategic/:level/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BKPU), (req, res) => {
+  const lv = strategicGuard(req, res, req.params.level);
+  if (!lv) return;
+  const db = getDb();
+  const existing = db.prepare(`SELECT * FROM ${lv.table} WHERE id = ?`).get(req.params.id);
+  if (!existing) return res.status(404).json({ message: `${lv.label} tidak ditemukan.` });
+  const usedBySub = (programIds, indicatorIds) => {
+    let n = 0;
+    if (programIds.length) n += db.prepare(`SELECT COUNT(*) AS n FROM submissions WHERE program_id IN (${programIds.map(() => '?').join(',')})`).get(...programIds).n;
+    if (indicatorIds.length) n += db.prepare(`SELECT COUNT(*) AS n FROM submission_indicators WHERE indicator_id IN (${indicatorIds.map(() => '?').join(',')})`).get(...indicatorIds).n;
+    return n;
+  };
+  let programIds = [];
+  let indicatorIds = [];
+  if (req.params.level === 'programs') {
+    programIds = [existing.id];
+    indicatorIds = db.prepare('SELECT i.id FROM master_indicators i JOIN master_targets t ON t.id=i.target_id WHERE t.program_id=?').all(existing.id).map(r=>r.id);
+  }
+  else if (req.params.level === 'indicators') indicatorIds = [existing.id];
+  else if (req.params.level === 'targets') {
+    indicatorIds = db.prepare('SELECT id FROM master_indicators WHERE target_id = ?').all(existing.id).map((r) => r.id);
+  } else if (req.params.level === 'strategies') {
+    const pids = db.prepare('SELECT id FROM master_programs WHERE strategy_id = ?').all(existing.id).map((r) => r.id);
+    programIds = pids;
+    if (pids.length) indicatorIds = db.prepare(`SELECT id FROM master_indicators WHERE target_id IN (SELECT id FROM master_targets WHERE program_id IN (${pids.map(() => '?').join(',')}))`).all(...pids).map((r) => r.id);
+  } else if (req.params.level === 'goals') {
+    const sids = db.prepare('SELECT id FROM master_strategies WHERE goal_id = ?').all(existing.id).map((r) => r.id);
+    if (sids.length) {
+      const pids = db.prepare(`SELECT id FROM master_programs WHERE strategy_id IN (${sids.map(() => '?').join(',')})`).all(...sids).map((r) => r.id);
+      programIds = pids;
+      if (pids.length) indicatorIds = db.prepare(`SELECT id FROM master_indicators WHERE target_id IN (SELECT id FROM master_targets WHERE program_id IN (${pids.map(() => '?').join(',')}))`).all(...pids).map((r) => r.id);
+    }
+  }
+  const used = usedBySub(programIds, indicatorIds);
+  if (used > 0) return res.status(409).json({ message: `${lv.label} masih digunakan oleh ${used} pengajuan (lewat program/indikator turunannya) dan tidak dapat dihapus.` });
+  const info = db.prepare(`DELETE FROM ${lv.table} WHERE id = ?`).run(existing.id);
+  logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Master Strategis', action: 'delete', title: `Hapus ${lv.label} ${existing.code}`, ipAddress: req.ip });
+  res.json({ message: `${lv.label} dihapus.` });
 });
 
 export default router;

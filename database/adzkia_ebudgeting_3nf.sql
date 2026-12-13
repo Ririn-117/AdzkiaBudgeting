@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(191) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   name VARCHAR(255) NOT NULL,
-  nidn VARCHAR(100) NOT NULL DEFAULT '',
+  nidn VARCHAR(100) DEFAULT NULL,
+  nip VARCHAR(100) DEFAULT NULL,
   `rank` VARCHAR(150) NOT NULL DEFAULT '',
   employment_status VARCHAR(150) NOT NULL DEFAULT '',
   phone VARCHAR(64) NOT NULL DEFAULT '',
@@ -32,6 +33,8 @@ CREATE TABLE IF NOT EXISTS users (
   signature_url VARCHAR(500) DEFAULT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_users_nidn (nidn),
+  UNIQUE KEY uq_users_nip (nip),
   CONSTRAINT fk_users_unit FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE SET NULL,
   yayasan_category_id INT NULL,
   FOREIGN KEY(yayasan_category_id) REFERENCES activity_categories(id)
@@ -121,6 +124,65 @@ CREATE TABLE IF NOT EXISTS sbm_tariffs (
   spend_category VARCHAR(100) NOT NULL,
   year VARCHAR(16) NOT NULL DEFAULT '2024'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS master_goals (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(32) NOT NULL UNIQUE,
+  name VARCHAR(500) NOT NULL,
+  description TEXT,
+  status VARCHAR(32) NOT NULL DEFAULT 'aktif',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS master_strategies (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  goal_id INT NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(500) NOT NULL,
+  description TEXT,
+  status VARCHAR(32) NOT NULL DEFAULT 'aktif',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_ms_goal FOREIGN KEY (goal_id) REFERENCES master_goals(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_ms_goal_code (goal_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS master_programs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  strategy_id INT NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(500) NOT NULL,
+  description TEXT,
+  status VARCHAR(32) NOT NULL DEFAULT 'aktif',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_mp_strategy FOREIGN KEY (strategy_id) REFERENCES master_strategies(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_mp_strat_code (strategy_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS master_targets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  program_id INT NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(500) NOT NULL,
+  description TEXT,
+  status VARCHAR(32) NOT NULL DEFAULT 'aktif',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_mt_program FOREIGN KEY (program_id) REFERENCES master_programs(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_mt_prog_code (program_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS master_indicators (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  target_id INT NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(500) NOT NULL,
+  unit VARCHAR(100) NOT NULL DEFAULT '',
+  target_value DOUBLE DEFAULT NULL,
+  description TEXT,
+  status VARCHAR(32) NOT NULL DEFAULT 'aktif',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_mi_target FOREIGN KEY (target_id) REFERENCES master_targets(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_mi_tgt_code (target_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS submissions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   code VARCHAR(64) NOT NULL UNIQUE,
@@ -143,8 +205,23 @@ CREATE TABLE IF NOT EXISTS submissions (
   CONSTRAINT fk_sub_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
   category_id INT NOT NULL,
   funding_source VARCHAR(32) NOT NULL DEFAULT 'pagu',
+  program_id INT DEFAULT NULL,
+  indicator_id INT DEFAULT NULL,
   FOREIGN KEY(category_id) REFERENCES activity_categories(id),
+  FOREIGN KEY(program_id) REFERENCES master_programs(id) ON DELETE SET NULL,
+  FOREIGN KEY(indicator_id) REFERENCES master_indicators(id) ON DELETE SET NULL,
   FOREIGN KEY(workflow_stage) REFERENCES workflow_stages(code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS submission_indicators (
+  submission_id INT NOT NULL,
+  indicator_id INT NOT NULL,
+  PRIMARY KEY (submission_id, indicator_id),
+  FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE,
+  FOREIGN KEY (indicator_id) REFERENCES master_indicators(id) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS renstra_import_versions (
+  version VARCHAR(100) PRIMARY KEY,
+  imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS submission_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -202,6 +279,9 @@ CREATE TABLE IF NOT EXISTS disbursements (
   CONSTRAINT fk_disb_sub FOREIGN KEY (submission_id) REFERENCES submissions(id) ON DELETE CASCADE,
   CONSTRAINT fk_disb_user FOREIGN KEY (requested_by) REFERENCES users(id) ON DELETE SET NULL,
   yayasan_category_id INT NULL,
+  klarifikasi_note TEXT,
+  klarifikasi_by INT DEFAULT NULL,
+  klarifikasi_at DATETIME DEFAULT NULL,
   FOREIGN KEY(yayasan_category_id) REFERENCES activity_categories(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS lpjs (
@@ -253,6 +333,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT DEFAULT NULL,
   role_target VARCHAR(64) DEFAULT NULL,
+  unit_id INT DEFAULT NULL,
   category VARCHAR(64) NOT NULL DEFAULT 'info',
   tag VARCHAR(100) NOT NULL DEFAULT 'INFO',
   tag_tone VARCHAR(32) NOT NULL DEFAULT 'sky',
@@ -266,7 +347,8 @@ CREATE TABLE IF NOT EXISTS notifications (
   is_read TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_notif_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  FOREIGN KEY(role_target) REFERENCES roles(code)
+  FOREIGN KEY(role_target) REFERENCES roles(code),
+  FOREIGN KEY(unit_id) REFERENCES units(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS audit_logs (
   id INT AUTO_INCREMENT PRIMARY KEY,

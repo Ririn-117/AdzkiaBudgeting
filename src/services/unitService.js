@@ -49,6 +49,10 @@ export function mapSubmissionRow(s) {
     start_date: s.start_date || '',
     end_date: s.end_date || '',
     background: s.background || '',
+    program_id: s.program_id ?? null,
+    indicator_id: s.indicator_id ?? null,
+    disbursement_window: s.disbursement_window,
+    disbursement_windows: s.disbursement_windows,
     unit_name: s.unit_name || '',
   };
 }
@@ -156,7 +160,7 @@ export async function fetchSubmissions(params = {}) {
 export async function fetchSubmissionDetail(idOrCode) {
   const data = await api.get(`/submissions/${encodeURIComponent(idOrCode)}`);
   return {
-    submission: mapSubmissionRow(data.submission),
+    submission: {...mapSubmissionRow(data.submission), indicators: data.indicators || []},
     items: (data.items || []).map((it) => ({
       id: it.id,
       code: it.account_code,
@@ -181,6 +185,11 @@ export async function fetchSubmissionDetail(idOrCode) {
 
 export async function updateSubmission(id, payload) {
   return api.put(`/submissions/${encodeURIComponent(id)}`, payload);
+}
+
+export async function submitSubmission(idOrCode) {
+  const data = await api.post(`/submissions/${encodeURIComponent(idOrCode)}/submit`, {});
+  return mapSubmissionRow(data.submission);
 }
 
 export async function saveExistingSubmission(id, form) {

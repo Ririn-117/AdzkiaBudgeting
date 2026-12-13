@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   CircleDollarSign,
   GraduationCap,
-  History,
   PiggyBank,
   Send,
   ShieldCheck,
@@ -22,7 +21,6 @@ import RevealAmount from '../../components/ui/RevealAmount';
 import { PIPELINE } from '../../data/unitDummy';
 import { unitIdentity } from '../../utils/unitIdentity';
 import { api } from '../../services/api';
-import { formatDateTimeLabel } from '../../services/unitService';
 import './unit.css';
 
 function StatCard({ tone, label, icon: Icon, value, footIcon: FootIcon, foot, children }) {
@@ -51,7 +49,6 @@ export default function UnitDashboard() {
   const [activePeriod, setActivePeriod] = useState(null);
   const [pipeline, setPipeline] = useState(PIPELINE.map((p) => ({ ...p, amount: 0, countLabel: '0 Pengajuan' })));
   const [totalUsulan, setTotalUsulan] = useState(0);
-  const [activities, setActivities] = useState([]);
   const [dashError, setDashError] = useState('');
 
   const loadDashboard = () => {
@@ -79,9 +76,6 @@ export default function UnitDashboard() {
           setTotalUsulan(
             data.totalUsulan ?? data.pipeline.reduce((acc, p) => acc + Number(p.count || 0), 0)
           );
-        }
-        if (Array.isArray(data.activities)) {
-          setActivities(data.activities);
         }
         setDashError('');
       })
@@ -122,9 +116,7 @@ export default function UnitDashboard() {
           {activePeriod?.submission_start_date && activePeriod?.submission_end_date
             ? `Periode Pengajuan: ${activePeriod.submission_start_date} s/d ${activePeriod.submission_end_date}`
             : `Tenggat Pengajuan: ${activePeriod?.rkat_deadline || 'Belum ditetapkan'}`}
-          {activePeriod?.disbursement_start_date && activePeriod?.disbursement_end_date
-            ? ` • Periode Pencairan: ${activePeriod.disbursement_start_date} s/d ${activePeriod.disbursement_end_date}`
-            : ''}
+          {' • Termin 1/Tunggal: mulai H-15 sampai H-1 sebelum tanggal mulai kegiatan (hari kalender) • Termin 2: maksimal 1 bulan setelah selesai atau akhir periode • Substitusi: selama periode aktif'}
         </p>
         <p className="hero-sub">
           Kelola usulan unit kerja, pantau realisasi belanja, dan lengkapi laporan LPJ tepat waktu.
@@ -179,32 +171,8 @@ export default function UnitDashboard() {
         </div>
       </section>
 
-      <section className="card"><div className="section-head"><h2 className="warn-title"><BellRing size={20}/> Tenggat & notifikasi</h2></div><p>Batas pengajuan: {activePeriod?.submission_end_date || activePeriod?.rkat_deadline || 'Belum ditetapkan'}</p><p>Batas LPJ: {activePeriod?.lpj_deadline || 'Belum ditetapkan'}</p><Link to="/dashboard/unit/notifikasi" className="u-link">Lihat notifikasi terbaru</Link></section>
+      <section className="card"><div className="section-head"><h2 className="warn-title"><BellRing size={20}/> Tenggat & notifikasi</h2></div><p>Batas pengajuan: {activePeriod?.submission_end_date || activePeriod?.rkat_deadline || 'Belum ditetapkan'}</p><p>Batas LPJ: {activePeriod?.end_date || 'Belum ditetapkan'}</p><Link to="/dashboard/unit/notifikasi" className="u-link">Lihat notifikasi terbaru</Link></section>
 
-      <section className="card">
-        <div className="section-head">
-          <h2><History size={20} /> Log Aktivitas Keuangan</h2>
-          <span className="muted strong">Terbaru</span>
-        </div>
-        {activities.length === 0 ? (
-          <p className="muted">Belum ada aktivitas tercatat dari server.</p>
-        ) : (
-          <ul className="timeline">
-            {activities.map((a) => (
-              <li key={a.id} className={`tl-${a.tone || 'sky'}`}>
-                <span className="tl-dot" />
-                <div className="tl-body">
-                  <div className="tl-head">
-                    <strong>{a.title}</strong>
-                    <time>{formatDateTimeLabel(a.created_at)}</time>
-                  </div>
-                  <p>{a.detail || a.module}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

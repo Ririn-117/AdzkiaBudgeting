@@ -10,7 +10,7 @@ const safe=s=>/^[A-Za-z0-9_]+$/.test(s);
 if(!safe(sourceName)||!safe(targetName)||sourceName.toLowerCase()===targetName.toLowerCase())throw new Error('DB_NAME dan LEGACY_DB_NAME harus berbeda dan hanya huruf, angka, underscore.');
 const cfg={host:env.dbHost,port:env.dbPort,user:env.dbUser,password:env.dbPassword,dateStrings:true,decimalNumbers:true};
 const quote=s=>'`'+s.replaceAll('`','``')+'`';
-const tables=['units','users','user_roles','user_sessions','role_permissions','budget_periods','period_mandatory_expenses','period_unit_allocations','budget_categories','sbm_tariffs','submissions','submission_items','submission_documents','submission_timelines','disbursements','lpjs','lpj_documents','lpj_item_realizations','substitution_credits','excel_imports','notifications','audit_logs','system_configs','password_resets'];
+const tables=['units','users','user_roles','user_sessions','role_permissions','budget_periods','period_mandatory_expenses','period_unit_allocations','budget_categories','sbm_tariffs','master_goals','master_strategies','master_programs','master_targets','master_indicators','submissions','submission_items','submission_documents','submission_timelines','disbursements','lpjs','lpj_documents','lpj_item_realizations','substitution_credits','excel_imports','notifications','audit_logs','system_configs','password_resets'];
 let source,target;
 const read=async(c,sql,args=[])=>(await c.query(sql,args))[0];
 const total=(rows,key)=>rows.reduce((a,r)=>a+Number(r[key]||0),0);
@@ -35,9 +35,9 @@ try{
  if(active&&Number(active.total_pagu)===0&&!data.period_unit_allocations.some(a=>a.period_id===active.id)&&!data.period_mandatory_expenses.some(a=>a.period_id===active.id)){
   const sum=total(data.units,'pagu_allocated');if(sum>0){active.total_pagu=sum;active.distributable_amount=sum;for(const u of data.units)data.period_unit_allocations.push({period_id:active.id,unit_id:u.id,percentage:Number(u.pagu_allocated)*100/sum,amount:u.pagu_allocated});console.log('Alokasi legacy tunggal direkonstruksi dari nominal unit, total:',sum);}
  }
- initSchema();closeDb();target=await mysql.createConnection({...cfg,database:targetName});
+ initSchema({seedRenstra:false});closeDb();target=await mysql.createConnection({...cfg,database:targetName});
  const expected=(await read(target,"SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'"))[0].n;
- if(Number(expected)!==32)throw new Error(`Target harus 32 tabel, ditemukan ${expected}.`);
+ if(Number(expected)!==39)throw new Error(`Target harus 39 tabel, ditemukan ${expected}.`);
  for(const t of tables){const r=(await read(target,`SELECT COUNT(*) n FROM ${quote(t)}`))[0];if(Number(r.n))throw new Error(`Target ${t} sudah berisi data. Gunakan database tujuan baru; jangan menjalankan server terlebih dahulu.`);}
  await target.beginTransaction();
  const warnings=[];

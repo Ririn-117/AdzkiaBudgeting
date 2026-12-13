@@ -65,7 +65,10 @@ export function FilterSelect({ label, value, onChange, options }) {
       <span className="rk-filter-label">{label}</span>
       <select className="u-select" value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => {
-          const [v, l] = Array.isArray(o) ? o : [o, o];
+          let v, l;
+          if (Array.isArray(o)) [v, l] = o;
+          else if (o && typeof o === 'object') { v = o.value; l = o.label ?? o.value; }
+          else { v = o; l = o; }
           return <option key={v} value={v}>{l}</option>;
         })}
       </select>

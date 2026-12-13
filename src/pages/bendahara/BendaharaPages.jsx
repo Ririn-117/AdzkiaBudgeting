@@ -1,5 +1,4 @@
 import { SubstitutionRabDetails } from '../../components/finance/SubstitutionRab';
-import {useOriginalReport,ReportFeedback} from "../../components/reports/useOriginalReport";
 import { sourceLabel } from '../../components/finance/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,6 +9,7 @@ import {
   CircleDollarSign,
   Clock3,
   Download,
+  FilePen,
   FileSpreadsheet,
   Search,
   Wallet,
@@ -217,12 +217,15 @@ export function BendaharaAccPencairan() {
   },[selected]);
 
   const load = () => {
+    // Antrean ACC akhir Bendahara: pagu yang sudah di-ACC Yayasan
+    // (menunggu_bendahara) dan substitusi yang sudah di-ACC Yayasan kategori
+    // (menunggu_bendahara; 'proses' untuk data lama yang sudah lolos BKPU).
     api.get('/disbursements?size=10000')
       .then((res) => {
         const all = res?.disbursements || [];
         setRows(all.filter((r) =>
-          (r.funding_source === 'pagu' && r.status === 'menunggu_bendahara') ||
-          (r.funding_source === 'substitusi' && r.status === 'proses')
+          ['menunggu_bendahara', 'proses'].includes(r.status) &&
+          (r.funding_source === 'pagu' || r.funding_source === 'substitusi')
         ));
       })
       .catch(() => {});
@@ -274,7 +277,7 @@ export function BendaharaAccPencairan() {
     <div className="upage">
       <PageHeader
         title="ACC Akhir Pencairan Anggaran"
-        subtitle="Periksa dan berikan ACC akhir pencairan dana pagu (setelah ACC Yayasan) serta pencairan substitusi (setelah persetujuan BKPU) untuk setiap permohonan dari Unit/Prodi."
+        subtitle="Periksa dan berikan ACC akhir pencairan dana pagu (setelah ACC Yayasan) serta pencairan substitusi (setelah ACC Yayasan sesuai kategori) untuk setiap permohonan dari Unit/Prodi."
         accent
       />
 
@@ -327,6 +330,9 @@ export function BendaharaAccPencairan() {
                         <button type="button" className="u-btn u-btn-sm u-btn-primary" onClick={() => openModal(d, 'cair')}>
                           <CheckCircle2 size={14} /> ACC
                         </button>
+                        <button type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => openModal(d, 'revisi')}>
+                          <FilePen size={14} /> Revisi
+                        </button>
                         <button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => openModal(d, 'ditolak')}>
                           <XCircle size={14} /> Tolak
                         </button>
@@ -344,12 +350,12 @@ export function BendaharaAccPencairan() {
         open={Boolean(selected)}
         maxWidth={selected?.funding_source==='substitusi'?900:undefined}
         onClose={() => setSelected(null)}
-        title={decision === 'cair' ? `ACC Pencairan: ${selected?.code}` : `Tolak Pencairan: ${selected?.code}`}
+        title={decision === 'cair' ? `ACC Pencairan: ${selected?.code}` : decision === 'revisi' ? `Revisi Pencairan: ${selected?.code}` : `Tolak Pencairan: ${selected?.code}`}
         footer={
           <>
             <button type="button" className="u-btn u-btn-outline" onClick={() => setSelected(null)}>Batal</button>
-            <button type="button" className="u-btn u-btn-primary" disabled={submitting || (selected?.funding_source==='substitusi'&&decision==='cair'&&!rabDetail)} onClick={handleConfirm}>
-              {submitting ? 'Memproses...' : decision === 'cair' ? 'Konfirmasi ACC & Cairkan' : 'Konfirmasi Tolak'}
+            <button type="button" className="u-btn u-btn-primary" disabled={submitting || ((decision === 'ditolak' || decision === 'revisi') && !note.trim()) || (selected?.funding_source==='substitusi'&&decision==='cair'&&!rabDetail)} onClick={handleConfirm}>
+              {submitting ? 'Memproses...' : decision === 'cair' ? 'Konfirmasi ACC & Cairkan' : decision === 'revisi' ? 'Konfirmasi Revisi' : 'Konfirmasi Tolak'}
             </button>
           </>
         }
@@ -393,10 +399,28 @@ export function BendaharaAccPencairan() {
 }
 
 export function BendaharaRekapPencairan() {
-  const [q,setQ]=useState(''),[status,setStatus]=useState('');
-  const live=useOriginalReport();
-  const rows=live.report.disb.filter(d=>!status||d.status===status).map(d=>({...d,ref:d.sub.code,activity:d.sub.title,unit_name:d.sub.unit_name,funding_source:d.sub.funding_source}));
+  const [rows, setRows] = useState([]);
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [month, setMonth] = useState('');
+  const [unit, setUnit] = useState('');
+
+  const load = () => {
+    const qs = new URLSearchParams({ size: '10000' });
+    if (status) qs.set('status', status);
+    api.get(`/disbursements?${qs.toString()}`)
+      .then((res) => setRows(res?.disbursements || []))
+      .catch(() => {});
+  };
+  useEffect(() => { load(); }, [status]);
+
+  const monthOf = (r) => String(r.disbursed_at || r.requested_at || r.created_at || '').slice(0, 7);
+  const months = [...new Set(rows.map(monthOf).filter(Boolean))].sort().reverse();
+  const units = [...new Set(rows.map((r) => r.unit_name).filter(Boolean))].sort();
+
   const filtered = rows.filter((r) => {
+    if (month && monthOf(r) !== month) return false;
+    if (unit && r.unit_name !== unit) return false;
     if (!q) return true;
     return `${r.code} ${r.ref} ${r.activity} ${r.unit_name} ${r.sp2d_number}`.toLowerCase().includes(q.toLowerCase());
   });
@@ -424,7 +448,7 @@ export function BendaharaRekapPencairan() {
   const handleExportPdf = () => downloadPdf('rekap-pencairan-bendahara.pdf',exportData(),{title:'Rekap Pencairan Anggaran — Bendahara Kampus',subtitle:`Total ${filtered.length} transaksi • Dicairkan: ${formatRupiah(totalCair)} • Menunggu ACC: ${formatRupiah(totalProses)}`});
 
   return (
-    <div className="upage"><ReportFeedback state={live}/>
+    <div className="upage">
       <PageHeader
         title="Rekap Pencairan Anggaran"
         subtitle="Rekapitulasi menyeluruh seluruh transaksi pencairan anggaran lintas unit/prodi lengkap dengan ekspor Excel dan PDF."
@@ -458,6 +482,14 @@ export function BendaharaRekapPencairan() {
               placeholder="Cari kode, kegiatan, unit, atau nomor SP2D..."
             />
           </label>
+          <select className="u-select" value={month} onChange={(e) => setMonth(e.target.value)}>
+            <option value="">Semua Bulan</option>
+            {months.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+          <select className="u-select" value={unit} onChange={(e) => setUnit(e.target.value)}>
+            <option value="">Semua Unit</option>
+            {units.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>
           <select className="u-select" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua Status</option>
             <option value="menunggu_bkpu">Menunggu BKPU</option>
@@ -511,8 +543,31 @@ export function BendaharaRekapPencairan() {
 
 export function BendaharaNotifikasi() {
   const [items, setItems] = useState([]);
-  const load = () => {
-    fetchNotifications().then((res) => setItems(res?.notifications || [])).catch(() => {});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const list = await fetchNotifications();
+      setItems(list);
+      setError('');
+    } catch (err) {
+      setError(err?.message || 'Gagal memuat notifikasi.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  const act = async (request) => {
+    setBusy(true);
+    try {
+      await request();
+      await load();
+    } catch (err) {
+      setError(err?.message || 'Gagal memperbarui notifikasi.');
+    } finally {
+      setBusy(false);
+    }
   };
   useEffect(() => { load(); }, []);
 
@@ -526,14 +581,18 @@ export function BendaharaNotifikasi() {
           <button
             type="button"
             className="u-btn u-btn-outline"
-            onClick={() => markAllNotificationsReadRequest().then(load).catch(() => {})}
+            disabled={busy || loading || !items.some(n => !n.is_read)}
+            onClick={() => act(markAllNotificationsReadRequest)}
           >
             Tandai Semua Dibaca
           </button>
         }
       />
+      {error && <div className="card" style={{ borderLeft: '4px solid #b4121f', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{error}</span><button type="button" className="u-btn u-btn-sm u-btn-outline" disabled={busy || loading} onClick={load}>Muat Ulang</button></div>}
       <section className="card">
-        {items.length === 0 ? (
+        {loading ? (
+          <EmptyState title="Memuat notifikasi..." text="Mengambil daftar notifikasi terbaru." />
+        ) : error && items.length === 0 ? null : items.length === 0 ? (
           <EmptyState title="Belum ada notifikasi" text="Notifikasi pencairan baru akan muncul di sini." />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
@@ -564,7 +623,8 @@ export function BendaharaNotifikasi() {
                     <button
                       type="button"
                       className="u-btn u-btn-sm u-btn-soft"
-                      onClick={() => markNotificationReadRequest(n.id).then(load).catch(() => {})}
+                      disabled={busy || loading}
+                      onClick={() => act(() => markNotificationReadRequest(n.id))}
                     >
                       Dibaca
                     </button>
@@ -572,7 +632,8 @@ export function BendaharaNotifikasi() {
                   <button
                     type="button"
                     className="u-btn u-btn-sm u-btn-outline"
-                    onClick={() => deleteNotificationRequest(n.id).then(load).catch(() => {})}
+                    disabled={busy || loading}
+                    onClick={() => act(() => deleteNotificationRequest(n.id))}
                   >
                     Hapus
                   </button>

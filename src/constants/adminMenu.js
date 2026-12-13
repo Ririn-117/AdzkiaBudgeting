@@ -30,6 +30,8 @@ export const ADMIN_MENU = [
     items: [
       { label: 'Periode Anggaran', to: `${BASE}/periode-anggaran`, icon: CalendarRange },
       { label: 'Kategori Anggaran', to: `${BASE}/kategori-anggaran`, icon: Boxes },
+      { label: 'Tarif SBB', to: `${BASE}/tarif-sbb`, icon: Boxes },
+      { label: 'Master Strategis', to: `${BASE}/master-strategis`, icon: ListTree },
       { label: 'Data Unit / Prodi', to: `${BASE}/unit-prodi`, icon: ListTree },
     ],
   },

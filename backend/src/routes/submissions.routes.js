@@ -1,4 +1,7 @@
 import { CATEGORIES } from '../utils/financeRules.js';
+import { assertPaguCeiling, lockUnit } from '../utils/pagu.js';
+import { selectedIndicators, validateIndicators, replaceIndicators } from '../utils/submissionIndicators.js';
+import { disbursementWindow, assertSubmissionSchedule } from '../utils/schedule.js';
 import { Router } from 'express';
 import { getDb, runTransaction } from '../database/db.js';
 import { ROLES, SUBMISSION_STATUS, WORKFLOW_STAGE, REQUIRED_DOCS } from '../config/constants.js';
@@ -11,7 +14,7 @@ const router = Router();
 function findSubmission(idOrCode) {
   const db = getDb();
   return db.prepare(`
-    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta
+    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta, bp.start_date AS period_start_date, bp.end_date AS period_end_date, bp.status AS period_status
     FROM submissions s
     LEFT JOIN units u ON u.id = s.unit_id
     LEFT JOIN budget_periods bp ON bp.id = s.period_id
@@ -45,7 +48,7 @@ router.get('/', requireAuth, (req, res) => {
   }
 
   const allRows = db.prepare(`
-    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta
+    SELECT s.*, u.name AS unit_name, u.code AS unit_code, u.parent_faculty, bp.label AS ta, bp.start_date AS period_start_date, bp.end_date AS period_end_date, bp.status AS period_status
     FROM submissions s
     LEFT JOIN units u ON u.id = s.unit_id
     LEFT JOIN budget_periods bp ON bp.id = s.period_id
@@ -65,7 +68,11 @@ router.get('/', requireAuth, (req, res) => {
 
   const p = Math.max(1, Number(page));
   const s = Math.max(1, Number(size));
-  const paginated = allRows.slice((p - 1) * s, p * s);
+  const paginated = allRows.slice((p - 1) * s, p * s).map(row=>{
+    const period = {start_date:row.period_start_date,end_date:row.period_end_date,status:row.period_status};
+    const windows = Object.fromEntries(['Termin 1','Termin 2','Termin Tunggal'].map(termin=>[termin,disbursementWindow(period,row,undefined,termin)]));
+    return {...row,disbursement_window:windows['Termin 1'],disbursement_windows:windows};
+  });
 
   res.json({
     submissions: paginated,
@@ -107,11 +114,11 @@ router.get('/:idOrCode', requireAuth, (req, res) => {
   const documents = db.prepare('SELECT * FROM submission_documents WHERE submission_id = ? ORDER BY id ASC').all(sub.id);
   const timelines = db.prepare('SELECT * FROM submission_timelines WHERE submission_id = ? ORDER BY id DESC').all(sub.id);
 
-  res.json({ submission: sub, items, documents, timelines });
+  res.json({ submission: sub, items, documents, timelines, indicators: selectedIndicators(db,sub.id) });
 });
 
 router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
-  const { title, category, pic, source, start_date, end_date, background, items = [], submit: submitFlag = false, submitNow = false, period_id } = req.body || {};
+  const { title, category, pic, source, start_date, end_date, background, items = [], submit: submitFlag = false, submitNow = false, period_id, program_id, indicator_id, indicator_ids } = req.body || {};
   const submit = Boolean(submitFlag || submitNow);
   if (!title || !CATEGORIES.includes(category) || !pic) {
     return res.status(400).json({ message: 'Nama kegiatan, kategori, dan penanggung jawab wajib diisi.' });
@@ -129,6 +136,12 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   const computedItems = (Array.isArray(items) ? items : []).map((it) => {
     const qty = Number(it.qty || 0);
     const price = Number(it.price || 0);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      throw Object.assign(new Error('Volume/kuantitas setiap item anggaran harus lebih dari 0.'), { status: 400 });
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      throw Object.assign(new Error(`Harga satuan item "${it.name || it.account_code || ''}" tidak boleh negatif.`), { status: 400 });
+    }
     return {
       account_code: it.account_code || it.code || '',
       name: String(it.name || '').trim(),
@@ -142,14 +155,16 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   });
   const totalAmount = computedItems.reduce((acc, it) => acc + it.subtotal, 0);
 
-  if (submit) {
-    if (computedItems.length === 0) {
-      return res.status(400).json({ message: 'Tambahkan minimal satu item anggaran sebelum mengajukan.' });
-    }
-    if (unitRow && unitRow.pagu_allocated > 0 && totalAmount > unitRow.pagu_allocated) {
-      return res.status(400).json({ message: 'Total usulan melebihi pagu unit yang tersedia.' });
-    }
+  const programId = program_id ? Number(program_id) : null;
+  const ids = validateIndicators(db, indicator_ids !== undefined ? indicator_ids : indicator_id ? [indicator_id] : [], programId);
+
+  if (submit && computedItems.length === 0) {
+    return res.status(400).json({ message: 'Tambahkan minimal satu item anggaran sebelum mengajukan.' });
   }
+  if (submit && totalAmount <= 0) {
+    return res.status(400).json({ message: 'Total pagu usulan tidak boleh 0 atau negatif.' });
+  }
+  if (submit) assertSubmissionSchedule(db, activePeriod?.id || null);
 
   const code = generateSubmissionCode(db, unitRow?.code, !submit);
   const status = submit ? SUBMISSION_STATUS.VERIFIKASI : SUBMISSION_STATUS.DRAFT;
@@ -157,12 +172,20 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   const completeness = submit ? 100 : (computedItems.length > 0 ? 75 : 40);
 
   const created = runTransaction((tx) => {
+    lockUnit(tx, unitId);
+    assertPaguCeiling(tx, {
+      unitId,
+      periodId: activePeriod?.id || null,
+      amount: totalAmount,
+      label: submit ? 'Total usulan' : 'Total draft usulan',
+    });
     const info = tx.prepare(`
       INSERT INTO submissions (
         code, period_id, unit_id, user_id, title, pic, category, source,
         start_date, end_date, background, total_amount, status, workflow_stage,
-        locked, position_label, completeness, completeness_note, submitted_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        locked, position_label, completeness, completeness_note, submitted_at,
+        program_id, indicator_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       code, activePeriod?.id || null, unitId, req.user.id,
       String(title).trim(), String(pic).trim(), category, source || `Pagu ${unitRow?.name || 'Unit'}`,
@@ -170,9 +193,11 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
       status, stage, submit ? 1 : 0,
       submit ? 'Antrean Verifikasi BKPU' : 'Draft Tersimpan',
       completeness, computedItems.length === 0 ? '(RAB Kosong)' : '',
-      submit ? new Date().toISOString() : null
+      submit ? new Date().toISOString() : null,
+      programId, null
     );
     const subId = info.lastInsertRowid;
+    replaceIndicators(tx,subId,ids);
 
     const insertItem = tx.prepare(`
       INSERT INTO submission_items (submission_id, account_code, name, spec, spend_category, qty, unit, price, subtotal)
@@ -224,6 +249,7 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   res.status(201).json({ submission: findSubmission(created) });
 });
 
+// PUT /api/submissions/:idOrCode
 router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -231,12 +257,16 @@ router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINI
   if (sub.locked || ![SUBMISSION_STATUS.DRAFT,SUBMISSION_STATUS.REVISI].includes(sub.status)) {
     return res.status(409).json({ message: 'Berkas terkunci selama proses verifikasi dan tidak dapat diubah.' });
   }
+  if (![SUBMISSION_STATUS.DRAFT, SUBMISSION_STATUS.REVISI].includes(sub.status)) {
+    return res.status(400).json({ message: 'Hanya draft atau usulan berstatus revisi yang dapat diubah.' });
+  }
 
-  const { title, category, pic, source, start_date, end_date, background, items } = req.body || {};
+  const { title, category, pic, source, start_date, end_date, background, items, program_id, indicator_id, indicator_ids } = req.body || {};
   if (category !== undefined && !CATEGORIES.includes(category)) return res.status(400).json({message:'Kategori tidak valid.'});
   const db = getDb();
 
   runTransaction((tx) => {
+    lockUnit(tx, sub.unit_id);
     let totalAmount = sub.total_amount;
     if (Array.isArray(items)) {
       tx.prepare('DELETE FROM submission_items WHERE submission_id = ?').run(sub.id);
@@ -248,25 +278,45 @@ router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINI
       for (const it of items) {
         const qty = Number(it.qty || 0);
         const price = Number(it.price || 0);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          return res.status(400).json({ message: 'Volume/kuantitas setiap item anggaran harus lebih dari 0.' });
+        }
+        if (!Number.isFinite(price) || price < 0) {
+          return res.status(400).json({ message: `Harga satuan item "${it.name || it.account_code || ''}" tidak boleh negatif.` });
+        }
         const subtotal = qty * price;
         totalAmount += subtotal;
         insertItem.run(sub.id, it.account_code || it.code || '', it.name, it.spec || '', it.spend_category || it.cat || 'Lain-lain', qty, it.unit || 'Paket', price, subtotal);
       }
     }
 
+    assertPaguCeiling(tx, {
+      unitId: sub.unit_id,
+      periodId: sub.period_id,
+      amount: totalAmount,
+      excludeSubmissionId: sub.id,
+      label: 'Total usulan',
+    });
+
+    const programId = program_id !== undefined ? (program_id ? Number(program_id) : null) : sub.program_id;
+    const previous = selectedIndicators(tx,sub.id).map(i=>Number(i.id));
+    const ids = validateIndicators(tx, indicator_ids !== undefined ? indicator_ids : indicator_id !== undefined ? (indicator_id ? [indicator_id] : []) : previous, programId, previous);
+    replaceIndicators(tx,sub.id,ids);
+
     tx.prepare(`
       UPDATE submissions
       SET title = COALESCE(?, title), category = COALESCE(?, category), pic = COALESCE(?, pic),
           source = COALESCE(?, source), start_date = COALESCE(?, start_date), end_date = COALESCE(?, end_date),
-          background = COALESCE(?, background), total_amount = ?, updated_at = datetime('now')
+          background = COALESCE(?, background), total_amount = ?, program_id = ?, indicator_id = ?, updated_at = datetime('now')
       WHERE id = ?
-    `).run(title ?? null, category ?? null, pic ?? null, source ?? null, start_date ?? null, end_date ?? null, background ?? null, totalAmount, sub.id);
+    `).run(title ?? null, category ?? null, pic ?? null, source ?? null, start_date ?? null, end_date ?? null, background ?? null, totalAmount, programId, null, sub.id);
   });
 
   res.json({ submission: findSubmission(sub.id) });
 });
 
-router.delete('/:idOrCode', requireAuth, (req, res) => {
+// DELETE /api/submissions/:idOrCode
+router.delete('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
   if (req.user.role === ROLES.UNIT_PRODI && (!req.user.unit_id || sub.unit_id !== req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
@@ -277,7 +327,8 @@ router.delete('/:idOrCode', requireAuth, (req, res) => {
   res.json({ message: `Draft ${sub.code} berhasil dihapus.` });
 });
 
-router.post('/:idOrCode/documents', requireAuth, uploadPdf.array('files', 10), (req, res) => {
+// POST /api/submissions/:idOrCode/documents
+router.post('/:idOrCode/documents', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), uploadPdf.array('files', 10), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
   if (req.user.role === ROLES.UNIT_PRODI && (!req.user.unit_id || sub.unit_id !== req.user.unit_id)) return res.status(403).json({message:'Akses ditolak.'});
@@ -318,16 +369,15 @@ router.post('/:idOrCode/submit', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLE
   }
 
   runTransaction((tx) => {
-    if (req.user.role === ROLES.UNIT_PRODI) {
-      const unit = tx.prepare('SELECT * FROM units WHERE id = ? FOR UPDATE').get(sub.unit_id);
-      const active = tx.prepare("SELECT id FROM budget_periods WHERE status='aktif' ORDER BY id DESC LIMIT 1 FOR UPDATE").get();
-      const allocation = active && tx.prepare('SELECT amount FROM period_unit_allocations WHERE period_id=? AND unit_id=?').get(active.id, sub.unit_id);
-      const pagu = Number(allocation?.amount ?? unit?.pagu_allocated ?? 0);
-      const used = Number(tx.prepare("SELECT COALESCE(SUM(total_amount),0) AS total FROM submissions WHERE unit_id=? AND funding_source='pagu' AND status<>'draft' AND id<>?").get(sub.unit_id, sub.id).total);
-      if (Number(sub.total_amount) > Math.max(0, pagu - used)) {
-        throw Object.assign(new Error('Total usulan melebihi pagu unit yang tersedia.'), { status: 400 });
-      }
-    }
+    lockUnit(tx, sub.unit_id);
+    assertSubmissionSchedule(tx, sub.period_id);
+    assertPaguCeiling(tx, {
+      unitId: sub.unit_id,
+      periodId: sub.period_id,
+      amount: sub.total_amount,
+      excludeSubmissionId: sub.id,
+      label: 'Total usulan',
+    });
     tx.prepare(`
       UPDATE submissions
       SET status = ?, workflow_stage = ?, locked = 1, position_label = 'Antrean Verifikasi BKPU',
@@ -357,6 +407,8 @@ router.post('/:idOrCode/submit', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLE
   res.json({ message: 'Pengajuan berhasil dikirim ke BKPU.', submission: findSubmission(sub.id) });
 });
 
+
+// POST /api/submissions/:idOrCode/verify (BKPU review)
 router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -427,6 +479,7 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
     createNotification({
       userId: sub.user_id,
       roleTarget: ROLES.UNIT_PRODI,
+      unitId: sub.unit_id,
       category: 'tindakan',
       tag: decision === 'revisi' ? 'PERLU TINDAKAN' : 'DITOLAK',
       tagTone: 'maroon',
@@ -442,11 +495,11 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
   res.json({ message: `Verifikasi (${decision}) berhasil disimpan.`, submission: findSubmission(sub.id) });
 });
 
-router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2, ROLES.YAYASAN, ROLES.REKTOR, ROLES.ADMINISTRATOR), (req, res) => {
+// POST /api/submissions/:idOrCode/approve (khusus WR II setelah verifikasi BKPU)
+router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
-
-  if (![WORKFLOW_STAGE.WR2_REVIEW, WORKFLOW_STAGE.YAYASAN_REVIEW].includes(sub.workflow_stage)) return res.status(409).json({message:'Pengajuan tidak berada pada tahap persetujuan.'});
+  if (sub.workflow_stage !== WORKFLOW_STAGE.WR2_REVIEW) return res.status(400).json({message:'Pengajuan tidak berada pada tahap persetujuan WR II.'});
   const { decision, note = '', sk_number = '' } = req.body || {};
   if (!['approve', 'revisi', 'reject'].includes(decision)) {
     return res.status(400).json({ message: 'Decision harus approve, revisi, atau reject.' });
@@ -497,6 +550,7 @@ router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2,
   createNotification({
     userId: sub.user_id,
     roleTarget: ROLES.UNIT_PRODI,
+    unitId: sub.unit_id,
     category: decision === 'approve' ? 'keuangan' : 'tindakan',
     tag: decision === 'approve' ? 'DISETUJUI WR II' : 'PERLU TINDAKAN',
     tagTone: decision === 'approve' ? 'sky' : 'maroon',

@@ -16,12 +16,10 @@ import {
   HeartHandshake,
   PenTool,
   CheckCircle2,
-  BookOpen,
   ArrowRight,
   Shield,
   Home,
   Check,
-  Clock,
   Landmark,
   Download,
 } from 'lucide-react';
@@ -419,40 +417,6 @@ export default function YayasanDashboard() {
             <div className="yys-rek-notice">{rekeningKas.desc}</div>
           </div>
 
-          <div className="yys-log-card">
-            <div className="yys-log-head">
-              <div className="yys-log-title">
-                <Clock size={16} />
-                <span>Log Persetujuan Terkini</span>
-              </div>
-              <span className="yys-pill-badge" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                Bulan Ini
-              </span>
-            </div>
-
-            <div className="yys-log-list">
-              {logs.slice(0, 3).map((l) => (
-                <div key={l.id} className="yys-log-item">
-                  <div className="yys-log-item-top">
-                    <span className={`yys-pill-badge ${l.tone}`}>
-                      {l.status}
-                    </span>
-                    <span className="yys-log-item-time">{l.time}</span>
-                  </div>
-                  <div className="yys-log-item-title">{l.title}</div>
-                  <div className="yys-log-item-meta">
-                    <span>{l.ref}</span>
-                    <span className="nominal">{formatRupiah(l.nominal)}</span>
-                  </div>
-                  <p className="yys-log-quote">"{l.note}"</p>
-                </div>
-              ))}
-            </div>
-
-            <Link to={`${BASE}/riwayat`} className="yys-btn-archive">
-              <BookOpen size={15} /> Buka Arsip Keputusan Lengkap
-            </Link>
-          </div>
         </aside>
       </div>
 

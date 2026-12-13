@@ -30,9 +30,17 @@ export const uploadPdf = multer({
     if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
       return cb(null, true);
     }
-    cb(new Error('Hanya berkas PDF yang diterima (maks. 10 MB).'));
+    cb(Object.assign(new Error('Hanya berkas PDF yang diterima (maks. 10 MB).'), { status: 400 }));
   },
 });
+
+// Deteksi format Excel dari magic bytes: .xlsx = ZIP (PK), .xls = OLE2 (D0 CF 11 E0).
+// Mencegah file teks/format lain yang hanya mengganti ekstensi .xlsx diterima.
+export function isExcelBuffer(buf) {
+  if (!buf || buf.length < 4) return false;
+  if (buf[0] === 0x50 && buf[1] === 0x4b) return true; // PK zip
+  return buf.length >= 8 && buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
+}
 
 export const uploadExcel = multer({
   storage: createDiskStorage('imports'),
@@ -41,7 +49,7 @@ export const uploadExcel = multer({
     if (/\.(xlsx|xls|pdf)$/i.test(file.originalname)) {
       return cb(null, true);
     }
-    cb(new Error('Format berkas harus Excel (.xlsx, .xls) atau PDF (.pdf) (maks. 10 MB).'));
+    cb(Object.assign(new Error('Format berkas harus Excel (.xlsx, .xls) atau PDF (.pdf) (maks. 10 MB).'), { status: 400 }));
   },
 });
 
@@ -52,7 +60,7 @@ export const uploadEvidence = multer({
     if (/\.(pdf|png|jpe?g)$/i.test(file.originalname)) {
       return cb(null, true);
     }
-    cb(new Error('Berkas bukti harus berupa PDF, PNG, atau JPG (maks. 10 MB).'));
+    cb(Object.assign(new Error('Berkas bukti harus berupa PDF, PNG, atau JPG (maks. 10 MB).'), { status: 400 }));
   },
 });
 
@@ -63,7 +71,7 @@ export const uploadImage = multer({
     if (file.mimetype.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.originalname)) {
       return cb(null, true);
     }
-    cb(new Error('Berkas harus berupa gambar (PNG/JPG/WEBP, maks. 2 MB).'));
+    cb(Object.assign(new Error('Berkas harus berupa gambar (PNG/JPG/WEBP, maks. 2 MB).'), { status: 400 }));
   },
 });
 

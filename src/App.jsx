@@ -52,6 +52,8 @@ import {
   AdminPeriods,
   AdminCategories,
   AdminUnits,
+  AdminSbm,
+  AdminStrategic,
   AdminConfig,
   AdminAudit,
   AdminNotifications,
@@ -171,6 +173,8 @@ export default function App() {
         <Route path="periode-anggaran" element={<AdminPeriods />} />
         <Route path="kategori-anggaran" element={<AdminCategories />} />
         <Route path="unit-prodi" element={<AdminUnits />} />
+        <Route path="tarif-sbb" element={<AdminSbm />} />
+        <Route path="master-strategis" element={<AdminStrategic />} />
         <Route path="konfigurasi" element={<AdminConfig />} />
         <Route path="audit-log" element={<AdminAudit />} />
         <Route path="notifikasi" element={<AdminNotifications />} />

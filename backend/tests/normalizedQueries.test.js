@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { normalizedQuery, projectRead, splitExpressions } from '../src/database/normalizedQueries.js';
 const fake=(handler=()=>undefined)=>{const calls=[];return {calls,async query(sql,params=[]){calls.push({sql,params});return [handler(sql,params)??(/^\s*SELECT/i.test(sql)?[]:{affectedRows:1,insertId:42})];}};};
-test('32 physical tables and eight new tables',()=>{
+test('39 physical tables including Renstra mapping',()=>{
  const schema=fs.readFileSync(new URL('../src/database/schema3nf.sql',import.meta.url),'utf8');
- const tables=[...schema.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(m=>m[1]);assert.equal(tables.length,32);assert.equal(new Set(tables).size,32);
+ const tables=[...schema.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(m=>m[1]);assert.equal(tables.length,39);assert.equal(new Set(tables).size,39);
  for(const t of ['roles','activity_categories','workflow_stages','disbursement_approvals','import_groups','import_items','import_errors','notification_actions'])assert.ok(tables.includes(t));
  const ddl=schema.split('CREATE OR REPLACE VIEW')[0];assert.doesNotMatch(ddl,/\b(parsed_rows_json|actions_json|pagu_allocated|subtotal|silpa_amount|total_amount)\b/);
 });

@@ -1,6 +1,6 @@
 # Sistem Informasi E-Budgeting — Universitas Adzkia Padang
 
-**Kandidat integrasi database 3NF (32 tabel, 15 view).** Baca [panduan merge tim](PATCH_MERGE_TIM.md) dan [finalisasi database](FINALISASI_3NF.md) sebelum menjalankan.
+**Integrasi database 3NF (39 tabel, 15 view; termasuk patch Renstra).** Baca [patch jadwal otomatis dan Renstra](PATCH_JADWAL_OTOMATIS_DAN_RENSTRA.md). Baca [panduan merge tim](PATCH_MERGE_TIM.md) dan [finalisasi database](FINALISASI_3NF.md) sebelum menjalankan.
 
 Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan anggaran (RKAT), verifikasi administrasi, persetujuan berjenjang, pencairan dana, hingga pelaporan pertanggungjawaban (LPJ) di lingkungan **Universitas Adzkia Padang**.
 

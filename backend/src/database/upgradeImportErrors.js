@@ -11,7 +11,7 @@ export async function inspectImportErrors(c){
  const tables=await read(c,"SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'");
  const names=tables.map(t=>t.name);
  if(names.includes(next)||names.includes(prev))throw new Error('Tabel staging/previous ditemukan. Ikuti pemulihan FINALISASI_3NF.md; jangan hapus otomatis.');
- if(names.length!==32||!['import_errors','import_groups','import_items','excel_imports'].every(t=>names.includes(t)))throw new Error('Target bukan database 3NF 32 tabel yang diharapkan.');
+ if((![37,39].includes(names.length)||(names.length===39&&!['submission_indicators','renstra_import_versions'].every(t=>names.includes(t))))||!['import_errors','import_groups','import_items','excel_imports'].every(t=>names.includes(t)))throw new Error('Target bukan database 3NF 37/39 tabel yang diharapkan.');
  const cols=await read(c,"SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='import_errors'");
  const colnames=cols.map(r=>r.name);
  if(!colnames.includes('sheet_name')){
