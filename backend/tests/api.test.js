@@ -11,7 +11,7 @@ import { createApp } from '../src/app.js';
 let server;
 let baseUrl;
 const originalDbName = env.dbName;
-const testDbName = 'adzkia_ebudgeting_test';
+const testDbName = 'adzkia_ebudgeting_3nf_test';
 
 async function api(urlPath, { method = 'GET', token, body, formData } = {}) {
   const headers = {};
@@ -120,6 +120,39 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.equal(fp.status, 200);
   });
 
+  it('Registration: new Yayasan categories and non-unit accounts work with 3NF', async () => {
+    const adminToken = await loginAs('admin', 'administrator');
+    for (const [suffix, category] of [['akademik','Akademik'],['nonakademik','Non Akademik'],['internal','Internal']]) {
+      const email = `uji.merge.${suffix}@adzkia.ac.id`;
+      const reg = await api('/api/auth/register', { method:'POST', body:{ fullName:'Uji Yayasan', email, role:`yayasan:${suffix}`, password:'password123' } });
+      assert.equal(reg.status,201,JSON.stringify(reg.data));
+      assert.equal(reg.data.user.role,'yayasan');
+      assert.equal(reg.data.user.status,'pending');
+      assert.equal((await api('/api/auth/login',{method:'POST',body:{identifier:email,password:'password123',role:'yayasan'}})).status,403);
+      const list = await api('/api/admin/users',{token:adminToken});
+      const account = list.data.users.find(u=>u.email===email);
+      assert.ok(account);
+      assert.equal(account.unit_id,null);
+      assert.equal((await api(`/api/admin/users/${account.id}`,{method:'PUT',token:adminToken,body:{status:'aktif'}})).status,200);
+      const token = await loginAs(email,'yayasan');
+      const me = await api('/api/auth/me',{token});
+      assert.equal(me.data.user.yayasan_category,category);
+      assert.deepEqual(me.data.user.roles,['yayasan']);
+      const report = await api('/api/reports',{token});
+      assert.equal(report.status,200);
+      assert.ok(report.data.disbursements.every(d=>d.yayasan_category===category));
+    }
+    for(const role of ['bkpu','wakil_rektor_2','bendahara_kampus','rektor']) {
+      const reg = await api('/api/auth/register',{method:'POST',body:{fullName:'Uji non-unit',email:`uji.merge.${role}@adzkia.ac.id`,role,password:'password123'}});
+      assert.equal(reg.status,201,JSON.stringify(reg.data));
+      assert.equal(reg.data.user.status,'pending');
+    }
+    for(const role of ['unit_prodi','yayasan','administrator','constructor']) {
+      const reg = await api('/api/auth/register',{method:'POST',body:{fullName:'Uji invalid',email:`uji.invalid.${role}@adzkia.ac.id`,role,password:'password123'}});
+      assert.equal(reg.status,400,JSON.stringify(reg.data));
+    }
+  });
+
   it('Core Workflow: Draft -> Submit -> BKPU Revisi -> Resubmit -> BKPU Approve -> WR2 Approve', async () => {
     const unitToken = await loginAs('unit', 'unit_prodi');
     const bkpuToken = await loginAs('bkpu', 'bkpu');
@@ -215,6 +248,35 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     assert.ok(confirmed.data.submissionId);
   });
 
+  it('Bulk import drafts appear in list and can be edited and submitted without a duplicate', async () => {
+    const token = await loginAs('unit', 'unit_prodi');
+    const { HEADERS } = await import('../src/utils/submissionImport.js');
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADERS.Pengajuan,
+      ['P001','Seminar Uji Draft','Akademik','Ahmad','2026-12-15','2026-12-16','Pengembangan kompetensi mahasiswa melalui kegiatan seminar.'],
+      ['P002','Workshop Uji Draft','Internal','Siti','2026-12-17','2026-12-18','Pengembangan kompetensi mahasiswa melalui kegiatan workshop.']]), 'Pengajuan');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HEADERS.RAB,
+      ['P001','Konsumsi','Makan siang','Konsumsi',2,'Kotak',50000],
+      ['P002','ATK','Buku','ATK & Bahan',3,'Buah',20000]]), 'RAB');
+    const formData = new FormData();
+    formData.append('file', new Blob([XLSX.write(wb,{type:'buffer',bookType:'xlsx'})]),'bulk-draft.xlsx');
+    const parsed = await api('/api/imports/pengajuan/parse',{method:'POST',token,formData});
+    assert.equal(parsed.status,200); assert.equal(parsed.data.groups.filter(g=>g.valid).length,2);
+    const confirmed = await api(`/api/imports/pengajuan/${parsed.data.importId}/confirm`,{method:'POST',token,body:{keys:['P001','P002'],mode:'draft'}});
+    assert.equal(confirmed.status,201); assert.equal(confirmed.data.created.length,2);
+    const [a,b]=confirmed.data.created;
+    const list = await api('/api/submissions?size=200',{token});
+    assert.equal(list.status,200); assert.ok(list.data.submissions.some(s=>s.code===a.code)); assert.ok(list.data.submissions.some(s=>s.code===b.code));
+    const path = `/api/submissions/${a.code}`;
+    const detail = await api(path,{token});
+    assert.equal(detail.status,200); assert.equal(detail.data.submission.title,'Seminar Uji Draft'); assert.equal(detail.data.items.length,1); assert.equal(detail.data.items[0].subtotal,100000);
+    const update = await api(path,{method:'PUT',token,body:{title:'Seminar Uji Draft Diperbarui',category:'Akademik',items:[{...detail.data.items[0],qty:3}]}});
+    assert.equal(update.status,200); assert.equal(update.data.submission.id,a.id); assert.equal(update.data.submission.total_amount,150000);
+    const reload = await api(path,{token}); assert.equal(reload.data.items[0].qty,3);
+    const sent = await api(`${path}/submit`,{method:'POST',token}); assert.equal(sent.status,200); assert.equal(sent.data.submission.id,a.id); assert.equal(sent.data.submission.status,'verifikasi');
+    const after = await api('/api/submissions?size=200',{token}); assert.equal(after.data.total,list.data.total); assert.equal(after.data.submissions.find(s=>s.code===b.code).status,'draft');
+  });
+
   it('Disbursement & LPJ Flow: Termin 1 -> Cair -> LPJ -> Verifikasi SPI -> Termin 2', async () => {
     const unitToken = await loginAs('unit', 'unit_prodi');
     const yayasanToken = await loginAs('yayasan.akademik', 'yayasan');
@@ -268,28 +330,29 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(req2Blocked.status, 400);
 
-    const lpjCreated = await api('/api/lpjs', {
+    const act = await api('/api/finance/activities/PGMI-2025-006', { token: unitToken });
+    assert.equal(act.status, 200);
+    assert.ok(act.data.items.length > 0);
+    assert.equal(act.data.paid, 20000000);
+
+    const lpjForm = act.data.items.map((it, idx) => ({ item_id: it.id, amount: idx === 0 ? act.data.paid : 0 }));
+    const fd1 = new FormData();
+    fd1.append('realizations', JSON.stringify(lpjForm));
+    fd1.append('final', 'false');
+    fd1.append('files', new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' }), 'bukti-t1.pdf');
+    const lpjCreated = await api('/api/finance/activities/PGMI-2025-006/lpj', {
       method: 'POST',
       token: unitToken,
-      body: { submission_code: 'PGMI-2025-006' },
+      formData: fd1,
     });
     assert.equal(lpjCreated.status, 201);
-    const lpjCode = lpjCreated.data.lpj.code;
 
-    await api(`/api/lpjs/${lpjCode}`, {
-      method: 'PUT',
-      token: unitToken,
-      body: { realisasi_belanja: 20000000 },
-    });
-    await api(`/api/lpjs/${lpjCode}/submit`, { method: 'POST', token: unitToken });
-
-    const lpjVerified = await api(`/api/lpjs/${lpjCode}/verify`, {
+    const lpjVerified = await api('/api/finance/activities/PGMI-2025-006/verify', {
       method: 'POST',
       token: bkpuToken,
       body: { decision: 'approve' },
     });
     assert.equal(lpjVerified.status, 200);
-    assert.equal(lpjVerified.data.lpj.status, 'disetujui');
 
     const req2Ok = await api('/api/disbursements', {
       method: 'POST',
@@ -446,6 +509,8 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     const bkpuToken = await loginAs('bkpu', 'bkpu');
     const wr2Token = await loginAs('wr2', 'wakil_rektor_2');
     const rektorToken = await loginAs('rektor', 'rektor');
+    const yayasanToken = await loginAs('yayasan.akademik', 'yayasan');
+    const bendaharaToken = await loginAs('bendahara', 'bendahara_kampus');
 
     const sub = await api('/api/submissions', {
       method: 'POST',
@@ -475,73 +540,97 @@ describe('Adzkia E-Budgeting Backend API (Tahap 4 & Tahap 5)', () => {
     });
     assert.equal(a1.status, 200);
 
-    const lpjRes = await api('/api/lpjs', {
+    const disbReq = await api('/api/disbursements', {
       method: 'POST',
       token: unitToken,
-      body: { submission_code: subCode },
+      body: { submission_code: subCode, termin: 'Termin 1 - Uang Muka 50%', amount: 3000000 },
     });
-    assert.equal(lpjRes.status, 201);
-    const lpjCode = lpjRes.data.lpj.code;
-    assert.equal(lpjRes.data.lpj.status, 'draft');
+    assert.equal(disbReq.status, 201);
+    const disbCode = disbReq.data.disbursement.code;
+    const vDisb = await api(`/api/disbursements/${disbCode}/verify`, {
+      method: 'POST',
+      token: bkpuToken,
+      body: { decision: 'approve', yayasan_category: 'Akademik' },
+    });
+    assert.equal(vDisb.status, 200);
+    const yAcc = await api(`/api/disbursements/${disbCode}/process`, {
+      method: 'POST',
+      token: yayasanToken,
+      body: { decision: 'cair' },
+    });
+    assert.equal(yAcc.status, 200);
+    const bPay = await api(`/api/disbursements/${disbCode}/process`, {
+      method: 'POST',
+      token: bendaharaToken,
+      body: { decision: 'cair' },
+    });
+    assert.equal(bPay.status, 200);
+    assert.equal(bPay.data.disbursement.status, 'cair');
 
-    const rektorEditLpj = await api(`/api/lpjs/${lpjCode}`, {
-      method: 'PUT',
+    const act = await api(`/api/finance/activities/${subCode}`, { token: unitToken });
+    assert.equal(act.status, 200);
+    assert.ok(act.data.items.length > 0);
+    const itemId = act.data.items[0].id;
+    const buildLpjForm = (amount) => {
+      const f = new FormData();
+      f.append('realizations', JSON.stringify(act.data.items.map((it) => ({ item_id: it.id, amount: it.id === itemId ? amount : 0 }))));
+      f.append('final', 'true');
+      f.append('confirmedCompleted', 'true');
+      f.append('files', new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' }), 'bukti-lpj.pdf');
+      return f;
+    };
+
+    const rektorLpj = await api(`/api/finance/activities/${subCode}/lpj`, {
+      method: 'POST',
       token: rektorToken,
-      body: { realisasi_belanja: 1000000 },
+      formData: buildLpjForm(1000000),
     });
-    assert.equal(rektorEditLpj.status, 403);
+    assert.equal(rektorLpj.status, 403);
 
-    const upd1 = await api(`/api/lpjs/${lpjCode}`, {
-      method: 'PUT',
+    const lpjCreated = await api(`/api/finance/activities/${subCode}/lpj`, {
+      method: 'POST',
       token: unitToken,
-      body: { realisasi_belanja: 2500000, description: 'Realisasi awal' },
+      formData: buildLpjForm(2500000),
     });
-    assert.equal(upd1.status, 200);
-    assert.equal(upd1.data.lpj.realisasi_belanja, 2500000);
+    assert.equal(lpjCreated.status, 201);
+    assert.ok(lpjCreated.data.code);
 
-    const subLpj1 = await api(`/api/lpjs/${lpjCode}/submit`, { method: 'POST', token: unitToken });
-    assert.equal(subLpj1.status, 200);
-    assert.equal(subLpj1.data.lpj.status, 'verifikasi');
-
-    const revNoNote = await api(`/api/lpjs/${lpjCode}/verify`, {
+    const revNoNote = await api(`/api/finance/activities/${subCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
       body: { decision: 'revisi', note: '' },
     });
     assert.equal(revNoNote.status, 400);
 
-    const revOk = await api(`/api/lpjs/${lpjCode}/verify`, {
+    const revOk = await api(`/api/finance/activities/${subCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
       body: { decision: 'revisi', note: 'Lampirkan bukti transfer honor.' },
     });
     assert.equal(revOk.status, 200);
-    assert.equal(revOk.data.lpj.status, 'revisi');
+    let actNow = await api(`/api/finance/activities/${subCode}`, { token: unitToken });
+    assert.equal(actNow.data.lpj.status, 'revisi');
 
-    const upd2 = await api(`/api/lpjs/${lpjCode}`, {
-      method: 'PUT',
+    const upd2 = await api(`/api/finance/activities/${subCode}/lpj`, {
+      method: 'POST',
       token: unitToken,
-      body: { realisasi_belanja: 2900000, description: 'Realisasi diperbarui' },
+      formData: buildLpjForm(2900000),
     });
-    assert.equal(upd2.status, 200);
-    assert.equal(upd2.data.lpj.realisasi_belanja, 2900000);
+    assert.equal(upd2.status, 201);
 
-    const subLpj2 = await api(`/api/lpjs/${lpjCode}/submit`, { method: 'POST', token: unitToken });
-    assert.equal(subLpj2.status, 200);
-    assert.equal(subLpj2.data.lpj.status, 'verifikasi');
-
-    const appLpj = await api(`/api/lpjs/${lpjCode}/verify`, {
+    const appLpj = await api(`/api/finance/activities/${subCode}/verify`, {
       method: 'POST',
       token: bkpuToken,
       body: { decision: 'approve', note: 'Lengkap.' },
     });
     assert.equal(appLpj.status, 200);
-    assert.equal(appLpj.data.lpj.status, 'disetujui');
+    actNow = await api(`/api/finance/activities/${subCode}`, { token: unitToken });
+    assert.equal(actNow.data.lpj.status, 'disetujui');
 
-    const editFinal = await api(`/api/lpjs/${lpjCode}`, {
-      method: 'PUT',
+    const editFinal = await api(`/api/finance/activities/${subCode}/lpj`, {
+      method: 'POST',
       token: unitToken,
-      body: { realisasi_belanja: 100000 },
+      formData: buildLpjForm(100000),
     });
     assert.equal(editFinal.status, 400);
   });

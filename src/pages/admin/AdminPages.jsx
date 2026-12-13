@@ -1,8 +1,10 @@
+import RupiahInput from '../../components/ui/RupiahInput';
+import LiveAudit from "../../components/reports/LiveAudit";
 import { useEffect, useState } from 'react';
 import {
   Activity, Building2, CheckCircle2, CircleDollarSign, Clock3, Download,
   KeyRound, Laptop, LockKeyhole, Pencil, Plus, Save, Search, Server,
-  Settings, ShieldCheck, Trash2, UserPlus, UsersRound, Eye,
+  Settings, ShieldCheck, Trash2, UserPlus, UsersRound, UserCheck, UserX,
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
@@ -64,7 +66,6 @@ export function AdminDashboard() {
 
   const stats = data?.stats || { totalUsers: 0, activeUsers: 0, activePercent: 0, systemRoles: 6, logs24h: 0 };
   const dist = data?.roleDistribution || [];
-  const logs = data?.activities || [];
   const activePct = stats.activePercent ?? (stats.totalUsers > 0 ? Math.round((stats.activeUsers / stats.totalUsers) * 100) : 0);
 
   return (
@@ -91,7 +92,7 @@ export function AdminDashboard() {
         <Stat icon={ShieldCheck} label="Role Sistem" value={String(stats.systemRoles || 6)} sub="RBAC institusional" tone="navy" />
         <Stat icon={Activity} label="Aktivitas 24 Jam" value={String(stats.logs24h)} sub={stats.logs24h ? 'Log tercatat' : 'Belum ada kejadian'} tone="slate" />
       </section>
-      <section className="card admin-two-col">
+      <section className="card">
         <div>
           <h3 className="u-h2"><UsersRound size={18} /> Distribusi Akun</h3>
           {dist.length === 0 ? (
@@ -101,19 +102,6 @@ export function AdminDashboard() {
               <table className="u-table">
                 <thead><tr><th>Role</th><th>Jumlah Akun</th></tr></thead>
                 <tbody>{dist.map((r) => <tr key={r.role}><td><b>{ROLE_KEY_TO_UI[r.role] || r.role}</b></td><td>{r.count}</td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        <div>
-          <h3 className="u-h2"><Clock3 size={18} /> Aktivitas Terbaru</h3>
-          {logs.length === 0 ? (
-            <EmptyState title="Belum ada aktivitas" text="Rekam jejak administrator akan ditampilkan di sini." />
-          ) : (
-            <div className="u-scroll">
-              <table className="u-table">
-                <thead><tr><th>Waktu</th><th>Modul</th><th>Keterangan</th></tr></thead>
-                <tbody>{logs.map((l) => <tr key={l.id}><td>{l.created_at}</td><td><b>{l.module}</b></td><td>{l.title}</td></tr>)}</tbody>
               </table>
             </div>
           )}
@@ -128,10 +116,14 @@ export function AdminUsers() {
   const [modal, setModal] = useState(false);
   const [roleModalUser, setRoleModalUser] = useState(null);
   const [editRoles, setEditRoles] = useState([]);
+  const [statusTarget,setStatusTarget]=useState(null);
+  const [statusBusy,setStatusBusy]=useState(false);
+  const [userStatusFilter,setUserStatusFilter]=useState('');
+  const [userRoleFilter,setUserRoleFilter]=useState('');
   const [users, setUsers] = useState([]);
   const [units, setUnits] = useState([]);
   const [q, setQ] = useState('');
-  const [form, setForm] = useState({ name: '', nidn: '', email: '', username: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
+  const [form, setForm] = useState({ name: '', nidn: '', nip: '', email: '', username: '', password: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
 
   const allRoleEntries = Object.entries(ROLE_KEY_TO_UI);
 
@@ -151,16 +143,22 @@ export function AdminUsers() {
   };
 
   const handleCreate = async () => {
-    if (!form.name.trim() || !form.email.trim() || !form.username.trim() || form.roles.length === 0) {
-      toast.push('Nama, email, username, dan minimal satu role wajib diisi.', 'error');
+    if (!form.name.trim() || !form.email.trim() || !form.username.trim() || !form.password || form.roles.length === 0) {
+      toast.push('Nama, email, username, kata sandi, dan minimal satu role wajib diisi.', 'error');
+      return;
+    }
+    if (form.password.length < 6) {
+      toast.push('Kata sandi minimal 6 karakter.', 'error');
       return;
     }
     try {
       await api.post('/admin/users', {
         name: form.name.trim(),
         nidn: form.nidn.trim(),
+        nip: form.nip.trim(),
         email: form.email.trim(),
         username: form.username.trim(),
+        password: form.password,
         role: form.roles[0],
         roles: form.roles,
         unit_id: form.unit_id ? Number(form.unit_id) : null,
@@ -168,7 +166,7 @@ export function AdminUsers() {
         status: 'aktif',
       });
       setModal(false);
-      setForm({ name: '', nidn: '', email: '', username: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
+      setForm({ name: '', nidn: '', nip: '', email: '', username: '', password: '', roles: ['unit_prodi'], unit_id: '', twofa_enabled: true });
       toast.push('Pengguna baru berhasil ditambahkan ke database.');
       load();
     } catch (err) {
@@ -201,18 +199,26 @@ export function AdminUsers() {
     }
   };
 
-  const toggleStatus = async (u) => {
+  const statusLabel = status => ({aktif:'Aktif',pending:'Menunggu Persetujuan',nonaktif:'Nonaktif'}[status]||status);
+  const actionLabel = status => status==='pending'?'Setujui Akun':status==='aktif'?'Nonaktifkan':'Aktifkan';
+  const roleLabel = (u,r) => r==='yayasan'&&u.yayasan_category?`Yayasan - ${u.yayasan_category}`:ROLE_KEY_TO_UI[r]||r;
+  const toggleStatus = async () => {
+    if (!statusTarget || statusBusy) return;
+    const u=statusTarget;
     const nextStatus = u.status === 'aktif' ? 'nonaktif' : 'aktif';
+    setStatusBusy(true);
     try {
-      await api.put(`/admin/users/${u.id}`, { status: nextStatus });
-      toast.push(`Status ${u.name} diubah menjadi ${nextStatus}.`);
+      const res=await api.put(`/admin/users/${u.id}`, { status: nextStatus });
+      setUsers(current=>current.map(row=>row.id===u.id?{...row,...res.user,status:nextStatus}:row));
+      toast.push(u.status==='pending'?`Akun ${u.name} berhasil disetujui.`:`Akun ${u.name} berhasil ${nextStatus==='aktif'?'diaktifkan':'dinonaktifkan'}.`);
+      setStatusTarget(null);
       load();
     } catch (err) {
       toast.push(err?.message || 'Gagal mengubah status.', 'error');
-    }
+    } finally {setStatusBusy(false);}
   };
 
-  const filtered = users.filter((u) => !q.trim() || `${u.name} ${u.nidn} ${u.username} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const filtered = users.filter(u => (!q.trim() || `${u.name} ${u.nidn||''} ${u.nip||''} ${u.username} ${u.email}`.toLowerCase().includes(q.trim().toLowerCase())) && (!userStatusFilter||u.status===userStatusFilter) && (!userRoleFilter||(u.roles||[u.role]).includes(userRoleFilter)));
   const activeCount = users.filter((u) => u.status === 'aktif').length;
   const inactiveCount = users.length - activeCount;
   const twofaCount = users.filter((u) => u.twofa_enabled).length;
@@ -224,10 +230,10 @@ export function AdminUsers() {
         u.name,
         u.username,
         u.email,
-        u.nidn || '-',
-        (u.roles || [u.role]).map((r) => ROLE_KEY_TO_UI[r] || r).join(', '),
+        [u.nip, u.nidn].filter(Boolean).join(' / ') || '-',
+        (u.roles || [u.role]).map((r) => roleLabel(u,r)).join(', '),
         u.unit_name || '-',
-        u.status,
+        statusLabel(u.status),
       ]),
     ], 'Pengguna');
     toast.push('Data pengguna diekspor ke Excel (.xlsx).');
@@ -240,9 +246,9 @@ export function AdminUsers() {
         u.name,
         u.username,
         u.email,
-        (u.roles || [u.role]).map((r) => ROLE_KEY_TO_UI[r] || r).join(', '),
+        (u.roles || [u.role]).map((r) => roleLabel(u,r)).join(', '),
         u.unit_name || '-',
-        u.status,
+        statusLabel(u.status),
       ]),
     ], { title: 'Daftar Pengguna Sistem E-Budgeting' });
     toast.push('Data pengguna diekspor ke PDF (.pdf).');
@@ -265,39 +271,44 @@ export function AdminUsers() {
       <section className="card">
         <div className="u-filters">
           <label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama lengkap, NIP, atau username..." /></label>
-          <select className="u-select"><option>Semua Role</option></select>
-          <select className="u-select"><option>Semua Status</option></select>
+          <select className="u-select" value={userRoleFilter} onChange={e=>setUserRoleFilter(e.target.value)}><option value="">Semua Role</option>{allRoleEntries.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
+          <select className="u-select" value={userStatusFilter} onChange={e=>setUserStatusFilter(e.target.value)}><option value="">Semua Status</option>{['pending','aktif','nonaktif'].map(status=><option key={status} value={status}>{statusLabel(status)}</option>)}</select>
         </div>
-        {filtered.length === 0 ? <EmptyState title="Belum ada pengguna terdaftar" text="Gunakan tombol Tambah Pengguna Baru untuk membuat akun pertama." /> :
-          <div className="u-scroll"><table className="u-table"><thead><tr><th>Nama</th><th>NIP / NIPY</th><th>Role Diizinkan</th><th>Unit</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map((u) => {
+        {filtered.length === 0 ? <EmptyState title="Tidak ada pengguna yang cocok" text="Ubah filter atau tambah pengguna baru." /> :
+          <div className="u-scroll"><table className="u-table" style={{minWidth:950}}><thead><tr><th>Nama</th><th>NIP / NIPY</th><th>Role Diizinkan</th><th>Unit</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{filtered.map((u) => {
             const uRoles = Array.isArray(u.roles) && u.roles.length > 0 ? u.roles : [u.role];
             return (
               <tr key={u.id}>
                 <td><b>{u.name}</b><div style={{ fontSize: '0.78rem', color: '#64748b' }}>{u.email} ({u.username})</div></td>
-                <td>{u.nidn || '-'}</td>
+                <td>{[u.nip, u.nidn].filter(Boolean).join(' / ') || '-'}</td>
                 <td>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                    {uRoles.map((r) => <span key={r} className="u-badge u-badge-sky">{ROLE_KEY_TO_UI[r] || r}</span>)}
+                    {uRoles.map((r) => <span key={r} className="u-badge u-badge-sky">{roleLabel(u,r)}</span>)}
                   </div>
                 </td>
                 <td>{u.unit_name || '-'}</td>
-                <td><span className={`u-badge ${u.status === 'aktif' ? 'u-badge-green' : 'u-badge-amber'}`}>{u.status === 'aktif' ? 'Aktif' : u.status}</span></td>
+                <td style={{minWidth:145}}><span style={{whiteSpace:'normal',wordBreak:'normal',overflowWrap:'normal'}} className={`u-badge ${u.status==='aktif'?'u-badge-green':u.status==='pending'?'u-badge-amber':'u-badge-red'}`}>{statusLabel(u.status)}</span></td>
                 <td>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexWrap:'wrap', gap: 6, alignItems: 'center', minWidth:155 }}>
                     <button type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => openRoleModal(u)}><ShieldCheck size={14} /> Atur Role</button>
-                    <button type="button" className="u-iconbtn" title={u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan / Setujui'} onClick={() => toggleStatus(u)}><Eye size={16} /></button>
+                    <button type="button" className={`u-btn u-btn-sm ${u.status==='aktif'?'u-btn-danger':'u-btn-primary'}`} disabled={statusBusy} onClick={()=>setStatusTarget(u)}>{u.status==='aktif'?<UserX size={14}/>:<UserCheck size={14}/>} {actionLabel(u.status)}</button>
                   </div>
                 </td>
               </tr>
             );
           })}</tbody></table></div>}
       </section>
+      <Modal open={Boolean(statusTarget)} title={statusTarget?actionLabel(statusTarget.status):'Konfirmasi akun'} onClose={()=>{if(!statusBusy)setStatusTarget(null);}} footer={<><button type="button" className="u-btn u-btn-outline" disabled={statusBusy} onClick={()=>setStatusTarget(null)}>Batal</button><button type="button" className={`u-btn ${statusTarget?.status==='aktif'?'u-btn-danger':'u-btn-primary'}`} disabled={statusBusy} onClick={toggleStatus}>{statusBusy?'Memproses...':statusTarget?actionLabel(statusTarget.status):'Konfirmasi'}</button></>}>
+        {statusTarget&&<><p>{statusTarget.status==='aktif'?'Nonaktifkan akses akun ini?':statusTarget.status==='pending'?'Setujui pendaftaran dan aktifkan akses akun ini?':'Aktifkan kembali akses akun ini?'}</p><div className="u-note"><div><b>{statusTarget.name}</b><p>{statusTarget.email}</p><p>{(statusTarget.roles||[statusTarget.role]).map(r=>roleLabel(statusTarget,r)).join(', ')}</p><p>Status saat ini: {statusLabel(statusTarget.status)}</p></div></div></>}
+      </Modal>
       <Modal open={modal} onClose={() => setModal(false)} title="Tambah Pengguna & Akun Baru" wide footer={<FormActions onCancel={() => setModal(false)} onSubmit={handleCreate} submitLabel="Simpan & Terbitkan Akun" />}>
         <div className="u-grid-2">
           <Field label="Nama Lengkap & Gelar" required><input className="u-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Contoh: Dr. Rahmat Hidayat, M.Kom." /></Field>
-          <Field label="NIP / NIPY Kampus" required><input className="u-input" value={form.nidn} onChange={(e) => setForm({ ...form, nidn: e.target.value })} placeholder="Contoh: 198705122014021003" /></Field>
+          <Field label="NIP (opsional)"><input className="u-input" value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} placeholder="Contoh: 198705122014021003" /></Field>
+          <Field label="NIDN / NIPY (opsional)"><input className="u-input" value={form.nidn} onChange={(e) => setForm({ ...form, nidn: e.target.value })} placeholder="Contoh: 1024088501" /></Field>
           <Field label="Email Resmi Kampus" required><input className="u-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="nama.pegawai@adzkia.ac.id" /></Field>
           <Field label="Username SSO" required><input className="u-input" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} placeholder="bkpu.nama" /></Field>
+          <Field label="Kata Sandi" required><input className="u-input" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Minimal 6 karakter" /></Field>
           <Field label="Satuan Kerja / Unit / Prodi"><select className="u-select" value={form.unit_id} onChange={(e) => setForm({ ...form, unit_id: e.target.value })}><option value="">Pilih satuan kerja</option>{units.map((un) => <option key={un.id} value={un.id}>{un.name}</option>)}</select></Field>
         </div>
         <div className="u-field" style={{ marginTop: '0.75rem' }}>
@@ -384,7 +395,9 @@ export function AdminRoles() {
     }
     try {
       await api.put('/admin/roles', { permissions });
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   };
 
   return (
@@ -571,13 +584,12 @@ export function AdminPeriods() {
 
     setSaving(true);
     try {
-      if (editingId) {
-        await api.put(`/master/periods/${editingId}`, payload);
-        toast.push('Periode anggaran dan distribusi pagu unit berhasil diperbarui.');
-      } else {
-        await api.post('/master/periods', payload);
-        toast.push('Periode anggaran berhasil disimpan dan pagu tiap unit telah disinkronkan.');
-      }
+      const res = editingId
+        ? await api.put(`/master/periods/${editingId}`, payload)
+        : await api.post('/master/periods', payload);
+      toast.push(editingId ? 'Periode anggaran dan distribusi pagu unit berhasil diperbarui.' : 'Periode anggaran berhasil disimpan dan pagu tiap unit telah disinkronkan.');
+      const warns = Array.isArray(res?.warnings) ? res.warnings : [];
+      for (const w of warns) toast.push(String(w), 'error');
       setOpen(false);
       load();
     } catch (err) {
@@ -712,14 +724,12 @@ export function AdminPeriods() {
                 <input className="u-input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
               </Field>
               <Field label="Jumlah Anggaran / Total Pagu (Rp)" required hint={totalPaguNum > 0 ? `Terbaca: ${formatRupiah(totalPaguNum)}` : 'Masukkan total anggaran periode dalam Rupiah'}>
-                <input
+                <RupiahInput
                   className="u-input"
-                  type="number"
                   min="0"
-                  step="1000000"
                   value={form.total_pagu}
-                  onChange={(e) => setForm({ ...form, total_pagu: e.target.value })}
-                  placeholder="Contoh: 5000000000"
+                  onValueChange={(value) => setForm({ ...form, total_pagu: value })}
+                  placeholder="Contoh: 5.000.000.000"
                 />
               </Field>
               <Field label="Batas Akhir LPJ">
@@ -875,6 +885,7 @@ function CalendarRangeIcon(props) { return <Clock3 {...props} />; }
 export function AdminCategories() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState(null);
   const [cats, setCats] = useState([]);
   const [form, setForm] = useState({ code: '', name: '', pillar: 'Pilar Pendidikan', status: 'aktif', plafon: '' });
 
@@ -883,14 +894,37 @@ export function AdminCategories() {
   };
   useEffect(() => { load(); }, []);
 
+  const openEdit = (c) => {
+    setEditId(c.id);
+    setForm({ code: c.code, name: c.name, pillar: c.pillar || 'Pilar Pendidikan', status: c.status || 'aktif', plafon: c.plafon ?? '' });
+    setOpen(true);
+  };
+
   const handleSave = async () => {
     if (!form.code || !form.name) return;
     try {
-      await api.post('/master/categories', { ...form, plafon: Number(form.plafon || 0) });
-      setOpen(false);
-      load();
+      const payload = { ...form, plafon: Number(form.plafon || 0) };
+      if (editId) {
+        await api.put(`/master/categories/${editId}`, payload);
+        toast.push('Kategori diperbarui.');
+      } else {
+        await api.post('/master/categories', payload);
+        toast.push('Kategori ditambahkan.');
+      }
+      setOpen(false); setEditId(null); load();
     } catch (err) {
       toast.push(err?.message || 'Gagal menyimpan kategori.', 'error');
+    }
+  };
+
+  const handleDelete = async (c) => {
+    if (!window.confirm(`Hapus kategori "${c.name}"?`)) return;
+    try {
+      await api.del(`/master/categories/${c.id}`);
+      toast.push('Kategori dihapus.');
+      load();
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus kategori.', 'error');
     }
   };
 
@@ -907,32 +941,58 @@ export function AdminCategories() {
       <section className="card">
         <div className="u-filters"><label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" placeholder="Cari kode akun atau uraian belanja..." /></label><select className="u-select"><option>Semua Pilar</option></select></div>
         {cats.length === 0 ? <EmptyState title="Belum ada kategori anggaran" text="Tambahkan sub-akun belanja untuk membentuk struktur kategori." /> :
-          <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode Akun</th><th>Nama Kategori</th><th>Pilar</th><th>Kategori Belanja</th><th className="num">Plafon</th><th>Status</th></tr></thead><tbody>{cats.map((c) => <tr key={c.id}><td><b>{c.code}</b></td><td>{c.name}</td><td>{c.pillar}</td><td>{c.spend_category}</td><td className="num">{formatRupiah(c.plafon)}</td><td><span className="u-badge u-badge-green">{c.status}</span></td></tr>)}</tbody></table></div>}
+          <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode Akun</th><th>Nama Kategori</th><th>Pilar</th><th>Kategori Belanja</th><th className="num">Plafon</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{cats.map((c) => <tr key={c.id}><td><b>{c.code}</b></td><td>{c.name}</td><td>{c.pillar}</td><td>{c.spend_category}</td><td className="num">{formatRupiah(c.plafon)}</td><td><span className="u-badge u-badge-green">{c.status}</span></td><td><div style={{ display: 'flex', gap: '0.35rem' }}><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => openEdit(c)}>Ubah</button><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleDelete(c)}>Hapus</button></div></td></tr>)}</tbody></table></div>}
       </section>
-      <Modal open={open} onClose={() => setOpen(false)} title="Tambah Sub-Akun Belanja" wide footer={<FormActions onCancel={() => setOpen(false)} onSubmit={handleSave} />}>
-        <div className="u-grid-2"><Field label="Kode Akun / MAK" required><input className="u-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="5.1.xx.xx" /></Field><Field label="Nama Kategori" required><select className="u-select" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}><option value="">Pilih kategori</option><option>Akademik</option><option>Non Akademik</option><option>Internal</option></select></Field><Field label="Pilar Yayasan" required><select className="u-select" value={form.pillar} onChange={(e) => setForm({ ...form, pillar: e.target.value })}><option>Pilar Pendidikan</option><option>Sekretariat / BSDM</option><option>Sosial & Kemaslahatan</option></select></Field><Field label="Status" required><select className="u-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></Field><div className="u-grid-2"><Field label="Plafon" required><input className="u-input" type="number" value={form.plafon} onChange={(e) => setForm({ ...form, plafon: e.target.value })} placeholder="0" /></Field></div></div>
+      <Modal open={open} onClose={() => { setOpen(false); setEditId(null); }} title={editId ? 'Ubah Sub-Akun Belanja' : 'Tambah Sub-Akun Belanja'} wide footer={<FormActions onCancel={() => { setOpen(false); setEditId(null); }} onSubmit={handleSave} />}>
+        <div className="u-grid-2"><Field label="Kode Akun / MAK" required><input className="u-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="5.1.xx.xx" /></Field><Field label="Nama Kategori" required><select className="u-select" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}><option value="">Pilih kategori</option><option>Akademik</option><option>Non Akademik</option><option>Internal</option></select></Field><Field label="Pilar Yayasan" required><select className="u-select" value={form.pillar} onChange={(e) => setForm({ ...form, pillar: e.target.value })}><option>Pilar Pendidikan</option><option>Sekretariat / BSDM</option><option>Sosial & Kemaslahatan</option></select></Field><Field label="Status" required><select className="u-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></Field><div className="u-grid-2"><Field label="Plafon" required><RupiahInput className="u-input" value={form.plafon} onValueChange={(value) => setForm({ ...form, plafon: value })} placeholder="0" /></Field></div></div>
       </Modal>
     </div>
   );
 }
 
 export function AdminUnits() {
+  const toast = useToast();
   const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState(null);
   const [units, setUnits] = useState([]);
-  const [form, setForm] = useState({ name: '', code: '', parent_faculty: 'Fakultas Tarbiyah & Keguruan', type: 'Program Studi', head_name: '', bsi_account: '', pagu_allocated: 300000000 });
+  const [form, setForm] = useState({ name: '', code: '', parent_faculty: 'Fakultas Tarbiyah & Keguruan', type: 'Program Studi', head_name: '', bsi_account: '', pagu_allocated: 300000000, status: 'aktif' });
 
   const load = () => {
     api.get('/master/units').then((res) => setUnits(res?.units || [])).catch(() => {});
   };
   useEffect(() => { load(); }, []);
 
+  const openEdit = (u) => {
+    setEditId(u.id);
+    setForm({ name: u.name, code: u.code, parent_faculty: u.parent_faculty || '', type: u.type || 'Program Studi', head_name: u.head_name || '', bsi_account: u.bsi_account || '', pagu_allocated: u.pagu_allocated ?? 0, status: u.status || 'aktif' });
+    setOpen(true);
+  };
+
   const handleSave = async () => {
     if (!form.name || !form.code) return;
     try {
-      await api.post('/master/units', form);
-      setOpen(false);
+      if (editId) {
+        await api.put(`/master/units/${editId}`, form);
+        toast.push('Satuan kerja diperbarui.');
+      } else {
+        await api.post('/master/units', form);
+        toast.push('Satuan kerja ditambahkan.');
+      }
+      setOpen(false); setEditId(null); load();
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menyimpan satuan kerja.', 'error');
+    }
+  };
+
+  const handleDelete = async (u) => {
+    if (!window.confirm(`Hapus satuan kerja "${u.name}"?`)) return;
+    try {
+      await api.del(`/master/units/${u.id}`);
+      toast.push('Satuan kerja dihapus.');
       load();
-    } catch {}
+    } catch (err) {
+      toast.push(err?.message || 'Gagal menghapus satuan kerja.', 'error');
+    }
   };
 
   const totalPagu = units.reduce((a, u) => a + Number(u.pagu_allocated || 0), 0);
@@ -942,9 +1002,9 @@ export function AdminUnits() {
     <section className="card">
       <div className="u-filters"><label className="u-iwrap grow"><Search size={16} className="ic" /><input className="u-input has-ic" placeholder="Cari kode unit, prodi, atau pejabat..." /></label><select className="u-select"><option>Semua Induk</option></select><select className="u-select"><option>Semua Status</option></select></div>
       {units.length === 0 ? <EmptyState title="Belum ada satuan kerja" text="Tambahkan unit kerja atau program studi pertama." /> :
-        <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode</th><th>Nama Satuan Kerja</th><th>Induk / Fakultas</th><th>Jenis</th><th>Penanggung Jawab</th><th>Rekening BSI</th><th className="num">Pagu</th></tr></thead><tbody>{units.map((u) => <tr key={u.id}><td><b>{u.code}</b></td><td>{u.name}</td><td>{u.parent_faculty}</td><td>{u.type}</td><td>{u.head_name}</td><td>{u.bsi_account}</td><td className="num">{formatRupiah(u.pagu_allocated)}</td></tr>)}</tbody></table></div>}
+        <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode</th><th>Nama Satuan Kerja</th><th>Induk / Fakultas</th><th>Jenis</th><th>Penanggung Jawab</th><th>Rekening BSI</th><th className="num">Pagu</th><th>Status</th><th>Aksi</th></tr></thead><tbody>{units.map((u) => <tr key={u.id}><td><b>{u.code}</b></td><td>{u.name}</td><td>{u.parent_faculty}</td><td>{u.type}</td><td>{u.head_name}</td><td>{u.bsi_account}</td><td className="num">{formatRupiah(u.pagu_allocated)}</td><td><span className={`u-badge ${u.status === 'aktif' ? 'u-badge-green' : 'u-badge-slate'}`}>{u.status}</span></td><td><div style={{ display: 'flex', gap: '0.35rem' }}><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => openEdit(u)}>Ubah</button><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleDelete(u)}>Hapus</button></div></td></tr>)}</tbody></table></div>}
     </section>
-    <Modal open={open} onClose={() => setOpen(false)} title="Tambah Satuan Kerja Baru" wide footer={<FormActions onCancel={() => setOpen(false)} onSubmit={handleSave} />}>
+    <Modal open={open} onClose={() => { setOpen(false); setEditId(null); }} title={editId ? 'Ubah Satuan Kerja' : 'Tambah Satuan Kerja Baru'} wide footer={<FormActions onCancel={() => { setOpen(false); setEditId(null); }} onSubmit={handleSave} />}>
       <div className="u-grid-2"><Field label="Nama Satuan Kerja" required><input className="u-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field><Field label="Kode Unit" required><input className="u-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="prodi-baru" /></Field><Field label="Induk / Fakultas" required><input className="u-input" value={form.parent_faculty} onChange={(e) => setForm({ ...form, parent_faculty: e.target.value })} /></Field><Field label="Jenis" required><select className="u-select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}><option>Program Studi</option><option>Fakultas</option><option>Biro</option><option>Lembaga</option></select></Field><Field label="Pejabat Penanggung Jawab" required><input className="u-input" value={form.head_name} onChange={(e) => setForm({ ...form, head_name: e.target.value })} /></Field><Field label="Nomor Rekening BSI" required><input className="u-input" value={form.bsi_account} onChange={(e) => setForm({ ...form, bsi_account: e.target.value })} /></Field></div>
     </Modal>
   </div>;
@@ -966,56 +1026,21 @@ export function AdminConfig() {
   const saveCfg = async () => {
     try {
       await api.put('/admin/configs', { configs });
-    } catch {}
+    } catch {
+      /* ignore */
+    }
   };
 
   const currentTabConfigs = configs.filter((c) => c.tab === tab);
 
   return <div className="upage"><PageHeader title="Konfigurasi Sistem & Parameter Teknis" subtitle="Kelola parameter identitas, keamanan, integrasi, dan penjadwalan ERP." accent badge={<span className="u-tag">Tier-1 Root</span>} actions={<><button className="u-btn u-btn-outline">Kembalikan Default</button><button className="u-btn u-btn-primary" onClick={saveCfg}><Save size={15} /> Simpan Konfigurasi</button></>} />
-    <section className="admin-config-status card"><span><b>Versi ERP</b> v2.4.0-ERP</span><span><b>Status Dokumen</b> Security Hardened</span><span><b>Database</b> MySQL (adzkia_ebudgeting)</span></section>
+    <section className="admin-config-status card"><span><b>Versi ERP</b> v2.4.0-ERP</span><span><b>Status Dokumen</b> Security Hardened</span><span><b>Database</b> MySQL (3NF)</span></section>
     <div className="u-tabs">{tabs.map((x) => <button key={x} className={`u-tab ${tab === x ? 'on' : ''}`} onClick={() => setTab(x)}>{x}</button>)}</div>
-    <section className="card"><h3 className="u-h2"><Settings size={18} /> {tab}</h3>{currentTabConfigs.length > 0 ? <div className="u-grid-2">{currentTabConfigs.map((c) => <Field key={c.key} label={c.label}><input className="u-input" value={c.value} onChange={(e) => updateVal(c.key, e.target.value)} /></Field>)}</div> : <EmptyState title={`Konfigurasi ${tab}`} text="Parameter ini siap dihubungkan dengan konfigurasi backend." />}</section>
+    <section className="card"><h3 className="u-h2"><Settings size={18} /> {tab}</h3>{currentTabConfigs.length > 0 ? <div className="u-grid-2">{currentTabConfigs.map((c) => <Field key={c.key} label={c.label}>{c.key === 'require_2fa_high_value' ? <RupiahInput className="u-input" min="0" value={c.value} onValueChange={(value) => updateVal(c.key, value)} /> : <input className="u-input" value={c.value} onChange={(e) => updateVal(c.key, e.target.value)} />}</Field>)}</div> : <EmptyState title={`Konfigurasi ${tab}`} text="Parameter ini siap dihubungkan dengan konfigurasi backend." />}</section>
   </div>;
 }
 
-export function AdminAudit() {
-  const toast = useToast();
-  const [logs, setLogs] = useState([]);
-  const [total, setTotal] = useState(0);
-
-  useEffect(() => {
-    api.get('/admin/audit-logs?size=50').then((res) => {
-      setLogs(res?.logs || []);
-      setTotal(res?.total || 0);
-    }).catch(() => {});
-  }, []);
-
-  const exportAuditExcel = () => {
-    downloadExcel('Audit_Log_Sistem_EBudgeting.xlsx', [
-      ['Waktu', 'Pengguna', 'Role', 'Modul', 'Aksi', 'Judul', 'Detail', 'IP'],
-      ...logs.map((l) => [l.created_at, l.user_name, l.user_role, l.module, l.action, l.title, l.detail || '-', l.ip_address]),
-    ], 'Audit_Log');
-    toast.push('Audit log diekspor ke Excel (.xlsx).');
-  };
-
-  const exportAuditPdf = () => {
-    downloadPdf('Audit_Log_Sistem_EBudgeting.pdf', [
-      ['Waktu', 'Pengguna', 'Role', 'Modul', 'Aksi', 'Judul', 'IP'],
-      ...logs.map((l) => [l.created_at, l.user_name, l.user_role, l.module, l.action, l.title, l.ip_address]),
-    ], { title: 'Audit Log & Rekam Jejak Sistem E-Budgeting' });
-    toast.push('Audit log diekspor ke PDF (.pdf).');
-  };
-
-  return <div className="upage"><PageHeader title="Audit Log & Rekam Jejak Sistem" subtitle="Pantau aktivitas operasional, autentikasi, perubahan konfigurasi, dan transaksi." accent actions={<><button type="button" className="u-btn u-btn-outline" onClick={exportAuditExcel}><Download size={15} /> Ekspor Excel</button><button type="button" className="u-btn u-btn-primary" onClick={exportAuditPdf}>Ekspor PDF</button></>} />
-    <section className="admin-stat-grid admin-stat-grid-4"><Stat icon={ScrollIcon} label="Total Entri" value={String(total)} /><Stat icon={Activity} label="Ditampilkan" value={String(logs.length)} /><Stat icon={ShieldCheck} label="Integritas Hash" value="Terverifikasi" tone="green" /><Stat icon={LockKeyhole} label="Anomali" value="0" tone="navy" /></section>
-    <section className="card">
-      <div className="u-filters"><input className="u-input" type="date" /><select className="u-select"><option>Semua Pengguna</option></select><select className="u-select"><option>Semua Modul</option></select><select className="u-select"><option>Semua Status</option></select></div>
-      {logs.length === 0 ? <EmptyState title="Belum ada rekam jejak" text="Aktivitas sistem akan tercatat otomatis setelah backend terhubung." /> :
-        <div className="u-scroll"><table className="u-table"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Role</th><th>Modul</th><th>Aksi</th><th>Judul & Detail</th><th>IP</th></tr></thead><tbody>{logs.map((l) => <tr key={l.id}><td>{l.created_at}</td><td><b>{l.user_name}</b></td><td>{l.user_role}</td><td>{l.module}</td><td><span className="u-badge u-badge-sky">{l.action}</span></td><td><b>{l.title}</b>{l.detail ? <div style={{ fontSize: '0.78rem', color: '#64748b' }}>{l.detail}</div> : null}</td><td>{l.ip_address}</td></tr>)}</tbody></table></div>}
-    </section>
-  </div>;
-}
-function ScrollIcon(props) { return <Activity {...props} />; }
+export function AdminAudit(){return <LiveAudit/>;}
 
 export function AdminNotifications() {
   const toast = useToast();
@@ -1117,8 +1142,121 @@ export function AdminProfile() {
     {profileErr && <div className="card" style={{ borderLeft: '4px solid #b4121f', color: '#991b1b' }}>{profileErr}</div>}
     <section className="card admin-profile-head"><div className="admin-profile-avatar">A</div><div><h2>{me?.name || 'Administrator Sistem'}</h2><p>{me?.rank || 'Super Admin Tier 1'} • {me?.email || 'admin@adzkia.ac.id'}</p><span className="u-badge u-badge-green">2FA Aktif</span></div></section>
     <section className="admin-profile-grid">
-      <div className="card"><h3 className="u-h2"><KeyRound size={18} /> Kredensial & Keamanan</h3>{me ? <div className="u-grid-2"><Field label="Username"><input className="u-input" readOnly value={me.username || ''} /></Field><Field label="Email"><input className="u-input" readOnly value={me.email || ''} /></Field><Field label="NIDN / NIP"><input className="u-input" readOnly value={me.nidn || ''} /></Field><Field label="Telepon"><input className="u-input" readOnly value={me.phone || ''} /></Field></div> : <EmptyState title="Belum ada preferensi profil" text="Data profil dan perangkat 2FA dapat ditampilkan setelah akun dilengkapi." />}</div>
+      <div className="card"><h3 className="u-h2"><KeyRound size={18} /> Kredensial & Keamanan</h3>{me ? <div className="u-grid-2"><Field label="Username"><input className="u-input" readOnly value={me.username || ''} /></Field><Field label="Email"><input className="u-input" readOnly value={me.email || ''} /></Field><Field label="NIP"><input className="u-input" readOnly value={me.nip || ''} /></Field><Field label="NIDN / NIP"><input className="u-input" readOnly value={me.nidn || ''} /></Field><Field label="Telepon"><input className="u-input" readOnly value={me.phone || ''} /></Field></div> : <EmptyState title="Belum ada preferensi profil" text="Data profil dan perangkat 2FA dapat ditampilkan setelah akun dilengkapi." />}</div>
       <div className="card"><h3 className="u-h2"><Laptop size={18} /> Sesi Perangkat Aktif</h3>{sessionsErr && <p className="u-err">{sessionsErr}</p>}{sessions.length === 0 ? <EmptyState title="Belum ada sesi" text="Perangkat yang telah masuk akan muncul di sini." /> : <div className="u-scroll"><table className="u-table"><thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead><tbody>{sessions.map((s) => <tr key={s.id}><td><b>{s.device}</b> {Boolean(s.current) && <span className="u-badge u-badge-green">Sesi Ini</span>}</td><td>{s.ip_address}</td><td>{s.last_active_at}</td><td>{!s.current && <button type="button" className="u-btn u-btn-sm u-btn-outline" disabled={revokingId === s.id} onClick={() => revokeSession(s)}>{revokingId === s.id ? 'Mengeluarkan...' : 'Keluarkan'}</button>}</td></tr>)}</tbody></table></div>}</div>
     </section>
+  </div>;
+}
+
+export function AdminSbm() {
+  const toast = useToast();
+  const [rows, setRows] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [form, setForm] = useState({ component: '', unit: '', max_rate: '', spend_category: 'Lain-lain', year: '2024' });
+
+  const load = () => api.get('/master/sbm').then((res) => setRows(res?.tariffs || [])).catch(() => {});
+  useEffect(() => { load(); }, []);
+
+  const openEdit = (t) => { setEditId(t.id); setForm({ component: t.component, unit: t.unit, max_rate: t.max_rate, spend_category: t.spend_category || 'Lain-lain', year: t.year || '2024' }); setOpen(true); };
+  const handleSave = async () => {
+    if (!form.component || !form.unit || !(Number(form.max_rate) > 0)) { toast.push('Lengkapi komponen, satuan, dan batas tarif (> 0).', 'error'); return; }
+    try {
+      if (editId) await api.put(`/master/sbm/${editId}`, form);
+      else await api.post('/master/sbm', form);
+      setOpen(false); setEditId(null); load(); toast.push(editId ? 'Tarif SBB diperbarui.' : 'Tarif SBB ditambahkan.');
+    } catch (err) { toast.push(err?.message || 'Gagal menyimpan tarif SBB.', 'error'); }
+  };
+  const handleDelete = async (t) => {
+    if (!window.confirm(`Hapus tarif SBB "${t.component}"?`)) return;
+    try { await api.del(`/master/sbm/${t.id}`); toast.push('Tarif SBB dihapus.'); load(); }
+    catch (err) { toast.push(err?.message || 'Gagal menghapus tarif SBB.', 'error'); }
+  };
+
+  return <div className="upage"><PageHeader title="Master Tarif Satuan Biaya (SBB)" subtitle="Kelola komponen belanja, satuan, dan batas tarif standar." accent actions={<button className="u-btn u-btn-primary" onClick={() => { setEditId(null); setForm({ component: '', unit: '', max_rate: '', spend_category: 'Lain-lain', year: '2024' }); setOpen(true); }}><Plus size={15} /> Tambah Tarif</button>} />
+    <section className="card">
+      {rows.length === 0 ? <EmptyState title="Belum ada tarif SBB" text="Tambahkan komponen belanja standar beserta batas tarifnya." /> :
+        <div className="u-scroll"><table className="u-table"><thead><tr><th>Komponen</th><th>Satuan</th><th className="num">Batas Tarif</th><th>Kategori Belanja</th><th>Tahun</th><th>Aksi</th></tr></thead><tbody>{rows.map((t) => <tr key={t.id}><td><b>{t.component}</b></td><td>{t.unit}</td><td className="num">{formatRupiah(t.max_rate)}</td><td>{t.spend_category}</td><td>{t.year}</td><td><div style={{ display: 'flex', gap: '0.35rem' }}><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => openEdit(t)}>Ubah</button><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleDelete(t)}>Hapus</button></div></td></tr>)}</tbody></table></div>}
+    </section>
+    <Modal open={open} onClose={() => { setOpen(false); setEditId(null); }} title={editId ? 'Ubah Tarif SBB' : 'Tambah Tarif SBB'} footer={<FormActions onCancel={() => { setOpen(false); setEditId(null); }} onSubmit={handleSave} />}>
+      <div className="u-grid-2"><Field label="Komponen Belanja" required><input className="u-input" value={form.component} onChange={(e) => setForm({ ...form, component: e.target.value })} placeholder="Honorarium narasumber" /></Field><Field label="Satuan" required><input className="u-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="per jam" /></Field><Field label="Batas Tarif (Rp)" required><input className="u-input" type="number" min="0" value={form.max_rate} onChange={(e) => setForm({ ...form, max_rate: e.target.value })} /></Field><Field label="Kategori Belanja"><input className="u-input" value={form.spend_category} onChange={(e) => setForm({ ...form, spend_category: e.target.value })} /></Field><Field label="Tahun"><input className="u-input" value={form.year} onChange={(e) => setForm({ ...form, year: e.target.value })} /></Field></div>
+    </Modal>
+  </div>;
+}
+
+const STRATEGIC_LEVELS = [
+  { key: 'goals', label: 'Tujuan', parent: null },
+  { key: 'strategies', label: 'Strategi', parent: 'goals' },
+  { key: 'programs', label: 'Program', parent: 'strategies' },
+  { key: 'targets', label: 'Sasaran', parent: 'programs' },
+  { key: 'indicators', label: 'Indikator', parent: 'targets' },
+];
+
+export function AdminStrategic() {
+  const toast = useToast();
+  const [data, setData] = useState({ goals: [], strategies: [], programs: [], targets: [], indicators: [] });
+  const [modal, setModal] = useState(null); // {level, edit}
+  const [form, setForm] = useState({ code: '', name: '', parent_id: '', description: '', unit: '', target_value: '', status: 'aktif' });
+
+  const load = () => api.get('/master/strategic').then(setData).catch(() => {});
+  useEffect(() => { load(); }, []);
+
+  const parentOptions = (level) => {
+    const p = STRATEGIC_LEVELS.find((l) => l.key === level)?.parent;
+    if (!p) return [];
+    return (data[p] || []).map((x) => ({ id: x.id, label: `${x.code} — ${x.name}` }));
+  };
+
+  const openAdd = (level) => { setModal({ level }); setForm({ code: '', name: '', parent_id: '', description: '', unit: '', target_value: '', status: 'aktif' }); };
+  const openEdit = (level, item) => {
+    setModal({ level, edit: item });
+    const parentKey = STRATEGIC_LEVELS.find((l) => l.key === level)?.parent;
+    const parentId = parentKey ? item[parentKey === 'goals' ? 'goal_id' : parentKey === 'strategies' ? 'strategy_id' : parentKey === 'programs' ? 'program_id' : 'target_id'] : '';
+    setForm({ code: item.code, name: item.name, parent_id: parentId ? String(parentId) : '', description: item.description || '', unit: item.unit || '', target_value: item.target_value ?? '', status: item.status || 'aktif' });
+  };
+
+  const handleSave = async () => {
+    if (!form.code.trim() || !form.name.trim()) { toast.push('Kode dan nama wajib diisi.', 'error'); return; }
+    const lv = STRATEGIC_LEVELS.find((l) => l.key === modal.level);
+    const parentKey = lv.parent ? lv.parent.replace(/s$/, '_id') : null;
+    const payload = { code: form.code.trim(), name: form.name.trim(), description: form.description, status: form.status };
+    if (lv.key === 'indicators') { payload.unit = form.unit; payload.target_value = form.target_value === '' ? null : Number(form.target_value); }
+    if (parentKey) {
+      if (!form.parent_id) { toast.push(`Pilih ${STRATEGIC_LEVELS.find((l) => l.key === lv.parent).label} induk.`, 'error'); return; }
+      payload[parentKey] = Number(form.parent_id);
+    }
+    try {
+      if (modal.edit) await api.put(`/master/strategic/${modal.level}/${modal.edit.id}`, payload);
+      else await api.post(`/master/strategic/${modal.level}`, payload);
+      setModal(null); load(); toast.push(`${lv.label} disimpan.`);
+    } catch (err) { toast.push(err?.message || `Gagal menyimpan ${lv.label}.`, 'error'); }
+  };
+
+  const handleDelete = async (level, item) => {
+    if (!window.confirm(`Hapus ${STRATEGIC_LEVELS.find((l) => l.key === level).label} "${item.name}"?`)) return;
+    try { await api.del(`/master/strategic/${level}/${item.id}`); toast.push('Data dihapus.'); load(); }
+    catch (err) { toast.push(err?.message || 'Gagal menghapus.', 'error'); }
+  };
+
+  const activeModal = modal ? STRATEGIC_LEVELS.find((l) => l.key === modal.level) : null;
+
+  return <div className="upage"><PageHeader title="Master Tujuan, Strategi, Program, Sasaran & Indikator" subtitle="Kelola hierarki perencanaan strategis yang menjadi acuan formulir pengajuan." accent />
+    {STRATEGIC_LEVELS.map((lv) => (
+      <section className="card" key={lv.key} style={{ marginBottom: '1rem' }}>
+        <div className="u-section-head"><div><h2>{lv.label}</h2><p>{(data[lv.key] || []).length} entri</p></div><button type="button" className="u-btn u-btn-primary u-btn-sm" onClick={() => openAdd(lv.key)}><Plus size={14} /> Tambah {lv.label}</button></div>
+        {(data[lv.key] || []).length === 0 ? <EmptyState title={`Belum ada ${lv.label.toLowerCase()}`} text={lv.parent ? `Tambahkan ${STRATEGIC_LEVELS.find((l) => l.key === lv.parent).label.toLowerCase()} terlebih dahulu.` : 'Tambahkan entri pertama.'} /> :
+          <div className="u-scroll"><table className="u-table"><thead><tr><th>Kode</th><th>Nama</th>{lv.key === 'indicators' && <><th>Satuan</th><th className="num">Target</th></>}<th>Status</th><th>Aksi</th></tr></thead><tbody>{(data[lv.key] || []).map((item) => <tr key={item.id}><td><b>{item.code}</b></td><td>{item.name}</td>{lv.key === 'indicators' && <><td>{item.unit}</td><td className="num">{item.target_value ?? '-'}</td></>}<td><span className={`u-badge ${item.status === 'aktif' ? 'u-badge-green' : 'u-badge-slate'}`}>{item.status}</span></td><td><div style={{ display: 'flex', gap: '0.35rem' }}><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => openEdit(lv.key, item)}>Ubah</button><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleDelete(lv.key, item)}>Hapus</button></div></td></tr>)}</tbody></table></div>}
+      </section>
+    ))}
+    <Modal open={!!modal} onClose={() => setModal(null)} title={modal?.edit ? `Ubah ${activeModal?.label}` : `Tambah ${activeModal?.label}`} wide footer={<FormActions onCancel={() => setModal(null)} onSubmit={handleSave} />}>
+      <div className="u-grid-2">
+        {activeModal?.parent && <Field label={`${STRATEGIC_LEVELS.find((l) => l.key === activeModal.parent).label} Induk`} required><select className="u-select" value={form.parent_id} onChange={(e) => setForm({ ...form, parent_id: e.target.value })}><option value="">Pilih induk...</option>{parentOptions(activeModal.key).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></Field>}
+        <Field label="Kode" required><input className="u-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
+        <Field label="Nama" required><input className="u-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+        {activeModal?.key === 'indicators' && <><Field label="Satuan"><input className="u-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="%, orang, dokumen" /></Field><Field label="Nilai Target"><input className="u-input" type="number" value={form.target_value} onChange={(e) => setForm({ ...form, target_value: e.target.value })} /></Field></>}
+        <Field label="Status"><select className="u-select" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></Field>
+        <Field label="Deskripsi"><input className="u-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+      </div>
+    </Modal>
   </div>;
 }

@@ -13,6 +13,8 @@ import PageHeader from '../../components/ui/PageHeader';
 import SummaryCard from '../../components/ui/SummaryCard';
 import Pagination from '../../components/ui/Pagination';
 import { useToast } from '../../components/ui/Toast';
+import { useAuth } from '../../context/AuthContext';
+import { unitIdentity } from '../../utils/unitIdentity';
 
 const PAGE_SIZE = 5;
 const MAX_FILE = 10 * 1024 * 1024;
@@ -23,6 +25,8 @@ const subtotal = (r) => (levelOf(r) === 'valid' ? r.qty * r.price : 0);
 const num = (n) => new Intl.NumberFormat('id-ID').format(n);
 
 function PengajuanImportLama() {
+  const { user } = useAuth();
+  const identity = unitIdentity(user);
   const toast = useToast();
   const fileRef = useRef(null);
 
@@ -216,7 +220,7 @@ function PengajuanImportLama() {
               <div className="u-parse-meta"><span>Waktu pembacaan: 0.84 detik</span><b>{stats.total} baris terdeteksi</b></div>
               <div className="u-grid-2" style={{ marginTop: '0.8rem' }}>
                 <div className="u-meta-box"><Landmark size={20} /><div><span>Alokasi Biaya</span><b>BOPTN Penelitian / PkM</b></div></div>
-                <div className="u-meta-box"><UserSquare size={20} /><div><span>Pengunggah</span><b>Kaprodi PGMI - FTK</b></div></div>
+                <div className="u-meta-box"><UserSquare size={20} /><div><span>Pengunggah</span><b>{identity.name} - {identity.unitLabel}</b></div></div>
               </div>
               <button type="button" className="u-link" style={{ marginTop: '1rem', float: 'right' }} onClick={pick}>
                 <RefreshCw size={13} /> Ganti file dengan berkas lain

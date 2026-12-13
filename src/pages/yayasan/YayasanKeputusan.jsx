@@ -28,9 +28,9 @@ export default function YayasanKeputusan() {
   const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
-  const { pending, approveRequest, rejectRequest, rekeningKas } = useYayasan();
+  const { pending, approveRequest, rejectRequest, reviseRequest, clarifyRequest, rekeningKas } = useYayasan();
 
-  const item = pending.find((p) => p.id === id) || pending[0];
+  const item = pending.find((p) => p.id === id);
 
   const [tindakan, setTindakan] = useState('penuh');
   const [catatan, setCatatan] = useState(
@@ -63,6 +63,23 @@ export default function YayasanKeputusan() {
       const ok = await rejectRequest(item.id, catatan || 'Permintaan pencairan ditolak oleh Ketua Yayasan.');
       if (!ok) { toast.push('Gagal memproses penolakan. Silakan coba lagi.', 'error'); return; }
       toast.push(`Permintaan ${item.id} telah ditolak & dikembalikan.`, 'info');
+      navigate(`${BASE}/menunggu`);
+      return;
+    }
+
+    if (tindakan === 'tunda') {
+      if (!catatan.trim()) { toast.push('Catatan klarifikasi wajib diisi untuk opsi Tunda / Klarifikasi.', 'error'); return; }
+      const ok = await clarifyRequest(item.id, catatan);
+      if (!ok) { toast.push('Gagal menyimpan klarifikasi. Silakan coba lagi.', 'error'); return; }
+      toast.push(`Klarifikasi untuk ${item.id} tersimpan. Status tetap menunggu — Unit & BKPU telah dinotifikasi.`, 'info');
+      return;
+    }
+
+    if (tindakan === 'revisi') {
+      if (!catatan.trim()) { toast.push('Catatan revisi wajib diisi.', 'error'); return; }
+      const ok = await reviseRequest(item.id, catatan);
+      if (!ok) { toast.push('Gagal memproses revisi. Silakan coba lagi.', 'error'); return; }
+      toast.push(`Permintaan ${item.id} dikembalikan ke Unit untuk revisi.`, 'info');
       navigate(`${BASE}/menunggu`);
       return;
     }
@@ -472,6 +489,20 @@ export default function YayasanKeputusan() {
                 <div className="yys-radio-info">
                   <strong style={{ color: '#991b1b' }}>Tolak Permintaan Pencairan</strong>
                   <span>Kembalikan ke WR II / Prodi</span>
+                </div>
+              </label>
+
+              <label className={`yys-radio-label ${tindakan === 'revisi' ? 'checked' : ''}`}>
+                <input
+                  type="radio"
+                  name="tindakan"
+                  value="revisi"
+                  checked={tindakan === 'revisi'}
+                  onChange={() => setTindakan('revisi')}
+                />
+                <div className="yys-radio-info">
+                  <strong style={{ color: '#b45309' }}>Minta Revisi Unit</strong>
+                  <span>Kembalikan untuk perbaikan rincian (wajib catatan)</span>
                 </div>
               </label>
 

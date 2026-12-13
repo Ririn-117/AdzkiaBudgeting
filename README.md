@@ -1,5 +1,7 @@
 # Sistem Informasi E-Budgeting — Universitas Adzkia Padang
 
+**Kandidat integrasi database 3NF (32 tabel, 15 view).** Baca [panduan merge tim](PATCH_MERGE_TIM.md) dan [finalisasi database](FINALISASI_3NF.md) sebelum menjalankan.
+
 Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan anggaran (RKAT), verifikasi administrasi, persetujuan berjenjang, pencairan dana, hingga pelaporan pertanggungjawaban (LPJ) di lingkungan **Universitas Adzkia Padang**.
 
 ---
@@ -28,7 +30,8 @@ Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan angg
 | `unit_prodi` | Mengajukan usulan anggaran RKAT (manual / import Excel), memantau pencairan, dan mengunggah LPJ. |
 | `bkpu` | Melakukan verifikasi kelayakan administrasi/SBM, telaah LPJ, dan pemantauan SLA. |
 | `wakil_rektor_2` | Memberikan disposisi dan persetujuan anggaran serta memantau serapan pagu fakultas. |
-| `yayasan` | Melakukan otorisasi final pencairan dana dan monitoring likuiditas kas yayasan. |
+| `yayasan` | Otorisasi pencairan sesuai bidang Akademik, Non Akademik, atau Internal. |
+| `bendahara_kampus` | ACC akhir dan pencairan dana. |
 | `rektor` | Pengawasan eksekutif (*read-only*) atas progres arus finansial, serapan unit, dan laporan konsolidasi. |
 | `administrator` | Mengelola master data pengguna, role, kategori anggaran, unit kerja, konfigurasi sistem, dan audit log. |
 
@@ -46,7 +49,7 @@ Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan angg
 │   ├── tests/               # Pengujian API backend
 │   └── .env.example         # Template konfigurasi environment backend
 ├── database/
-│   └── adzkia_ebudgeting.sql
+│   └── adzkia_ebudgeting_3nf.sql
 ├── public/                  # Aset statis publik & favicon
 ├── src/                     # Source code frontend React
 │   ├── components/          # Komponen UI bersama, auth, layout sidebar & topbar
@@ -54,7 +57,7 @@ Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan angg
 │   ├── constants/           # Definisi menu per role & konstanta
 │   ├── context/             # State management (Auth, Notifikasi, konteks role)
 │   ├── layouts/             # Layout utama per role
-│   ├── pages/               # Halaman untuk seluruh 6 role + autentikasi
+│   ├── pages/               # Halaman untuk seluruh 7 role + autentikasi
 │   ├── routes/              # ProtectedRoute berbasis role
 │   ├── services/            # Integrasi HTTP client ke backend (`/api`)
 │   └── utils/               # Formatter Rupiah, ekspor PDF/CSV/Excel, storage
@@ -66,18 +69,18 @@ Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan angg
 ## Cara Menjalankan Proyek (Full-Stack)
 
 ### 1. Prasyarat
-- **Node.js** (disarankan v18+)
+- **Node.js** (22.12+ pada seri LTS yang didukung Vite)
 - **MySQL Server** aktif di `127.0.0.1:3306` (misalnya melalui XAMPP, Laragon, atau MySQL lokal)
 
-> Catatan: Anda tidak perlu membuat database atau tabel secara manual. Saat server backend dijalankan, sistem otomatis membuat database `adzkia_ebudgeting` (jika belum ada) beserta tabel dan data awal (*seeder*). File [database/adzkia_ebudgeting.sql](database/adzkia_ebudgeting.sql) juga tersedia jika ingin impor manual.
+> Catatan: Anda tidak perlu membuat database atau tabel secara manual. Saat server backend dijalankan, sistem otomatis membuat database `adzkia_ebudgeting_3nf` (jika belum ada) beserta tabel dan data awal (*seeder*). File [database/adzkia_ebudgeting_3nf.sql](database/adzkia_ebudgeting_3nf.sql) merupakan DDL, bukan dump transaksi. Jangan impor ke database yang sudah berisi transaksi. Jika skema 3NF belum final, jalankan `npm run upgrade:3nf -- --check` dari backend dan ikuti FINALISASI_3NF.md. Pertahankan `.env` aktual.
 
 ### 2. Setup & Jalankan Backend
 Masuk ke folder `backend/`, salin `.env.example` menjadi `.env`, sesuaikan kredensial MySQL bila perlu, lalu install dependensi dan jalankan server:
 
 ```bash
 cd backend
-cp .env.example .env
-npm install
+test -f .env || cp .env.example .env
+npm ci
 npm run dev
 ```
 
@@ -89,7 +92,7 @@ Server backend berjalan pada `http://localhost:5000`.
 Buka terminal baru pada direktori root proyek, lalu jalankan:
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -106,7 +109,10 @@ Semua akun default menggunakan password **`password123`**:
 | `unit` | `unit@adzkia.ac.id` | `unit_prodi` |
 | `bkpu` | `bkpu@adzkia.ac.id` | `bkpu` |
 | `wr2` | `wr2@adzkia.ac.id` | `wakil_rektor_2` |
-| `yayasan` | `yayasan@adzkia.ac.id` | `yayasan` |
+| `yayasan.akademik` | `yayasan.akademik@adzkia.ac.id` | `yayasan` (Akademik) |
+| `yayasan.nonakademik` | `yayasan.nonakademik@adzkia.ac.id` | `yayasan` (Non Akademik) |
+| `yayasan.internal` | `yayasan.internal@adzkia.ac.id` | `yayasan` (Internal) |
+| `bendahara` | `bendahara@adzkia.ac.id` | `bendahara_kampus` |
 | `rektor` | `rektor@adzkia.ac.id` | `rektor` |
 | `admin` | `admin@adzkia.ac.id` | `administrator` |
 
@@ -125,3 +131,9 @@ Semua akun default menggunakan password **`password123`**:
 - `npm start` — Menjalankan server produksi
 - `npm run seed` — Menjalankan seeder database secara manual
 - `npm test` — Menjalankan pengujian API backend (`tests/api.test.js`)
+
+- `npm run test:unit` — Pengujian unit, termasuk registrasi dan pemetaan FK 3NF
+- `npm run upgrade:3nf -- --check` — Pemeriksaan read-only sebelum finalisasi
+- `npm run test:upgrade` — Uji migrasi pada database terpisah
+
+Tidak ada klaim pengujian end-to-end sampai uji MySQL/MariaDB dan build lokal berhasil.

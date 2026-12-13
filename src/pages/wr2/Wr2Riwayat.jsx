@@ -1,3 +1,5 @@
+import {useOriginalReport,ReportFeedback} from '../../components/reports/useOriginalReport';
+import {ALL,ratio,date,money,periods,project} from '../../components/reports/originalReportData';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ban, BookOpen, CheckCircle2, Download, Eye, FileText, Gavel, Printer, QrCode, RotateCcw, Search, Timer } from 'lucide-react';
@@ -14,8 +16,9 @@ const CHIPS = [['all', 'Semua', null], ['disetujui', 'Disetujui', 'disetujui'], 
 
 export default function Wr2Riwayat() {
   const toast = useToast();
-  const { submissions } = useWr2();
-  const decided = useMemo(() => submissions.filter((s) => s.stage !== 'menunggu'), [submissions]);
+  const [period,setPeriod]=useState(ALL);
+  const live=useOriginalReport(period);
+  const decided=live.report.history.filter(h=>h.role==='wakil_rektor_2').map(h=>({key:h.key,id:h.code,sk:h.action==='approve'?h.sub.sk_number:null,unit:h.sub.unit_name,faculty:h.sub.parent_faculty,title:h.sub.title,amount:Number(h.sub.total_amount)||0,stage:h.action==='approve'?'disetujui':h.action==='reject'?'ditolak':'revisi',result:h.action==='approve'?'setuju':h.action==='reject'?'tolak':'revisi',decidedAt:date(h.date),note:h.note||'—'}));
   const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [unit, setUnit] = useState('');
@@ -45,7 +48,7 @@ export default function Wr2Riwayat() {
   };
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <header className="u-ph">
         <div>
           <p className="u-hint" style={{ margin: 0 }}>Riwayat & Laporan › <b style={{ color: '#7a0c16' }}>Riwayat Keputusan</b></p>
@@ -59,11 +62,11 @@ export default function Wr2Riwayat() {
       </header>
 
       <div className="u-sum-grid">
-        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Keputusan Terbit</span><Gavel size={19} /></div><p className="u-sum-value">{decided.length} <small>Berkas SK</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> 100% diproses per RKAT</p></div>
+        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Keputusan Terbit</span><Gavel size={19} /></div><p className="u-sum-value">{decided.length} <small>Berkas SK</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> Keputusan tercatat</p></div>
         <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Disetujui (Terbit SK)</span><CheckCircle2 size={19} /></div><p className="u-sum-value">{ok.length} <small>Berkas ({decided.length ? ((ok.length / decided.length) * 100).toFixed(1) : 0}%)</small></p><p className="u-sum-sub"><b style={{ color: '#161a77' }}>{formatRupiah(sum(ok, 'amount'))}</b> teralokasi</p></div>
         <div className="u-sum u-sum-rose"><div className="u-sum-top"><span>Perlu Revisi Dokumen</span><RotateCcw size={19} /></div><p className="u-sum-value">{count('revisi')} <small>Pengembalian</small></p><p className="u-sum-sub">Plafon SBM & rincian RAB</p></div>
-        <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Ditolak / Non-RKAT</span><Ban size={19} /></div><p className="u-sum-value">{count('ditolak')} <small>Berkas</small></p><p className="u-sum-sub" style={{ color: '#b4121f' }}>Di luar plafon belanja modal</p></div>
-        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>SLA Putusan WR II</span><Timer size={19} /></div><p className="u-sum-value">1.2 <small>Hari Kerja</small></p><p className="u-sum-sub">Pasca telaah BKPU selesai</p></div>
+        <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Ditolak / Non-RKAT</span><Ban size={19} /></div><p className="u-sum-value">{count('ditolak')} <small>Berkas</small></p><p className="u-sum-sub" style={{ color: '#b4121f' }}>Keputusan penolakan tercatat</p></div>
+        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>SLA Putusan WR II</span><Timer size={19} /></div><p className="u-sum-value">— <small>Hari Kerja</small></p><p className="u-sum-sub">Durasi belum dihitung</p></div>
       </div>
 
       <section className="card">
@@ -73,7 +76,7 @@ export default function Wr2Riwayat() {
         </div>
         <div className="u-filters" style={{ marginTop: '0.6rem' }}>
           <select className="u-select" style={{ width: 'auto' }} value={unit} onChange={(e) => { setUnit(e.target.value); setPage(1); }} aria-label="Unit"><option value="">Semua Fakultas & Unit Kerja</option>{uniq(decided, 'unit').map((u) => <option key={u}>{u}</option>)}</select>
-          <select className="u-select" style={{ width: 'auto' }} aria-label="Periode" defaultValue="all"><option value="all">Semua Waktu (Tahun Anggaran 2024/2025)</option></select>
+          <select className="u-select" style={{ width: 'auto' }} aria-label="Periode" value={period} onChange={e=>{setPeriod(e.target.value);setPage(1)}}>{periods(live.data).map(x=><option key={x}>{x}</option>)}</select>
           <select className="u-select" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Urutan"><option value="new">Keputusan Terbaru (Desc)</option><option value="old">Keputusan Terlama (Asc)</option></select>
         </div>
       </section>
@@ -85,7 +88,7 @@ export default function Wr2Riwayat() {
             <thead><tr><th>No. Usulan & No. SK</th><th>Unit Pemohon</th><th>Nama Kegiatan & Ringkasan</th><th className="num">Nilai Anggaran</th><th>Hasil Keputusan</th><th>Waktu Putusan</th><th>Catatan Otorisator WR II</th><th>Verifikasi</th><th>Aksi</th></tr></thead>
             <tbody>
               {view.map((s) => (
-                <tr key={s.id}>
+                <tr key={s.key}>
                   <td><span className="u-id" style={{ color: '#0f172a' }}>{s.id}</span>{s.sk ? <span className="u-cell-sub"><FileText size={12} /> {s.sk}</span> : <span className={`u-badge ${s.stage === 'ditolak' ? 'u-badge-red' : 'u-badge-gray'}`}>{s.stage === 'ditolak' ? 'Ditolak Definitif' : 'SK Ditunda (Disposisi)'}</span>}</td>
                   <td style={{ maxWidth: 150 }}><b>{s.unit}</b><span className="u-cell-sub">{s.faculty}</span></td>
                   <td style={{ maxWidth: 250 }}><span className="u-cell-title">{s.title}</span></td>

@@ -5,9 +5,11 @@ import * as XLSX from 'xlsx';
 import { getDb, runTransaction } from '../database/db.js';
 import { ROLES, SUBMISSION_STATUS, WORKFLOW_STAGE } from '../config/constants.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { uploadExcel } from '../utils/upload.js';
+import { uploadExcel, isExcelBuffer } from '../utils/upload.js';
 import { createNotification, logAudit } from '../utils/audit.js';
 import { HEADERS, LIMITS, validateImport, chooseGroups } from '../utils/submissionImport.js';
+import { getCommittedPagu, getUnitPagu } from '../utils/pagu.js';
+import { assertSubmissionSchedule } from '../utils/schedule.js';
 
 const router = Router();
 const unitOnly = [requireAuth, requireRole(ROLES.UNIT_PRODI)];
@@ -19,19 +21,21 @@ function context(db, user, lock = false) {
   if (!unit) fail('Unit tidak ditemukan.');
   const period = db.prepare(`SELECT id, label FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1${lock ? ' FOR UPDATE' : ''}`).get();
   if (!period) fail('Belum ada periode anggaran aktif. Hubungi Administrator.');
-  const allocation = db.prepare('SELECT amount FROM period_unit_allocations WHERE period_id = ? AND unit_id = ?').get(period.id, unit.id);
-  const pagu = Number(allocation?.amount ?? unit.pagu_allocated ?? 0);
-  const used = Number(db.prepare("SELECT COALESCE(SUM(total_amount),0) AS total FROM submissions WHERE unit_id=? AND funding_source='pagu' AND status<>'draft'").get(unit.id).total);
+  const pagu = getUnitPagu(db, unit.id, period.id) ?? Number(unit.pagu_allocated ?? 0);
+  // Konsisten dengan dashboard & buat pengajuan: semua status non-ditolak (termasuk draft) dalam periode aktif.
+  const used = getCommittedPagu(db, { unitId: unit.id, periodId: period.id });
   return { unit, period, available: Math.max(0, pagu - used) };
 }
 
 router.post('/parse', ...unitOnly, uploadExcel.single('file'), (req, res, next) => {
   try {
     if (!req.file || !/\.(xlsx|xls)$/i.test(req.file.originalname)) fail('Unggah template Excel (.xlsx atau .xls).');
+    const fileBuffer = fs.readFileSync(req.file.path);
+    if (!isExcelBuffer(fileBuffer)) fail('Berkas bukan Excel yang valid. Gunakan template .xlsx/.xls resmi.');
     const db = getDb();
     const { unit, period, available } = context(db, req.user);
     let book;
-    try { book = XLSX.read(fs.readFileSync(req.file.path), { type: 'buffer', cellDates: false }); }
+    try { book = XLSX.read(fileBuffer, { type: 'buffer', cellDates: false }); }
     catch { fail('File Excel tidak dapat dibaca. Gunakan template resmi.'); }
     const sheets = {};
     for (const name of Object.keys(HEADERS)) {
@@ -76,7 +80,8 @@ router.post('/:id/confirm', ...unitOnly, (req, res, next) => {
       try { selection = chooseGroups(batch, keys); } catch(err) { fail(err.message); }
       const { unit, period, available } = context(tx, req.user, true);
       if (Number(batch.periodId) !== Number(period.id)) fail('Periode anggaran berubah. Unggah ulang file.',409);
-      if (submit && selection.total > available) fail(`Total pilihan melebihi pagu tersedia (Rp ${available.toLocaleString('id-ID')}). Kurangi pilihan atau simpan sebagai draft.`);
+      if (selection.total > available) fail(`Total pilihan melebihi sisa pagu tersedia (Rp ${available.toLocaleString('id-ID')}). Kurangi pilihan atau simpan sebagai draft.`);
+      if (submit) assertSubmissionSchedule(tx, period.id);
       const insert = tx.prepare(`INSERT INTO submissions (code,period_id,unit_id,user_id,title,pic,category,source,start_date,end_date,background,total_amount,status,workflow_stage,locked,position_label,completeness,completeness_note,submitted_at,funding_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pagu')`);
       const item = tx.prepare(`INSERT INTO submission_items (submission_id,account_code,name,spec,spend_category,qty,unit,price,subtotal) VALUES (?,?,?,?,?,?,?,?,?)`);
       const timeline = tx.prepare(`INSERT INTO submission_timelines (submission_id,actor_id,actor_role,action,title,note,tone) VALUES (?,?,?,?,?,?,?)`);

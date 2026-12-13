@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDb } from '../database/db.js';
 import { ROLES } from '../config/constants.js';
 import { requireAuth } from '../middleware/auth.js';
+import { getCommittedPagu, getUnitPagu } from '../utils/pagu.js';
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.get('/', requireAuth, (req, res) => {
   const role = req.user.role;
   const activePeriod = db.prepare("SELECT * FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1").get();
 
-  const recentLogs = db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 6').all();
+  const recentLogs = role === ROLES.UNIT_PRODI ? db.prepare('SELECT * FROM audit_logs WHERE user_id=? ORDER BY id DESC LIMIT 6').all(req.user.id) : role === ROLES.YAYASAN ? db.prepare('SELECT * FROM audit_logs WHERE user_id=? ORDER BY id DESC LIMIT 6').all(req.user.id) : db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 6').all();
   const unreadNotifs = db.prepare(`
     SELECT COUNT(*) AS cnt FROM notifications
     WHERE is_read = 0 AND (user_id = ? OR role_target = ?)
@@ -23,17 +24,21 @@ router.get('/', requireAuth, (req, res) => {
     const periodAllocation = activePeriod && req.user.unit_id
       ? db.prepare('SELECT percentage, amount FROM period_unit_allocations WHERE period_id = ? AND unit_id = ?').get(activePeriod.id, req.user.unit_id)
       : null;
-    const pagu = periodAllocation ? Number(periodAllocation.amount || 0) : (unit?.pagu_allocated ?? 450000000);
+    const pagu = getUnitPagu(db, req.user.unit_id, activePeriod?.id) ?? unit?.pagu_allocated ?? 450000000;
     const allocationPercent = periodAllocation ? Number(periodAllocation.percentage || 0) : null;
 
-    const subs = db.prepare("SELECT status, total_amount FROM submissions WHERE funding_source = 'pagu' AND (? IS NULL OR unit_id = ?)").all(req.user.unit_id, req.user.unit_id);
+    const subs = db.prepare(`
+      SELECT status, total_amount FROM submissions
+      WHERE funding_source = 'pagu' AND (? IS NULL OR unit_id = ?)
+        AND (? IS NULL OR period_id = ?)
+    `).all(req.user.unit_id, req.user.unit_id, activePeriod?.id || null, activePeriod?.id || null);
     const sumStatus = (st) => subs.filter((s) => s.status === st);
-    const diajukan = subs.filter((s) => s.status !== 'draft').reduce((a, s) => a + s.total_amount, 0);
+    const diajukan = getCommittedPagu(db, { unitId: req.user.unit_id, periodId: activePeriod?.id || null });
     const disetujui = sumStatus('disetujui').reduce((a, s) => a + s.total_amount, 0);
     const dicairkan = db.prepare(`
       SELECT COALESCE(SUM(amount), 0) AS amt FROM disbursements
-      WHERE funding_source = 'pagu' AND status = 'cair' AND (? IS NULL OR unit_id = ?)
-    `).get(req.user.unit_id, req.user.unit_id).amt;
+      WHERE funding_source = 'pagu' AND status = 'cair' AND unit_id = ? AND (? IS NULL OR submission_id IN (SELECT id FROM submissions WHERE period_id=?))
+    `).get(req.user.unit_id || -1, activePeriod?.id ?? null, activePeriod?.id ?? null).amt;
 
     const pipeline = [
       { key: 'draft', label: 'Draft Usulan', amount: sumStatus('draft').reduce((a, s) => a + s.total_amount, 0), count: sumStatus('draft').length, tone: 'draft' },
@@ -109,7 +114,7 @@ router.get('/', requireAuth, (req, res) => {
     const yayasanCat = req.user.yayasan_category || '';
     const prosesDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'menunggu_yayasan' AND yayasan_category = ?").get(yayasanCat);
     const cairDisb = db.prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS amt FROM disbursements WHERE funding_source = 'pagu' AND status = 'cair' AND yayasan_category = ?").get(yayasanCat);
-    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source = 'pagu' AND status = 'disetujui'").get().amt;
+    const approvedTotal = db.prepare("SELECT COALESCE(SUM(total_amount), 0) AS amt FROM submissions WHERE funding_source = 'pagu' AND status = 'disetujui' AND category=?").get(yayasanCat).amt;
 
     return res.json({
       role,

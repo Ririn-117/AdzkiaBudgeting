@@ -1,9 +1,11 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
 import { useMemo, useState } from 'react';
 import { Download, FileBadge2, FileCheck2, FileText, Leaf, Printer, Search, Stamp } from 'lucide-react';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel } from '../../utils/exportFile';
 import { exportReportPdf } from '../../utils/rektorExport';
-import { KPI, LA_DECISIONS, LA_MATRIX, LA_META, LA_PLAFON, LA_TOTAL } from '../../data/rektorData';
+
 import PageHeader from '../../components/ui/PageHeader';
 import SummaryCard from '../../components/ui/SummaryCard';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -16,21 +18,19 @@ const TONE = { 'Sangat Tertib': 'green', Tertib: 'blue', 'Perlu Pendampingan': '
 export default function LaporanAnggaran() {
   const toast = useToast();
   const [q, setQ] = useState('');
-  const [ta, setTa] = useState('TA 2024/2025 Genap (Aktif Berjalan)');
+  const [ta, setTa] = useState(ALL);
   const [satker, setSatker] = useState('Semua Satuan Kerja (Terkonsolidasi)');
   const [status, setStatus] = useState('Semua Status Keputusan');
 
-  const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return LA_MATRIX.filter((r) => {
-      if (term && !`${r.name} ${r.sub}`.toLowerCase().includes(term)) return false;
-      if (satker !== 'Semua Satuan Kerja (Terkonsolidasi)' && !r.name.includes(`(${satker})`)) return false;
-      if (status === 'Menunggu Telaah') return r.disetujui === null;
-      if (status === 'Disetujui SK') return r.disetujui !== null;
-      return true;
-    });
-  }, [q, satker, status]);
-
+  const live=useOriginalReport(ta), report=live.report;
+  const list=report.ledger.filter(x=>satker==='Semua Satuan Kerja (Terkonsolidasi)'||x.unit_name===satker).filter(x=>status==='Semua Status Keputusan'||(status==='Disetujui SK'?x.status==='disetujui':['verifikasi','revisi'].includes(x.status)));
+  const LA_MATRIX=report.units.filter(u=>(satker==='Semua Satuan Kerja (Terkonsolidasi)'||u.name===satker)&&(!q||u.name.toLowerCase().includes(q.toLowerCase()))).map((u,i)=>{const a=list.filter(x=>String(x.unit_id??'none')===u.id);const diajukan=sum(a,'total_amount'),disetujui=sum(a,'approved');return {no:u.code||i+1,name:u.name,sub:u.code,berkas:a.length,diajukan,disetujui,rasio:ratio(disetujui,diajukan),efisiensi:null,cair:sum(a,'paid'),kepatuhan:'Tidak dinilai',pagu:u.pagu};});
+  const rows=LA_MATRIX.filter(u=>status==='Semua Status Keputusan'||u.berkas>0);
+  const LA_TOTAL={berkas:sum(rows,'berkas'),diajukan:sum(rows,'diajukan'),disetujui:sum(rows,'disetujui'),cair:sum(rows,'cair'),efisiensi:null};LA_TOTAL.rasio=ratio(LA_TOTAL.disetujui,LA_TOTAL.diajukan);
+  const KPI={usulan:LA_TOTAL.diajukan,disetujui:LA_TOTAL.disetujui};
+  const LA_META={noDokumen:'—',skRektor:'—',rataRata:LA_TOTAL.berkas?LA_TOTAL.diajukan/LA_TOTAL.berkas:0,sisaCadangan:Math.max(0,sum(rows,'pagu')-LA_TOTAL.disetujui)};
+  const LA_PLAFON=rows.map(u=>({...u,percent:ratio(u.disetujui,u.pagu)}));
+  const LA_DECISIONS=segments(list.filter(x=>rows.some(u=>u.name===x.unit_name)).map(x=>({...x,statusLabel:x.status==='disetujui'?'Disetujui':x.status==='ditolak'?'Ditolak':x.status==='draft'?'Draft':'Dalam telaah/revisi'})),'statusLabel');
   const exportExcel = () => {
     downloadExcel('Matriks_Kinerja_Anggaran.xlsx', [
       ['No', 'Satker', 'Berkas', 'Diajukan', 'Disetujui WR II', 'Rasio (%)', 'Efisiensi SBM', 'Realisasi Cair', 'Kepatuhan RKAT'],
@@ -43,23 +43,23 @@ export default function LaporanAnggaran() {
     exportReportPdf({
       filename: 'Laporan_Konsolidasi_Anggaran.pdf',
       title: `Laporan Konsolidasi Anggaran Universitas • No. ${LA_META.noDokumen}`,
-      subtitle: `TA 2024/2025 Genap • Keputusan Rektor No. ${LA_META.skRektor}`,
+      subtitle: `${ta}`,
       head: ['No', 'Satker', 'Berkas', 'Diajukan', 'Disetujui WR II', 'Rasio', 'Efisiensi SBM', 'Realisasi Cair', 'Kepatuhan'],
       body: [
-        ...LA_MATRIX.map((r) => [r.no, r.name, r.berkas, formatRupiah(r.diajukan), r.disetujui === null ? 'Menunggu Telaah' : formatRupiah(r.disetujui), `${pct(r.rasio)}%`, formatRupiah(r.efisiensi), r.cair === null ? '-' : formatRupiah(r.cair), r.kepatuhan]),
-        ['', 'Konsolidasi Universitas', LA_TOTAL.berkas, formatRupiah(LA_TOTAL.diajukan), formatRupiah(LA_TOTAL.disetujui), `${pct(LA_TOTAL.rasio)}%`, formatRupiah(LA_TOTAL.efisiensi), formatRupiah(LA_TOTAL.cair), ''],
+        ...LA_MATRIX.map((r) => [r.no, r.name, r.berkas, formatRupiah(r.diajukan), r.disetujui === null ? 'Menunggu Telaah' : formatRupiah(r.disetujui), `${pct(r.rasio)}%`, '—', r.cair === null ? '-' : formatRupiah(r.cair), r.kepatuhan]),
+        ['', 'Konsolidasi Universitas', LA_TOTAL.berkas, formatRupiah(LA_TOTAL.diajukan), formatRupiah(LA_TOTAL.disetujui), `${pct(LA_TOTAL.rasio)}%`, '—', formatRupiah(LA_TOTAL.cair), ''],
       ],
     });
     toast.push('Buku laporan resmi dicetak sebagai PDF.');
   };
 
   return (
-    <div className="upage">
+    <div className="upage"><ReportFeedback state={live}/>
       <PageHeader
         crumbs={[{ label: 'Pengawasan' }, { label: 'Laporan Anggaran' }]}
-        title="Laporan Konsolidasi Anggaran Universitas (Data Contoh)"
+        title="Laporan Konsolidasi Anggaran Universitas"
         accent
-        badge={<span className="rk-doc-ref"><FileBadge2 size={13} /> Audit Finansial Rektorat • Dokumen Resmi No. {LA_META.noDokumen}</span>}
+        badge={<span className="rk-doc-ref"><FileBadge2 size={13} /> Audit Finansial Rektorat</span>}
         actions={
           <>
             <button type="button" className="u-btn u-btn-primary" onClick={exportPdf}><Printer size={15} /> Cetak Buku Laporan Resmi (PDF)</button>
@@ -70,34 +70,34 @@ export default function LaporanAnggaran() {
 
       <section className="card">
         <div className="rk-filters cols-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-          <FilterSelect label="Tahun Anggaran & Semester" value={ta} onChange={setTa} options={['TA 2024/2025 Genap (Aktif Berjalan)']} />
-          <FilterSelect label="Satuan Kerja / Fakultas" value={satker} onChange={setSatker} options={['Semua Satuan Kerja (Terkonsolidasi)', 'FTK', 'FTIK', 'FEBI', 'LPPM', 'BAAK']} />
+          <FilterSelect label="Tahun Anggaran & Semester" value={ta} onChange={setTa} options={periods(live.data)} />
+          <FilterSelect label="Satuan Kerja / Fakultas" value={satker} onChange={setSatker} options={['Semua Satuan Kerja (Terkonsolidasi)', ...report.units.map(u=>u.name)]} />
           <FilterSelect label="Status Ketetapan RKAT" value={status} onChange={setStatus} options={['Semua Status Keputusan', 'Disetujui SK', 'Menunggu Telaah']} />
         </div>
       </section>
 
       <section className="u-sum-grid cols-4">
-        <SummaryCard tone="green" label="Efisiensi SBM & Rasionalisasi" icon={Leaf} value={formatRupiah(KPI.efisiensiSbm)} sub="Anggaran kampus hemat">
-          <p className="u-sum-sub"><span className="u-badge u-badge-green">+2,4% Optimal</span></p>
+        <SummaryCard tone="green" label="Efisiensi SBM & Rasionalisasi" icon={Leaf} value="—" sub="Data efisiensi SBM tidak tersedia">
+          <p className="u-sum-sub"><span className="u-badge u-badge-green">Tidak tercatat</span></p>
         </SummaryCard>
         <SummaryCard tone="navy" label="Total Usulan RKAT" icon={FileText} value={formatRupiah(KPI.usulan)} sub="Lintas fakultas & lembaga">
-          <p className="u-sum-sub"><b>38 Berkas Diajukan</b></p>
+          <p className="u-sum-sub"><b>{LA_TOTAL.berkas} Berkas</b></p>
         </SummaryCard>
-        <SummaryCard tone="slate" label="Ketetapan Sah (WR II)" icon={Stamp} value={formatRupiah(KPI.disetujui)} sub="84,9% dari usulan">
-          <p className="u-sum-sub"><b>28 SK Diterbitkan</b></p>
+        <SummaryCard tone="slate" label="Ketetapan Sah (WR II)" icon={Stamp} value={formatRupiah(KPI.disetujui)} sub={`${LA_TOTAL.rasio}% dari usulan`}>
+          <p className="u-sum-sub"><b>{list.filter(x=>x.sk_number).length} SK Tercatat</b></p>
         </SummaryCard>
         <SummaryCard tone="maroon" label="Rata-rata per Program" icon={FileCheck2} value={formatRupiah(LA_META.rataRata)} sub="Standar baku belanja">
-          <p className="u-sum-sub"><b>38 Indeks Kegiatan</b></p>
+          <p className="u-sum-sub"><b>{LA_TOTAL.berkas} Kegiatan</b></p>
         </SummaryCard>
       </section>
 
-      <section className="rk-grid-2 even">
+      <section className="rk-grid-2 even rk-budget-charts">
         <div className="card">
           <div className="rk-sec-title">
-            <div><h2>Rasio Keputusan RKAT</h2><p>Total 38 usulan • proporsi ketetapan final dan proses review di tingkat pimpinan rektorat.</p></div>
+            <div><h2>Rasio Keputusan RKAT</h2><p>Total {LA_TOTAL.berkas} usulan • proporsi ketetapan final dan proses review di tingkat pimpinan rektorat.</p></div>
           </div>
           <div className="rk-donut-wrap">
-            <DonutChart label="73,7%" sub="Lulus SK" segments={LA_DECISIONS.map((s) => ({ key: s.key, percent: s.percent, color: s.color }))} />
+            <DonutChart label={`${ratio(list.filter(x=>x.status==='disetujui').length,list.length)}%`} sub="Lulus SK" segments={LA_DECISIONS.map((s) => ({ key: s.key, percent: s.percent, color: s.color }))} />
             <Legend items={LA_DECISIONS.map((s) => ({ key: s.key, color: s.color, label: `${s.label} (${s.count})`, value: `${String(s.percent).replace('.', ',')}% ${s.note}` }))} />
           </div>
         </div>
@@ -106,7 +106,8 @@ export default function LaporanAnggaran() {
           <div className="rk-sec-title">
             <div><h2>Matriks Realisasi Terhadap Plafon Pagu</h2><p>Audit semester berjalan • perbandingan nilai disetujui sah WR II terhadap plafon pagu alokasi definitif per unit kerja utama.</p></div>
           </div>
-          <div className="rk-plafon">
+          <div className="rk-plafon" tabIndex={0} aria-label="Realisasi plafon seluruh unit — gulir untuk melihat unit lainnya">
+            {!LA_PLAFON.length && <div className="u-empty">Belum ada data alokasi untuk filter ini.</div>}
             {LA_PLAFON.map((p) => (
               <div key={p.name} className="rk-plafon-row">
                 <div className="head">
@@ -117,10 +118,11 @@ export default function LaporanAnggaran() {
               </div>
             ))}
           </div>
+          {LA_PLAFON.length>4 && <p className="u-hint rk-plafon-hint">{LA_PLAFON.length} unit • Gulir daftar untuk melihat seluruh unit.</p>}
           <div className="rk-callout">
             <Stamp size={18} />
             <div>
-              Seluruh alokasi tertuang dalam Keputusan Rektor No. {LA_META.skRektor}.
+              Alokasi berdasarkan periode yang dipilih.
               <br /><span className="rk-pill-ok">Sisa cadangan pagu: {formatRupiah(LA_META.sisaCadangan)}</span>
             </div>
           </div>
@@ -159,30 +161,30 @@ export default function LaporanAnggaran() {
                   <td className="num">{formatRupiah(r.diajukan)}</td>
                   <td className="num strong">{r.disetujui === null ? <StatusBadge tone="amber">Menunggu Telaah</StatusBadge> : formatRupiah(r.disetujui)}</td>
                   <td>{pct(r.rasio)}%</td>
-                  <td className="num">{formatRupiah(r.efisiensi)}</td>
+                  <td className="num">{'—'}</td>
                   <td className="num">{r.cair === null ? 'Rp 0' : formatRupiah(r.cair)}</td>
                   <td><StatusBadge tone={TONE[r.kepatuhan]} dot>{r.kepatuhan}</StatusBadge></td>
-                  <td><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => toast.push(`Lembar SK ${r.no} dibuka (simulasi).`)}><FileText size={13} /> Lembar SK {r.no}</button></td>
+                  <td><button type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => toast.push(list.filter(x=>x.unit_name===r.name&&x.sk_number).map(x=>x.sk_number).join(', ')||'Belum ada SK tercatat')}><FileText size={13} /> Lembar SK {r.no}</button></td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr>
-                <td className="rk-total-label">Konsolidasi Universitas (5 Unit)</td>
+                <td className="rk-total-label">Konsolidasi Universitas ({rows.length} Unit)</td>
                 <td>{LA_TOTAL.berkas} Berkas</td>
                 <td className="num">{formatRupiah(LA_TOTAL.diajukan)}</td>
                 <td className="num">{formatRupiah(LA_TOTAL.disetujui)}</td>
                 <td>{pct(LA_TOTAL.rasio)}%</td>
-                <td className="num">{formatRupiah(LA_TOTAL.efisiensi)}</td>
+                <td className="num">{'—'}</td>
                 <td className="num">{formatRupiah(LA_TOTAL.cair)}</td>
-                <td colSpan={2}><StatusBadge tone="green">Terverifikasi BSrE • {LA_TOTAL.bsre}% Efisiensi</StatusBadge></td>
+                <td colSpan={2}><StatusBadge tone="green">Data sistem</StatusBadge></td>
               </tr>
             </tfoot>
           </table>
         </div>
         <div className="u-tfoot-bar">
           <span>Akses Eksekutif: tampilan ini terisolasi hanya untuk telaah dan pengawasan Rektorat.</span>
-          <span>Pembaruan buku besar: hari ini, 09:41 WIB via Server Sentral Keuangan Adzkia</span>
+          <span>Data dari database</span>
         </div>
       </section>
     </div>

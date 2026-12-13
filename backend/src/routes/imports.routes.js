@@ -7,8 +7,10 @@ import * as XLSX from 'xlsx';
 import { getDb, runTransaction } from '../database/db.js';
 import { IMPORT_COLUMNS, ROLES, SUBMISSION_STATUS, WORKFLOW_STAGE } from '../config/constants.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { uploadExcel } from '../utils/upload.js';
+import { uploadExcel, isExcelBuffer } from '../utils/upload.js';
 import { logAudit } from '../utils/audit.js';
+import { assertPaguCeiling } from '../utils/pagu.js';
+import { assertSubmissionSchedule } from '../utils/schedule.js';
 
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse/lib/pdf-parse.js');
@@ -93,15 +95,27 @@ router.post('/parse', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTR
     let dataRows = [];
 
     if (isPdf) {
-      const pdfData = await pdfParse(fileBuffer);
-      dataRows = parsePdfLinesToRows(pdfData?.text || '');
+      try {
+        const pdfData = await pdfParse(fileBuffer);
+        dataRows = parsePdfLinesToRows(pdfData?.text || '');
+      } catch {
+        return res.status(400).json({ message: 'Berkas PDF tidak dapat dibaca atau formatnya tidak didukung.' });
+      }
       if (dataRows.length === 0) {
         return res.status(400).json({
           message: 'Tidak ada baris rincian RAB yang terbaca dari berkas PDF. Pastikan menggunakan template resmi.',
         });
       }
     } else {
-      const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+      if (!isExcelBuffer(fileBuffer)) {
+        return res.status(400).json({ message: 'Berkas bukan Excel yang valid (file teks/format lain tidak didukung). Unggah template .xlsx/.xls resmi.' });
+      }
+      let workbook;
+      try {
+        workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+      } catch {
+        return res.status(400).json({ message: 'Format berkas Excel tidak valid atau file rusak. Gunakan template .xlsx yang disediakan.' });
+      }
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
       const rawRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
@@ -222,6 +236,7 @@ router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
     let subId = submission_id ? Number(submission_id) : null;
     if (!subId) {
       const activePeriod = tx.prepare("SELECT id FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1").get();
+      assertSubmissionSchedule(tx, activePeriod?.id || null);
       const count = tx.prepare('SELECT COUNT(*) AS cnt FROM submissions').get().cnt;
       const code = `IMP-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`;
       const info = tx.prepare(`
@@ -245,6 +260,14 @@ router.post('/:id/confirm', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
     }
 
     const newTotal = tx.prepare('SELECT COALESCE(SUM(subtotal), 0) AS total FROM submission_items WHERE submission_id = ?').get(subId).total;
+    const subRow = tx.prepare('SELECT unit_id, period_id FROM submissions WHERE id = ?').get(subId);
+    assertPaguCeiling(tx, {
+      unitId: subRow?.unit_id ?? req.user.unit_id,
+      periodId: subRow?.period_id ?? null,
+      amount: newTotal,
+      excludeSubmissionId: subId,
+      label: 'Total usulan hasil impor',
+    });
     tx.prepare("UPDATE submissions SET total_amount = ?, updated_at = datetime('now') WHERE id = ?").run(newTotal, subId);
     tx.prepare("UPDATE excel_imports SET status = 'confirmed', submission_id = ? WHERE id = ?").run(subId, imp.id);
     return subId;

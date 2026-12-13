@@ -1,5 +1,6 @@
 import { api } from './api';
 import { DEFAULT_TA } from '../data/unitData';
+import { persistExistingDraft, submissionPayload } from '../utils/submissionDraft';
 
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -34,7 +35,7 @@ export function mapSubmissionRow(s) {
     title: s.title,
     pic: s.pic,
     category: s.category,
-    source: s.source || 'Pagu Prodi PGMI',
+    source: s.source || (s.funding_source === 'substitusi' ? 'Substitusi' : (s.unit_name ? `Pagu ${s.unit_name}` : 'Pagu Unit')),
     total: Number(s.total_amount || 0),
     status: s.status || 'draft',
     workflow_stage: s.workflow_stage || 'draft',
@@ -63,14 +64,14 @@ export function mapDisbursementRow(d) {
     date: formatShortDate(d.requested_at || d.created_at),
     activity: d.activity || d.title || '',
     ref: d.ref || d.submission_code || '',
-    unit: d.unit_name || 'FTK Adzkia',
+    unit: d.unit_name || 'Unit belum tercatat',
     approved: Number(d.approved_amount || d.amount || 0),
     termin: terminPart,
     terminNote: d.termin_note || notePart || 'Pencairan Anggaran',
     amount: Number(d.amount || 0),
     receipt: d.receipt_no || 'Kuitansi menunggu nomor',
-    bank: d.bank_name || 'BSI Virtual Account Operasional PGMI',
-    account: d.bank_account || '8871092831',
+    bank: d.bank_name || 'Bank belum tercatat',
+    account: d.bank_account || 'Belum tercatat',
     status: d.status === 'cair' ? 'cair' : 'proses',
     statusLabel: d.status_label || (d.status === 'cair' ? 'Telah Dicairkan' : 'Menunggu Verifikasi Kasir'),
     statusNote: d.status_note || (d.status === 'cair' ? 'Telah ditransfer' : 'Diajukan'),
@@ -96,7 +97,7 @@ export function mapLpjRow(l) {
     chip: meta.chip,
     chipTone: meta.chipTone,
     activity: l.title || l.submission_title || '',
-    ref: l.ref || 'PGMI-2025-001',
+    ref: l.ref || l.submission_code || 'Belum tercatat',
     extra: l.extra_label || (l.bap_number ? `BAP: ${l.bap_number}` : 'Termin Tunggal'),
     dana: Number(l.dana_dicairkan || 0),
     realisasi: Number(l.realisasi_belanja || 0),
@@ -140,9 +141,16 @@ export function mapNotificationRow(n, index = 0) {
 
 
 export async function fetchSubmissions(params = {}) {
-  const qs = new URLSearchParams({ size: '200', ...params }).toString();
-  const data = await api.get(`/submissions?${qs}`);
-  return (data?.submissions || []).map(mapSubmissionRow);
+  const fetchPage = page => api.get(`/submissions?${new URLSearchParams({ size: '200', ...params, page: String(page) })}`);
+  const first = await fetchPage(params.page || 1);
+  const list = [...(first?.submissions || [])];
+  if (!params.page) {
+    for (let page = 2; page <= Number(first?.pageCount || 1); page++) {
+      const next = await fetchPage(page);
+      list.push(...(next?.submissions || []));
+    }
+  }
+  return list.map(mapSubmissionRow);
 }
 
 export async function fetchSubmissionDetail(idOrCode) {
@@ -175,36 +183,18 @@ export async function updateSubmission(id, payload) {
   return api.put(`/submissions/${encodeURIComponent(id)}`, payload);
 }
 
-export async function createSubmission({
-  name,
-  category,
-  pic,
-  start,
-  end,
-  background,
-  items = [],
-  docs = [],
-  submit = false,
-}) {
-  const payload = {
-    title: name,
-    category,
-    pic,
-    start_date: start,
-    end_date: end,
-    background,
-    items: items.map((it) => ({
-      account_code: it.code || '',
-      name: it.name,
-      spec: it.spec || '',
-      spend_category: it.cat || 'Lain-lain',
-      qty: Number(it.qty || 0),
-      unit: it.unit || 'Paket',
-      price: Number(it.price || 0),
-    })),
-    submit,
-  };
-  const data = await api.post('/submissions', payload);
+export async function submitSubmission(idOrCode) {
+  const data = await api.post(`/submissions/${encodeURIComponent(idOrCode)}/submit`, {});
+  return mapSubmissionRow(data.submission);
+}
+
+export async function saveExistingSubmission(id, form) {
+  return mapSubmissionRow(await persistExistingDraft(api, id, form));
+}
+
+export async function createSubmission(form) {
+  const { docs = [] } = form;
+  const data = await api.post('/submissions', submissionPayload(form));
   const created = data.submission;
   const rawFiles = docs.filter((d) => d.file instanceof File);
   if (rawFiles.length > 0 && created?.code) {

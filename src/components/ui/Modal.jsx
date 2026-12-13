@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ open, title, onClose, children, footer, wide = false }) {
+export default function Modal({ open, title, onClose, children, footer, wide = false, maxWidth }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -15,6 +15,7 @@ export default function Modal({ open, title, onClose, children, footer, wide = f
     <div className="u-modal-back" onMouseDown={onClose}>
       <div
         className={`u-modal ${wide ? 'wide' : ''}`}
+        style={maxWidth ? { maxWidth } : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={title}

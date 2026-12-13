@@ -26,6 +26,7 @@ export function logAudit({
 export function createNotification({
   userId = null,
   roleTarget = null,
+  unitId = null,
   category = 'info',
   tag = 'INFO',
   tagTone = 'sky',
@@ -42,12 +43,13 @@ export function createNotification({
     const db = getDb();
     db.prepare(`
       INSERT INTO notifications (
-        user_id, role_target, category, tag, tag_tone, ref_code,
+        user_id, role_target, unit_id, category, tag, tag_tone, ref_code,
         title, body, footnote, accent, icon, critical, actions_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       userId,
       roleTarget,
+      unitId,
       category,
       tag,
       tagTone,

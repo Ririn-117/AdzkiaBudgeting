@@ -1,8 +1,12 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
+import {useAuth} from '../../context/AuthContext';
 import { Calendar, Menu, User } from 'lucide-react';
 import { YAYASAN } from '../../data/yayasanData';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function YayasanTopbar({ onMenuClick }) {
+  const period=useActivePeriod();
+  const {user}=useAuth();
   return (
     <header className="topbar-app" style={{ gap: '1rem', flexWrap: 'wrap' }}>
       <button className="menu-btn" onClick={onMenuClick} aria-label="Buka menu">
@@ -10,11 +14,11 @@ export default function YayasanTopbar({ onMenuClick }) {
       </button>
 
       <span className="yys-topbar-pill ta">
-        <Calendar size={14} /> TA 2024/2025 Genap (Aktif)
+        <Calendar size={14} /> {period?.label || 'Tidak ada periode aktif'}
       </span>
 
       <span className="yys-topbar-pill sync">
-        <span className="green-dot" /> Sinkronisasi Perbankan Real-time
+        <span className="green-dot" /> Data transaksi sistem
       </span>
 
       <div className="topbar-spacer" />
@@ -32,9 +36,9 @@ export default function YayasanTopbar({ onMenuClick }) {
           <User size={18} />
         </UserAvatar>
         <div className="user-meta" style={{ textAlign: 'left' }}>
-          <strong style={{ fontSize: '0.82rem' }}>{YAYASAN.name}</strong>
+          <strong style={{ fontSize: '0.82rem' }}>{user?.name || 'Yayasan'}</strong>
           <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-            {YAYASAN.role}
+            {user?.yayasan_category || 'Yayasan'}
           </span>
         </div>
       </div>

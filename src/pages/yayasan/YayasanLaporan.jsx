@@ -1,3 +1,6 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
+import { DonutChart } from '../../components/rektor/RektorParts';
 import { useState } from 'react';
 import {
   FileSpreadsheet,
@@ -15,17 +18,14 @@ import {
 import { formatRupiah } from '../../utils/format';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
-import {
-  LAPORAN_SUMMARY,
-  LAPORAN_PILAR,
-  LAPORAN_TABLE_DATA,
-  YAYASAN,
-} from '../../data/yayasanData';
+import {useAuth} from '../../context/AuthContext';
+import {downloadExcel,downloadPdf} from '../../utils/exportFile';
 
 export default function YayasanLaporan() {
   const toast = useToast();
+  const {user}=useAuth();
 
-  const [periode, setPeriode] = useState('Kuartal I & II (Januari - Juni 2025)');
+  const [periode, setPeriode] = useState('Semua periode');
   const [kategori, setKategori] = useState('Semua');
   const [tipeAkun, setTpeAkun] = useState('Semua');
   const [search, setSearch] = useState('');
@@ -33,8 +33,16 @@ export default function YayasanLaporan() {
   const [modalBukuKas, setModalBukuKas] = useState(false);
   const [modalPdf, setModalPdf] = useState(false);
 
+  const live=useOriginalReport(periode),r=live.report;
+  const availableCategories=[...new Set(r.ledger.map(s=>s.category).filter(Boolean))];
+  const selected=r.ledger.filter(s=>(kategori==='Semua'||s.category===kategori)&&(!search||`${s.unit_name} ${s.title}`.toLowerCase().includes(search.toLowerCase())));
+  const totals={approved:sum(selected,'approved'),paid:sum(selected,'paid'),real:sum(selected,'real'),silpa:sum(selected,'silpa')};
+  const LAPORAN_SUMMARY={alokasiLegalRkat:totals.approved,alokasiSub:selected.length+' kegiatan',alokasiBadge:'Pagu SK',realisasiKasKeluar:totals.paid,realisasiSub:'Transaksi berstatus cair',realisasiBadge:ratio(totals.paid,totals.approved)+'% Cair',kasBelumDicairkan:Math.max(0,totals.approved-totals.paid),kasBelumSub:'Komitmen belum cair',kasBelumBadge:ratio(Math.max(0,totals.approved-totals.paid),totals.approved)+'% Tersisa',faktualLpjUnit:totals.real,faktualSub:'SILPA final: '+money(totals.silpa),faktualBadge:ratio(totals.real,totals.paid)+'% Sah',silpaBerjalan:totals.silpa};
+  const LAPORAN_PILAR=segments(selected,'category','approved').map(g=>{const a=selected.filter(s=>s.category===g.key),paid=sum(a,'paid'),real=sum(a,'real'),silpa=sum(a,'silpa');return {id:g.key,title:g.label,dotColor:g.color,badge:'Kategori',subtitle:a.length+' kegiatan',pagu:g.pagu,dicairkan:paid,dicairkanPct:ratio(paid,g.pagu)+'%',dicairkanTone:'blue',faktualLpj:real,barMaroonPct:ratio(real,g.pagu),barCyanPct:ratio(Math.max(0,paid-real),g.pagu),terserapValid:ratio(real,g.pagu)+'%',silpaKas:ratio(silpa,g.pagu)+'%'};});
+  const LAPORAN_TABLE_DATA=selected.map(s=>({id:s.code,unit:s.unit_name||'—',program:s.title||'—',pilar:s.category||'—',anggaranSah:s.approved,realisasiKasir:s.paid,kasBelumCair:Math.max(0,s.approved-s.paid),kwitansiLpj:s.real,silpaRetur:s.silpa,status:s.lpjStatus,statusTone:s.lpjStatus==='Final disahkan'?'green':'amber'}));
+  const exportRows=()=>[['Unit','Kegiatan','Kategori','Disetujui','Cair','Belum cair','LPJ final sah','SILPA'],...LAPORAN_TABLE_DATA.map(s=>[s.unit,s.program,s.pilar,s.anggaranSah,s.realisasiKasir,s.kasBelumCair,s.kwitansiLpj,s.silpaRetur])];
   const handleReset = () => {
-    setPeriode('Kuartal I & II (Januari - Juni 2025)');
+    setPeriode('Semua periode');
     setKategori('Semua');
     setTpeAkun('Semua');
     setSearch('');
@@ -42,7 +50,7 @@ export default function YayasanLaporan() {
   };
 
   const handleExportXlsx = () => {
-    toast.push('Mengunduh Laporan Rekonsiliasi (.XLSX) Detail...');
+    downloadExcel('Laporan_Yayasan.xlsx',exportRows());
   };
 
   const filteredData = LAPORAN_TABLE_DATA.filter((row) => {
@@ -52,24 +60,24 @@ export default function YayasanLaporan() {
       row.program.toLowerCase().includes(search.toLowerCase());
     const matchKat =
       kategori === 'Semua' ||
-      row.pilar.toLowerCase().includes(kategori.toLowerCase());
+      row.pilar===kategori;
     return matchSearch && matchKat;
   });
 
   return (
-    <div className="yys-page">
+    <div className="yys-page"><ReportFeedback state={live}/>
       <div className="yys-header-area">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
           <span className="yys-official-badge">
             <Shield size={12} /> DOKUMEN RESMI OTORITAS YAYASAN
           </span>
           <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
-            • Periode Semester Ganjil - Genap 2024/2025
+            • {periode}
           </span>
         </div>
 
         <div className="yys-header-row" style={{ marginTop: '0.25rem' }}>
-          <h1 className="yys-title">Laporan Rekonsiliasi & Akuntabilitas Anggaran Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Data Contoh</span></h1>
+          <h1 className="yys-title">Laporan Rekonsiliasi & Akuntabilitas Anggaran Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Data sistem</span></h1>
           <div className="yys-btn-group-header">
             <button
               type="button"
@@ -162,10 +170,7 @@ export default function YayasanLaporan() {
             value={periode}
             onChange={(e) => setPeriode(e.target.value)}
           >
-            <option>Kuartal I & II (Januari - Juni 2025)</option>
-            <option>Kuartal I (Januari - Maret 2025)</option>
-            <option>Kuartal II (April - Juni 2025)</option>
-            <option>Kuartal III & IV (Juli - Desember 2025)</option>
+            {periods(live.data).map(x=><option key={x}>{x}</option>)}
           </select>
         </div>
 
@@ -176,10 +181,7 @@ export default function YayasanLaporan() {
             value={kategori}
             onChange={(e) => setKategori(e.target.value)}
           >
-            <option value="Semua">Semua Pilar (Pendidikan, BSDM, Sosial)</option>
-            <option value="Pendidikan">Pendidikan & Riset</option>
-            <option value="BSDM">Sekretariat & BSDM</option>
-            <option value="Sosial">Sosial & Dakwah</option>
+            <option value="Semua">Semua kategori</option>{availableCategories.map(x=><option key={x}>{x}</option>)}
           </select>
         </div>
 
@@ -190,10 +192,7 @@ export default function YayasanLaporan() {
             value={tipeAkun}
             onChange={(e) => setTpeAkun(e.target.value)}
           >
-            <option value="Semua">Semua Tipe Akun Beban</option>
-            <option value="5.1">5.1 Beban Akademik & Pengajaran</option>
-            <option value="5.2">5.2 Beban Operasional & Sarpras</option>
-            <option value="5.3">5.3 Beban Sosial & PKM</option>
+            <option value="Semua">COA tidak tersedia pada laporan ini</option>
           </select>
         </div>
 
@@ -297,7 +296,7 @@ export default function YayasanLaporan() {
           <div>
             <h3 className="yys-table-title">Matriks Rekonsiliasi Anggaran per Unit Kerja</h3>
             <p className="yys-table-sub">
-              Audit komparatif 7 Unit Pelaksana Teknis & Akademik Universitas Adzkia
+              {new Set(selected.map(s=>s.unit_id)).size} Unit • {selected.length} kegiatan
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.72rem' }}>
@@ -372,7 +371,7 @@ export default function YayasanLaporan() {
               ))}
 
               <tr className="yys-rekon-total">
-                <td>TOTAL KONSOLIDASI (TA 2024/2025)</td>
+                <td>TOTAL KONSOLIDASI</td>
                 <td>-</td>
                 <td>{formatRupiah(LAPORAN_SUMMARY.alokasiLegalRkat)}</td>
                 <td style={{ color: '#991b1b' }}>{formatRupiah(LAPORAN_SUMMARY.realisasiKasKeluar)}</td>
@@ -389,7 +388,7 @@ export default function YayasanLaporan() {
       </section>
 
       <footer className="yys-footer-bar">
-        <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
+        <span>© {new Date().getFullYear()} Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
           <span className="yys-footer-badge">
             <Shield size={14} color="#15803d" /> Audit Trail Keuangan Terverifikasi
@@ -415,7 +414,7 @@ export default function YayasanLaporan() {
               type="button"
               className="yys-btn-rekap"
               onClick={() => {
-                toast.push('Buku Kas Umum Yayasan berhasil dipersiapkan untuk dicetak.');
+                downloadPdf('Buku_Kas_Yayasan.pdf',[['Kode','Kegiatan','Unit','Termin','Nominal','Status','SP2D'],...r.disb.filter(d=>selected.some(s=>String(s.id)===String(d.submission_id))).map(d=>[d.code,d.sub.title,d.sub.unit_name,d.termin,money(d.amount),d.status,d.sp2d_number||'—'])],{title:'Buku Kas Yayasan'});
                 setModalBukuKas(false);
               }}
             >
@@ -426,12 +425,12 @@ export default function YayasanLaporan() {
       >
         <div style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.6 }}>
           <p>
-            Buku Kas Umum Yayasan Pendidikan Adzkia TA 2024/2025 merangkum seluruh pencatatan
-            transaksi penerimaan dan pengeluaran perbankan BSI secara kronologis.
+            Buku Kas Umum Yayasan Pendidikan Adzkia periode terpilih merangkum seluruh pencatatan
+            transaksi pencairan yang tercatat dalam sistem.
           </p>
           <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: 8, marginTop: '0.75rem' }}>
-            <div><strong>Akun Penampungan:</strong> Bank Syariah Indonesia (BSI) - 7102938491</div>
-            <div><strong>Otorisator:</strong> {YAYASAN.name}</div>
+            <div><strong>Akun Penampungan:</strong> Tidak tersedia pada laporan</div>
+            <div><strong>Otorisator:</strong> {user?.name||'—'}</div>
             <div><strong>Total Realisasi:</strong> {formatRupiah(LAPORAN_SUMMARY.realisasiKasKeluar)}</div>
           </div>
         </div>
@@ -454,24 +453,23 @@ export default function YayasanLaporan() {
               type="button"
               className="yys-btn-rekap"
               onClick={() => {
-                toast.push('Laporan Eksekutif PDF berhasil diunduh.');
+                downloadPdf('Laporan_Eksekutif_Yayasan.pdf',exportRows(),{title:'Laporan Eksekutif Yayasan'});
                 setModalPdf(false);
               }}
             >
-              Unduh PDF Resmi
+              Unduh PDF
             </button>
           </>
         }
       >
         <div style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.6 }}>
           <p>
-            Dokumen Rekonsiliasi & Akuntabilitas Anggaran ini dilengkapi stempel pengesahan digital
-            dan lembar audit trail resmi Yayasan Pendidikan Adzkia.
+            Dokumen Rekonsiliasi & Akuntabilitas Anggaran berdasarkan data sistem.
           </p>
           <div style={{ padding: '0.75rem', background: '#f8fafc', borderRadius: 8, marginTop: '0.75rem' }}>
             <div><strong>Format Dokumen:</strong> Adobe PDF High Resolution (.pdf)</div>
             <div><strong>Total Pagu Konsolidasi:</strong> {formatRupiah(LAPORAN_SUMMARY.alokasiLegalRkat)}</div>
-            <div><strong>Terserap Valid:</strong> 64.78% Cair (92.9% LPJ Sah)</div>
+            <div><strong>Terserap Valid:</strong> {ratio(totals.paid,totals.approved)}% Cair ({ratio(totals.real,totals.paid)}% LPJ Sah)</div>
           </div>
         </div>
       </Modal>

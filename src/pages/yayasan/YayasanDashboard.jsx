@@ -1,3 +1,7 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
+import ReportBars from '../../components/reports/ReportBars';
+import { DonutChart } from '../../components/rektor/RektorParts';
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,30 +16,26 @@ import {
   HeartHandshake,
   PenTool,
   CheckCircle2,
-  BookOpen,
   ArrowRight,
   Shield,
   Home,
   Check,
-  Clock,
   Landmark,
   Download,
 } from 'lucide-react';
 import { useYayasan } from '../../context/YayasanContext';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
+import {downloadPdf} from '../../utils/exportFile';
 import { formatRupiah } from '../../utils/format';
 import RevealAmount from '../../components/ui/RevealAmount';
 import { BASE, TA, YAYASAN } from '../../data/yayasanData';
 
 export default function YayasanDashboard() {
   const {
-    summary,
-    categories,
-    chartData,
+
     pending,
-    logs,
-    rekeningKas,
+
     approveRequest,
     rejectRequest,
   } = useYayasan();
@@ -45,31 +45,13 @@ export default function YayasanDashboard() {
 
   const dashboardPending = pending.slice(0, 3);
 
-  const [dashStats, setDashStats] = useState(null);
-  const [dashError, setDashError] = useState('');
-
-  const loadDashboard = () => {
-    api.get('/dashboard')
-      .then((res) => {
-        if (res?.stats) setDashStats(res.stats);
-        setDashError('');
-      })
-      .catch((err) => {
-        setDashError(err?.message || 'Gagal memuat ringkasan dashboard Yayasan.');
-      });
-  };
-
-  useEffect(() => {
-    loadDashboard();
-  }, []);
-
-  const anggaranLegal = dashStats ? Number(dashStats.anggaranDisetujui || 0) : summary.totalAnggaranLegal;
-  const telahDicairkan = dashStats ? Number(dashStats.totalDicairkan || 0) : summary.telahDicairkan;
-  const menungguCount = dashStats ? Number(dashStats.menungguPencairan || 0) : summary.menungguPersetujuan;
-  const menungguNilai = dashStats ? Number(dashStats.nilaiMenungguPencairan || 0) : (summary.totalNilaiMenunggu || 0);
-  const sisaKewajiban = dashStats ? Number(dashStats.sisaKewajibanCair || 0) : summary.alokasiKasBebas;
-  const cairPct = anggaranLegal > 0 ? ((telahDicairkan / anggaranLegal) * 100).toFixed(1) : '0.0';
-
+  const live=useOriginalReport(),r=live.report;
+  const dashError=live.error,loadDashboard=live.reload;
+  const anggaranLegal=r.stats.approved,telahDicairkan=r.stats.paid,menungguCount=pending.length,menungguNilai=sum(pending,'nilaiDiminta'),sisaKewajiban=Math.max(0,anggaranLegal-telahDicairkan),cairPct=ratio(telahDicairkan,anggaranLegal);
+  const summary={totalAnggaranLegal:anggaranLegal,telahDicairkan,alokasiKasBebas:sisaKewajiban};
+  const categories=segments(r.ledger,'category','approved').map(g=>{const a=r.ledger.filter(s=>s.category===g.key),cair=sum(a,'paid');return {id:g.key,title:g.label,subtitle:a.length+' kegiatan',pilarBadge:'Kategori',badgeTone:'blue',iconType:'academic',pagu:g.pagu,dicairkan:cair,sisa:Math.max(0,g.pagu-cair),rasio:ratio(cair,g.pagu),progressColor:g.color};});
+  const logs=r.history.filter(h=>h.role==='yayasan').map(h=>({id:h.key,status:h.action==='approve'?'Disetujui':'Ditolak',tone:h.action==='approve'?'green':'red',time:date(h.date),title:h.sub.title,ref:h.code,nominal:h.amount,note:h.note}));
+  const rekeningKas={bank:'Data bank sumber belum tersedia',noRek:'—',atasNama:'—',statusKoneksi:'Tidak tersedia',desc:'Tidak ada integrasi bank pada data laporan ini.'};
   const [downloadModal, setDownloadModal] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -81,28 +63,28 @@ export default function YayasanDashboard() {
     setTteAgreed(false);
   };
 
-  const handleApprove = () => {
+  const handleApprove = async () => {
     if (!tteAgreed) {
       toast.push('Harap centang persetujuan otorisasi digital (TTE).', 'error');
       return;
     }
-    approveRequest(activeItem.id, reviewNote);
+    if(!await approveRequest(activeItem.id, reviewNote)){toast.push('Persetujuan gagal.','error');return;} live.reload();
     toast.push(`Pengajuan ${activeItem.id} berhasil disetujui & diteruskan ke Kasir BSI.`);
     setActiveItem(null);
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!reviewNote.trim()) {
       toast.push('Harap berikan catatan revisi atau penyesuaian.', 'error');
       return;
     }
-    rejectRequest(activeItem.id, reviewNote);
+    if(!await rejectRequest(activeItem.id, reviewNote)){toast.push('Penolakan gagal.','error');return;} live.reload();
     toast.push(`Pengajuan ${activeItem.id} dikembalikan untuk penyesuaian.`, 'info');
     setActiveItem(null);
   };
 
   return (
-    <div className="yys-page">
+    <div className="yys-page"><ReportFeedback state={live}/>
       <div className="yys-header-area">
         <div className="yys-breadcrumb">
           <Link to={BASE}>
@@ -141,7 +123,7 @@ export default function YayasanDashboard() {
           <div className="yys-kpi-value"><RevealAmount value={anggaranLegal} /></div>
           <div className="yys-kpi-sub">
             <Check size={14} color="#15803d" />
-            <span>38 Program Kerja Aktif</span>
+            <span>{r.subs.filter(s=>s.status==='disetujui').length} Program Disetujui</span>
           </div>
         </div>
 
@@ -192,7 +174,7 @@ export default function YayasanDashboard() {
 
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
-            <span className="yys-kpi-title">ALOKASI KAS BEBAS</span>
+            <span className="yys-kpi-title">KOMITMEN BELUM CAIR</span>
             <div className="yys-kpi-icon-wrap blue">
               <ShieldCheck size={17} />
             </div>
@@ -200,19 +182,20 @@ export default function YayasanDashboard() {
           <div className="yys-kpi-value"><RevealAmount value={sisaKewajiban} /></div>
           <div className="yys-kpi-sub">
             <span className="yys-online-dot" />
-            <span>Likuiditas Cadangan Aman</span>
+            <span>Sisa anggaran disetujui</span>
           </div>
         </div>
       </div>
 
+      {/* Ringkasan Anggaran Kategori Yayasan */}
       <section className="yys-section">
         <div className="yys-section-head">
           <div className="yys-section-title">
             <span className="dot" />
-            <span>Ringkasan Anggaran 3 Kategori Resmi Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Contoh</span></span>
+            <span>Ringkasan Anggaran Kategori Yayasan <span className="yys-pill-badge blue" style={{ marginLeft: 8 }}>Data sistem</span></span>
           </div>
           <span className="yys-section-sub">
-            Statuta & RKAT Yayasan Pendidikan Adzkia TA 2024/2025
+            RKAT Yayasan Pendidikan Adzkia
           </span>
         </div>
 
@@ -283,7 +266,7 @@ export default function YayasanDashboard() {
           <div>
             <h2 className="yys-chart-title">Visualisasi Komparasi Likuiditas & Pembagian Kategori</h2>
             <p className="yys-chart-desc">
-              Perbandingan proporsional antara Pagu Legal Disetujui, Realisasi Pencairan Kasir, dan Cadangan Likuiditas Bebas.
+              Perbandingan proporsional antara Pagu Legal Disetujui, Realisasi Pencairan Kasir, dan Komitmen Belum Cair.
             </p>
           </div>
           <div className="yys-chart-legend">
@@ -297,64 +280,12 @@ export default function YayasanDashboard() {
             </div>
             <div className="yys-legend-item">
               <span className="yys-legend-color cyan" />
-              <span>Sisa Belum Dicairkan (Kas Tersedia)</span>
+              <span>Sisa Belum Dicairkan</span>
             </div>
           </div>
         </div>
 
-        <div className="yys-barchart-wrap">
-          <div className="yys-y-axis">
-            <span>1.2M</span>
-            <span>900Jt</span>
-            <span>600Jt</span>
-            <span>300Jt</span>
-            <span>0</span>
-          </div>
-
-          <div className="yys-gridlines">
-            <div className="yys-gridline" />
-            <div className="yys-gridline" />
-            <div className="yys-gridline" />
-            <div className="yys-gridline" />
-            <div className="yys-gridline" />
-          </div>
-
-          <div className="yys-clusters-container">
-            {chartData.map((c) => (
-              <div key={c.label} className="yys-cluster">
-                <div className="yys-bars-group">
-                  <div className="yys-bar-item">
-                    <span className="yys-bar-tag">{c.paguLabel}</span>
-                    <div
-                      className="yys-bar-rect navy"
-                      style={{ height: `${c.paguPct}%` }}
-                      title={`Pagu: ${formatRupiah(c.pagu)}`}
-                    />
-                  </div>
-
-                  <div className="yys-bar-item">
-                    <span className="yys-bar-tag maroon">{c.dicairkanLabel}</span>
-                    <div
-                      className="yys-bar-rect maroon"
-                      style={{ height: `${c.dicairkanPct}%` }}
-                      title={`Telah Dicairkan: ${formatRupiah(c.dicairkan)}`}
-                    />
-                  </div>
-
-                  <div className="yys-bar-item">
-                    <span className="yys-bar-tag cyan">{c.sisaLabel}</span>
-                    <div
-                      className="yys-bar-rect cyan"
-                      style={{ height: `${c.sisaPct}%` }}
-                      title={`Sisa: ${formatRupiah(c.sisa)}`}
-                    />
-                  </div>
-                </div>
-                <div className="yys-cluster-label">{c.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <ReportBars label="Komparasi likuiditas per kategori" groups={categories.map(c=>({key:c.id,label:c.title,values:[c.pagu,c.dicairkan,c.sisa]}))} series={[{label:'Pagu',color:'var(--yys-bar-navy)'},{label:'Telah Dicairkan',color:'var(--yys-bar-maroon)'},{label:'Sisa Belum Dicairkan',color:'var(--yys-bar-cyan)'}]} showValues />
       </section>
 
       <div className="yys-bottom-grid">
@@ -367,7 +298,7 @@ export default function YayasanDashboard() {
               <div>
                 <h3 className="yys-table-title">Permintaan Pencairan Menunggu Keputusan Yayasan</h3>
                 <p className="yys-table-sub">
-                  3 Berkas Membutuhkan Tanda Tangan Digital & Otorisasi
+                  {pending.length} Berkas Menunggu Otorisasi
                 </p>
               </div>
             </div>
@@ -400,7 +331,7 @@ export default function YayasanDashboard() {
                         {p.program.length > 35 ? `${p.program.substring(0, 32)}...` : p.program}
                       </span>
                       <span className="yys-row-prior">
-                        Pencairan Sblm: {formatRupiah(p.pencairanSblm)}
+                        Pencairan Sblm: {formatRupiah(p.pencairanLalu)}
                       </span>
                     </td>
                     <td>
@@ -486,45 +417,11 @@ export default function YayasanDashboard() {
             <div className="yys-rek-notice">{rekeningKas.desc}</div>
           </div>
 
-          <div className="yys-log-card">
-            <div className="yys-log-head">
-              <div className="yys-log-title">
-                <Clock size={16} />
-                <span>Log Persetujuan Terkini</span>
-              </div>
-              <span className="yys-pill-badge" style={{ background: '#f1f5f9', color: '#64748b' }}>
-                Bulan Ini
-              </span>
-            </div>
-
-            <div className="yys-log-list">
-              {logs.slice(0, 3).map((l) => (
-                <div key={l.id} className="yys-log-item">
-                  <div className="yys-log-item-top">
-                    <span className={`yys-pill-badge ${l.tone}`}>
-                      {l.status}
-                    </span>
-                    <span className="yys-log-item-time">{l.time}</span>
-                  </div>
-                  <div className="yys-log-item-title">{l.title}</div>
-                  <div className="yys-log-item-meta">
-                    <span>{l.ref}</span>
-                    <span className="nominal">{formatRupiah(l.nominal)}</span>
-                  </div>
-                  <p className="yys-log-quote">"{l.note}"</p>
-                </div>
-              ))}
-            </div>
-
-            <Link to={`${BASE}/riwayat`} className="yys-btn-archive">
-              <BookOpen size={15} /> Buka Arsip Keputusan Lengkap
-            </Link>
-          </div>
         </aside>
       </div>
 
       <footer className="yys-footer-bar">
-        <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
+        <span>© {new Date().getFullYear()} Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
           <span className="yys-footer-badge">
             <Shield size={14} color="#64748b" /> Audit Trail Keuangan Terverifikasi
@@ -639,7 +536,7 @@ export default function YayasanDashboard() {
               type="button"
               className="yys-btn-rekap"
               onClick={() => {
-                toast.push('Rekapitulasi Likuiditas berhasil diunduh (PDF).');
+                downloadPdf('Rekap_Yayasan.pdf',[['Kategori','Disetujui','Cair','Sisa'],...categories.map(c=>[c.title,c.pagu,c.dicairkan,c.sisa])],{title:'Rekap Anggaran Yayasan'});
                 setDownloadModal(false);
               }}
             >
@@ -650,16 +547,16 @@ export default function YayasanDashboard() {
       >
         <div style={{ fontSize: '0.82rem', lineHeight: '1.5', color: '#334155' }}>
           <p style={{ margin: '0 0 0.75rem' }}>
-            Laporan ini menyajikan ringkasan eksekutif posisi keuangan Yayasan Pendidikan Adzkia TA 2024/2025 Genap:
+            Laporan ini menyajikan ringkasan eksekutif posisi keuangan Yayasan Pendidikan Adzkia semua periode:
           </p>
           <ul style={{ paddingLeft: '1.2rem', margin: '0 0 1rem' }}>
             <li>Total Pagu Legal RKAT: <strong>{formatRupiah(summary.totalAnggaranLegal)}</strong></li>
-            <li>Realisasi Dicairkan Kasir: <strong>{formatRupiah(summary.telahDicairkan)} (69.5%)</strong></li>
-            <li>Cadangan Kas Bebas: <strong>{formatRupiah(summary.alokasiKasBebas)}</strong></li>
+            <li>Realisasi Dicairkan Kasir: <strong>{formatRupiah(summary.telahDicairkan)} ({cairPct}%)</strong></li>
+            <li>Sisa komitmen: <strong>{formatRupiah(summary.alokasiKasBebas)}</strong></li>
             <li>Rekening Sumber: <strong>{rekeningKas.bank} ({rekeningKas.noRek})</strong></li>
           </ul>
           <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b' }}>
-            Tanda Tangan Elektronik resmi disahkan oleh Ketua Yayasan ({YAYASAN.name}).
+            Laporan ringkasan berdasarkan transaksi yang tercatat.
           </p>
         </div>
       </Modal>

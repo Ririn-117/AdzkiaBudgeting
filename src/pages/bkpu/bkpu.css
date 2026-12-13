@@ -47,7 +47,7 @@
 .bk-sla-card span { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; color: #1e3a8a; }
 .bk-sla-card span i { width: 7px; height: 7px; border-radius: 50%; background: #1e3a8a; }
 .bk-sla-card strong { display: block; font-size: 1.15rem; color: #0f172a; } .bk-sla-card small { color: #64748b; }
-.bk-stat-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; }
+.bk-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; }
 .bk-stat { display: flex; flex-direction: column; gap: 0.35rem; padding: 1.1rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); min-width: 0; }
 .bk-stat.t-maroon { border-color: #1e3a8a; } .bk-stat.t-slate { border-color: #3f5a8a; } .bk-stat.t-navy { border-color: #1e3a8a; } .bk-stat.t-blue { border-color: #8fb0ee; } .bk-stat.t-rose { border-color: #b89b95; }
 .bk-stat-top { display: flex; justify-content: space-between; gap: 0.4rem; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #475569; }

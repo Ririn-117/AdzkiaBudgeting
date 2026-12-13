@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { getDb, runTransaction, closeDb } from './db.js';
 import { initSchema } from './schema.js';
-import { normalizeCategories } from './substitutionMigration.js';
 import { ROLES } from '../config/constants.js';
 
 function ensureDefaultRolesAndAccounts(db) {
@@ -77,6 +76,7 @@ export function seedIfEmpty({ force = false } = {}) {
       'password_resets',
       'audit_logs',
       'notifications',
+      'import_errors',
       'excel_imports',
       'substitution_credits',
       'lpj_item_realizations',
@@ -101,7 +101,7 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const t of tables) {
       db.exec(`DELETE FROM ${t};`);
-      if (!['system_configs','substitution_credits','lpj_item_realizations'].includes(t)) {
+      if (!['system_configs','substitution_credits','lpj_item_realizations','user_roles','role_permissions','period_unit_allocations'].includes(t)) {
         db.exec(`ALTER TABLE ${t} AUTO_INCREMENT = 1;`);
       }
     }
@@ -125,7 +125,7 @@ export function seedIfEmpty({ force = false } = {}) {
       ['unit-lppm', 'Lembaga Penelitian & Pengabdian Masyarakat (LPPM)', 'Rektorat', 'Lembaga', 'Prof. Hendra Saputra, M.Sc.', '8871092843', 'BSI Virtual Account LPPM', 450000000, 'aktif'],
       ['unit-baak', 'Biro Administrasi Akademik & Kemahasiswaan (BAAK)', 'Rektorat', 'Biro', 'M. Ilham, S.Kom.', '8871092844', 'BSI Virtual Account BAAK', 300000000, 'aktif'],
     ];
-    for (const u of unitsData) insertUnit.run(...u);
+    for (const u of unitsData) insertUnit.run(...u.slice(0,7),0,u[8]);
 
     const pgmiUnit = tx.prepare('SELECT id FROM units WHERE code = ?').get('prodi-pgmi');
     const bapkUnit = tx.prepare('SELECT id FROM units WHERE code = ?').get('unit-bapk');
@@ -252,6 +252,10 @@ export function seedIfEmpty({ force = false } = {}) {
     insertPeriod.run('TA-2023-1-GANJIL', '2023/2024', 'Ganjil', 'TA 2023/2024 Ganjil', 'diarsipkan', '2023-09-01', '2024-02-28', '2023-11-30', '2024-01-31');
 
     const activePeriod = tx.prepare('SELECT id FROM budget_periods WHERE code = ?').get('TA-2024-2-GENAP');
+    const demoTotal=unitsData.reduce((sum,u)=>sum+u[7],0);
+    tx.prepare('UPDATE budget_periods SET total_pagu=? WHERE id=?').run(demoTotal,activePeriod.id);
+    for(const u of unitsData){const unit=tx.prepare('SELECT id FROM units WHERE code=?').get(u[0]);tx.prepare('INSERT INTO period_unit_allocations(period_id,unit_id,percentage) VALUES (?,?,?)').run(activePeriod.id,unit.id,u[7]*100/demoTotal);}
+
 
     const insertCat = tx.prepare(`
       INSERT INTO budget_categories (code, name, pillar, spend_category, plafon, status)
@@ -266,6 +270,7 @@ export function seedIfEmpty({ force = false } = {}) {
     ];
     for (const c of cats) insertCat.run(...c);
 
+    for(const [code,name] of [['KAT-AKA','Akademik'],['KAT-NON','Non Akademik'],['KAT-INT','Internal']]) if(!tx.prepare('SELECT 1 FROM budget_categories WHERE name=?').get(name)) tx.prepare('INSERT INTO budget_categories(code,name) VALUES (?,?)').run(code,name);
     const insertSbm = tx.prepare(`
       INSERT INTO sbm_tariffs (component, unit, max_rate, spend_category, year)
       VALUES (?, ?, ?, ?, ?)
@@ -426,7 +431,7 @@ export function seedIfEmpty({ force = false } = {}) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    const allSubs = tx.prepare('SELECT id, code, total_amount, status, revision_note, position_label, completeness FROM submissions').all();
+    const allSubs = submissionsData.map(s=>({...tx.prepare('SELECT id, code FROM submissions WHERE code=?').get(s[0]),total_amount:s[11],status:s[12],revision_note:s[17],position_label:s[16],completeness:s[19]}));
     for (const sub of allSubs) {
       const parts = [
         ['5.2.1.01', 'Honorarium narasumber & pemateri', 'Sesuai SBM', 'Honorarium', 1, 'Paket', Math.round(sub.total_amount * 0.4)],
@@ -474,7 +479,7 @@ export function seedIfEmpty({ force = false } = {}) {
         receipt_no, bank_name, bank_account, sp2d_number, status, status_label, status_note, requested_at, disbursed_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    insertDisb.run('PC-2025-006', sub002.id, pgmiUnit.id, unitUser.id, 'Termin 1', 'Uang Muka 70%', 45500000, 'Kuitansi No. 104', 'BSI Virtual Account Operasional PGMI', '8871092831', '0108/SP2D-KU/ADZ/2025', 'proses', 'Proses Kasir / SP2D Terbit', 'Est. Cair: 21 Apr 2025', '2025-04-17 09:00:00', null);
+    insertDisb.run('PC-2025-006', sub002.id, pgmiUnit.id, unitUser.id, 'Termin 1', 'Uang Muka 70%', 45500000, 'Kuitansi No. 104', 'BSI Virtual Account Operasional PGMI', '8871092831', '0108/SP2D-KU/ADZ/2025', 'menunggu_bkpu', 'Menunggu Verifikasi BKPU', 'Est. Cair: 21 Apr 2025', '2025-04-17 09:00:00', null);
     insertDisb.run('PC-2025-003', sub001.id, pgmiUnit.id, unitUser.id, 'Termin 2', 'Pelunasan 50%', 42500000, 'Kuitansi No. 062', 'BSI Virtual Account Operasional PGMI', '8871092831', '0092/SP2D-KU/ADZ/2025', 'cair', 'Telah Dicairkan', 'Realisasi Kas: 04 Feb 2025', '2025-02-02 09:00:00', '2025-02-04 14:00:00');
     insertDisb.run('PC-2025-001', sub001.id, pgmiUnit.id, unitUser.id, 'Termin 1', 'Uang Muka 50%', 42500000, 'Kuitansi No. 011', 'BSI Virtual Account Operasional PGMI', '8871092831', '0031/SP2D-KU/ADZ/2025', 'cair', 'Telah Dicairkan', 'Realisasi Kas: 20 Jan 2025', '2025-01-18 09:00:00', '2025-01-20 11:00:00');
 
@@ -566,7 +571,7 @@ export function seedIfEmpty({ force = false } = {}) {
     insertAudit.run(adminUser.id, 'Administrator', ROLES.ADMINISTRATOR, 'Sistem', 'seed', 'Inisialisasi Basis Data E-Budgeting', 'Seed data awal sistem berhasil dijalankan', '127.0.0.1', 'success', 'slate', '2025-04-01 08:00:00');
   });
 
-  normalizeCategories(db);
+
   return true;
 }
 

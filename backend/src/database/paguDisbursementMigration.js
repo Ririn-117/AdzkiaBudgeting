@@ -18,6 +18,11 @@ export function migratePaguDisbursement(db) {
   addColumn(db, 'disbursements', 'yayasan_category', 'VARCHAR(32) NULL');
   addColumn(db, 'disbursements', 'yayasan_by', 'INT NULL');
   addColumn(db, 'disbursements', 'yayasan_at', 'DATETIME NULL');
+  // Catatan klarifikasi Yayasan: status tetap menunggu_yayasan, catatan
+  // tersimpan terpisah agar Unit & BKPU dapat menindaklanjuti.
+  addColumn(db, 'disbursements', 'klarifikasi_note', 'TEXT NULL');
+  addColumn(db, 'disbursements', 'klarifikasi_by', 'INT NULL');
+  addColumn(db, 'disbursements', 'klarifikasi_at', 'DATETIME NULL');
 
   const updUser = db.prepare("UPDATE users SET yayasan_category = ? WHERE email = ? AND role = 'yayasan'");
   for (const [email, cat] of Object.entries(YAYASAN_CATEGORY_BY_EMAIL)) updUser.run(cat, email);

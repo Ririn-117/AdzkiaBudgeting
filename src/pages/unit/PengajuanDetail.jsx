@@ -81,8 +81,8 @@ export default function PengajuanDetail() {
     : (TIMELINES[s.status] ? TIMELINES[s.status](s) : TIMELINES.draft(s));
 
   let actions = <Link to={`${BASE}/pengajuan`} className="u-btn u-btn-outline">Kembali ke Daftar</Link>;
-  if (s.status === 'revisi') actions = <Link to={`${BASE}/pengajuan/baru`} className="u-btn u-btn-primary"><FilePen size={15} /> Perbaiki Usulan</Link>;
-  if (s.status === 'draft') actions = <Link to={`${BASE}/pengajuan/baru`} className="u-btn u-btn-primary"><FilePen size={15} /> Lanjutkan Pengisian</Link>;
+  if (s.status === 'revisi') actions = <Link to={`${BASE}/pengajuan/baru?draft=${encodeURIComponent(s.id)}`} className="u-btn u-btn-primary"><FilePen size={15} /> Perbaiki Usulan</Link>;
+  if (s.status === 'draft') actions = <Link to={`${BASE}/pengajuan/baru?draft=${encodeURIComponent(s.id)}`} className="u-btn u-btn-primary"><FilePen size={15} /> Lanjutkan Pengisian</Link>;
   if (s.phase === 'cairkan') actions = <Link to={`${BASE}/pencairan`} className="u-btn u-btn-navy"><Banknote size={15} /> Ajukan Pencairan</Link>;
   if (s.phase === 'lpj') actions = <Link to={`${BASE}/laporan-spj`} className="u-btn u-btn-navy"><ClipboardCheck size={15} /> Buat LPJ</Link>;
 
@@ -95,7 +95,7 @@ export default function PengajuanDetail() {
       actions={actions}
       notes={
         s.status === 'revisi'
-          ? [{ tone: 'warn', title: 'Catatan Revisi BKPU', text: s.note, to: `${BASE}/pengajuan/baru`, linkLabel: 'Buka formulir revisi' }]
+          ? [{ tone: 'warn', title: 'Catatan Revisi BKPU', text: s.note, to: `${BASE}/pengajuan/baru?draft=${encodeURIComponent(s.id)}`, linkLabel: 'Buka formulir revisi' }]
           : s.locked
             ? [{ tone: 'info', title: 'Berkas terkunci', text: 'Pengajuan yang sedang diverifikasi tidak dapat diubah sampai proses selesai.' }]
             : []

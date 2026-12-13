@@ -1,3 +1,4 @@
+// Additive, repeatable migration; no historical LPJ is automatically credited.
 export function migrateSubstitution(db) {
   const columns = {
     submissions: { funding_source: "VARCHAR(32) NOT NULL DEFAULT 'pagu'" },
@@ -20,6 +21,7 @@ export function migrateSubstitution(db) {
     FOREIGN KEY(period_id) REFERENCES budget_periods(id) ON DELETE RESTRICT,
     INDEX idx_substitution_unit_period(unit_id,period_id)
   ) ENGINE=InnoDB`);
+  // Upgrade the earlier patch's unit FK without preventing existing Admin unit deletion.
   const oldFk = db.prepare(`SELECT k.CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE k
     JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA
       AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME
@@ -35,6 +37,7 @@ export function migrateSubstitution(db) {
 export function normalizeCategories(db) {
   db.exec(`UPDATE submissions SET category=CASE WHEN category='Akademik & Kurikulum' THEN 'Akademik' ELSE 'Non Akademik' END WHERE category NOT IN ('Akademik','Non Akademik','Internal');
     UPDATE budget_categories SET name=CASE WHEN name='Akademik & Kurikulum' THEN 'Akademik' ELSE 'Non Akademik' END WHERE name NOT IN ('Akademik','Non Akademik','Internal')`);
+  // Account codes are retained, because they are not the same as activity categories.
   for (const [code,name] of [['KAT-AKA','Akademik'],['KAT-NON','Non Akademik'],['KAT-INT','Internal']]) {
     if (!db.prepare('SELECT 1 FROM budget_categories WHERE name=?').get(name)) {
       let candidate=code, n=1;

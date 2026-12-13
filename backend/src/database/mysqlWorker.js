@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import mysql from 'mysql2/promise';
+import { normalizedQuery } from './normalizedQueries.js';
 
 const { port, signal } = workerData;
 
@@ -144,17 +145,25 @@ async function handleMessage({ action, cfg, sql, params = [] }) {
   }
 
   if (action === 'get') {
-    const [rows] = await target.query(finalSql, finalParams);
+    const rows = await normalizedQuery(target, finalSql, finalParams);
     return Array.isArray(rows) ? rows[0] : undefined;
   }
 
   if (action === 'all') {
-    const [rows] = await target.query(finalSql, finalParams);
+    const rows = await normalizedQuery(target, finalSql, finalParams);
     return Array.isArray(rows) ? rows : [];
   }
 
   if (action === 'run') {
-    const [result] = await target.query(finalSql, finalParams);
+    // Composite writes (role, approvals, import and notifications) are atomic even outside an explicit transaction.
+    let result;
+    if (txConn) result = await normalizedQuery(txConn, finalSql, finalParams);
+    else {
+      const conn = await activePool.getConnection();
+      try { await conn.beginTransaction(); result = await normalizedQuery(conn, finalSql, finalParams); await conn.commit(); }
+      catch(err) { await conn.rollback(); throw err; }
+      finally { conn.release(); }
+    }
     return {
       changes: Number(result?.affectedRows ?? 0),
       lastInsertRowid: Number(result?.insertId ?? 0),

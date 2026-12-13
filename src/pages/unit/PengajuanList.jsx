@@ -197,15 +197,17 @@ export default function PengajuanList() {
             <Link to={detail(s.id)} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link>
           </>
         );
-      default:
+      case 'draft':
         return (
           <>
-            <Link to={`${BASE}/pengajuan/baru`} className="u-btn u-btn-outline u-btn-sm"><Pencil size={14} /> Lanjut</Link>
+            <Link to={`${BASE}/pengajuan/baru?draft=${encodeURIComponent(s.id)}`} className="u-btn u-btn-outline u-btn-sm"><Pencil size={14} /> Lanjut</Link>
             <button type="button" className="u-iconbtn danger" aria-label={`Hapus ${s.id}`} onClick={() => setToDelete(s)}>
               <Trash2 size={17} />
             </button>
           </>
         );
+      default:
+        return <Link to={detail(s.id)} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link>;
     }
   };
 
@@ -335,7 +337,9 @@ export default function PengajuanList() {
               ))}
             </tbody>
           </table>
-          {view.length === 0 && (
+          {error && <div className="u-empty" role="alert"><strong>Gagal memuat daftar pengajuan</strong>{error.message}</div>}
+          {loading && <div className="u-empty" role="status">Memuat daftar pengajuan...</div>}
+          {!loading && !error && view.length === 0 && (
             <div className="u-empty">
               <strong>Tidak ada usulan yang cocok</strong>
               Ubah kata kunci atau hapus filter untuk melihat semua usulan.

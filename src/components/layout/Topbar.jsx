@@ -1,10 +1,12 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { AlarmClock, ArrowLeftRight, ChevronRight, Landmark, Menu } from 'lucide-react';
 import { ROLE_LABELS } from '../../constants/roles';
-import { DEADLINE, PROFILE } from '../../data/unitDummy';
+import { unitIdentity } from '../../utils/unitIdentity';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function Topbar({ user, onMenuClick }) {
-  const initial = (user?.name ?? '?').trim()[0]?.toUpperCase();
+  const period = useActivePeriod();
+  const identity = unitIdentity(user);
 
   return (
     <header className="topbar-app">
@@ -12,11 +14,11 @@ export default function Topbar({ user, onMenuClick }) {
         <Menu size={22} />
       </button>
 
-      <div className="crumb">
+      <div className="crumb" title={[identity.faculty, identity.unitName].filter(Boolean).join(' / ')}>
         <Landmark size={16} />
-        <span className="crumb-faculty">{PROFILE.faculty}</span>
+        <span className="crumb-faculty">{identity.faculty || 'Universitas Adzkia'}</span>
         <ChevronRight size={14} className="crumb-sep" />
-        <strong>{PROFILE.prodi}</strong>
+        <strong>{identity.unitLabel}</strong>
       </div>
 
       <div className="topbar-spacer" />
@@ -24,21 +26,20 @@ export default function Topbar({ user, onMenuClick }) {
       <div className="deadline-chip">
         <AlarmClock size={18} />
         <div>
-          <strong>Batas Pengajuan: {DEADLINE.date}</strong>
-          <span>Sisa {DEADLINE.daysLeft} Hari</span>
+          <strong>Batas Pengajuan: {period?.submission_end_date || period?.rkat_deadline || 'Belum ditetapkan'}</strong>
         </div>
       </div>
 
       <div className="role-chip">
         <ArrowLeftRight size={14} />
-        Peran: <strong>{ROLE_LABELS[user.role]?.replace(' / ', '/')}</strong>
+        Peran: <strong>{ROLE_LABELS[user?.role]?.replace(' / ', '/')}</strong>
       </div>
 
       <div className="user-chip">
-        <UserAvatar className="avatar">{initial}</UserAvatar>
+        <UserAvatar className="avatar">{identity.initial}</UserAvatar>
         <div className="user-meta">
-          <strong>{PROFILE.shortName}</strong>
-          <span>{PROFILE.unitCode}</span>
+          <strong>{identity.name}</strong>
+          <span>{identity.unitMeta}</span>
         </div>
       </div>
     </header>

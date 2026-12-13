@@ -1,3 +1,6 @@
+import { useOriginalReport, ReportFeedback } from '../../components/reports/useOriginalReport';
+import { ALL, ratio, sum, date, money, segments, periods, ledgerRows, disRows, lpjRows } from '../../components/reports/originalReportData';
+import { DonutChart } from '../../components/rektor/RektorParts';
 import { useState } from 'react';
 import {
   FileText,
@@ -23,11 +26,7 @@ import { formatRupiah } from '../../utils/format';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
-import {
-  RIWAYAT_KPI,
-  RIWAYAT_LIST,
-  YAYASAN,
-} from '../../data/yayasanData';
+
 
 export default function YayasanRiwayat() {
   const toast = useToast();
@@ -35,17 +34,18 @@ export default function YayasanRiwayat() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Semua');
   const [kategoriFilter, setKategoriFilter] = useState('Semua');
-  const [tahunFilter, setTahunFilter] = useState('Sepanjang 2025');
+  const [tahunFilter, setTahunFilter] = useState('Semua periode');
   const [nominalFilter, setNominalFilter] = useState('Semua');
 
-  const [activeTags, setActiveTags] = useState([
-    { id: 'tag-1', label: 'Otorisator: Prof. Dr. Irwan P.' },
-    { id: 'tag-2', label: 'Tahun Buku: 2024/2025 Genap' },
-  ]);
-
+  const live=useOriginalReport(tahunFilter),r=live.report;
+  const RIWAYAT_LIST=r.history.filter(h=>h.role==='yayasan').map(h=>({id:h.code,ref:h.sub.code,tglPutusan:date(h.date),jamPutusan:'',tanggal:date(h.date),unit:h.sub.unit_name||'—',program:h.sub.title||'—',programFull:h.sub.title||'—',kategori:h.sub.category||'—',kategoriLengkap:h.sub.category||'—',pic:h.sub.pic||'—',picTitle:'',kodeRek:'—',nominal:h.amount||0,nominalDiajukan:h.amount||0,nominalDisetujui:h.action==='approve'?h.amount||0:0,keputusan:h.action==='approve'?'Disetujui Penuh':'Ditolak',keputusanTone:h.action==='approve'?'green':'red',statusBadge:h.action==='approve'?'Disetujui':'Ditolak',statusBadgeTone:h.action==='approve'?'green':'red',persetujuanKet:h.note||'—',persetujuanKetTone:'blue',otorisator:h.actor||'—',tteText:'Tidak tercatat',tteValid:false,catatanResmi:h.note||'—',ipAuth:'—',sha256:'—',uuidBsre:'—',tglMasuk:'—',waktuLengkap:date(h.date),documents:[],timeline:[{step:'Keputusan Yayasan',time:date(h.date),desc:h.note||'—',tone:'blue'}]}));
+  const approved=RIWAYAT_LIST.filter(x=>x.keputusan==='Disetujui Penuh'),rejected=RIWAYAT_LIST.filter(x=>x.keputusan==='Ditolak');
+  const RIWAYAT_KPI={totalKeputusan:RIWAYAT_LIST.length,totalNominal:sum(RIWAYAT_LIST,'nominal'),disetujuiPenuh:approved.length,disetujuiPenuhPct:ratio(approved.length,RIWAYAT_LIST.length)+'%',disetujuiPenuhNominal:sum(approved,'nominal'),disetujuiBersyarat:0,disetujuiBersyaratKoreksi:0,ditolakYayasan:rejected.length,ditolakYayasanPct:ratio(rejected.length,RIWAYAT_LIST.length)+'%'};
+  const [activeTags,setActiveTags]=useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize,setPageSize]=useState(5);
 
   const removeTag = (tagId) => {
     setActiveTags((prev) => prev.filter((t) => t.id !== tagId));
@@ -55,7 +55,7 @@ export default function YayasanRiwayat() {
     setSearch('');
     setStatusFilter('Semua');
     setKategoriFilter('Semua');
-    setTahunFilter('Sepanjang 2025');
+    setTahunFilter('Semua periode');
     setNominalFilter('Semua');
     setActiveTags([]);
     toast.push('Semua filter riwayat keputusan berhasil direset.', 'info');
@@ -86,20 +86,21 @@ export default function YayasanRiwayat() {
       row.unit.toLowerCase().includes(search.toLowerCase());
 
     const matchStatus =
-      statusFilter === 'Semua' || row.keputusan.includes(statusFilter);
+      statusFilter === 'Semua' || row.keputusan.toUpperCase().includes(statusFilter.toUpperCase());
 
     const matchKategori =
       kategoriFilter === 'Semua' || row.kategori.includes(kategoriFilter);
 
-    return matchSearch && matchStatus && matchKategori;
+    return matchSearch && matchStatus && matchKategori && (nominalFilter==='Semua'||(nominalFilter==='high'?row.nominal>100000000:row.nominal<=100000000));
   });
 
+  const pageCount=Math.max(1,Math.ceil(filteredList.length/pageSize)), page=Math.min(currentPage,pageCount);
   return (
-    <div className="yys-page">
+    <div className="yys-page"><ReportFeedback state={live}/>
       <div className="yys-kpi-grid cols-4">
         <div className="yys-kpi-card">
           <div className="yys-kpi-top">
-            <span className="yys-kpi-title">TOTAL KEPUTUSAN 2025</span>
+            <span className="yys-kpi-title">TOTAL KEPUTUSAN</span>
             <div className="yys-kpi-icon-wrap blue">
               <FileCheck size={17} />
             </div>
@@ -196,10 +197,10 @@ export default function YayasanRiwayat() {
                 <h2 className="yys-table-title" style={{ fontSize: '1.05rem' }}>
                   Riwayat Keputusan Pencairan Yayasan
                 </h2>
-                <span className="yys-pill-badge blue">Tahun Buku 2024/2025</span>
+                <span className="yys-pill-badge blue">{tahunFilter}</span>
               </div>
               <p className="yys-table-sub" style={{ marginTop: '0.2rem' }}>
-                Arsip otorisasi digital pencairan dana yayasan berkekuatan hukum, diverifikasi melalui Balai Sertifikasi Elektronik (BSrE) &amp; TTE Pengurus Yayasan.
+                Arsip keputusan pencairan dana berdasarkan catatan persetujuan Yayasan pada sistem.
               </p>
             </div>
           </div>
@@ -255,7 +256,7 @@ export default function YayasanRiwayat() {
                 <option value="Semua">Semua Status</option>
                 <option value="DISETUJUI PENUH">Disetujui Penuh</option>
                 <option value="DISETUJUI BERSYARAT">Disetujui Bersyarat</option>
-                <option value="DITOLAK YAYASAN">Ditolak Yayasan</option>
+                <option value="Ditolak">Ditolak Yayasan</option>
               </select>
             </div>
 
@@ -267,9 +268,7 @@ export default function YayasanRiwayat() {
                 onChange={(e) => setKategoriFilter(e.target.value)}
               >
                 <option value="Semua">Semua Kategori</option>
-                <option value="Pendidikan">Pendidikan &amp; Dev</option>
-                <option value="BSDM">Sekretariat / BSDM</option>
-                <option value="Sosial">Sosial &amp; Kemasyarakatan</option>
+                {[...new Set(RIWAYAT_LIST.map(x=>x.kategori))].map(x=><option key={x}>{x}</option>)}
               </select>
             </div>
 
@@ -280,9 +279,7 @@ export default function YayasanRiwayat() {
                 value={tahunFilter}
                 onChange={(e) => setTahunFilter(e.target.value)}
               >
-                <option>Sepanjang 2025</option>
-                <option>Semester Genap 2024/2025</option>
-                <option>Semester Ganjil 2024/2025</option>
+                {periods(live.data).map(x=><option key={x}>{x}</option>)}
               </select>
             </div>
 
@@ -347,7 +344,7 @@ export default function YayasanRiwayat() {
               </tr>
             </thead>
             <tbody>
-              {filteredList.map((row) => (
+              {filteredList.slice((page-1)*pageSize,page*pageSize).map((row) => (
                 <tr key={row.id}>
                   <td>
                     <strong style={{ color: '#7a0c16', fontSize: '0.81rem', display: 'block' }}>
@@ -480,8 +477,8 @@ export default function YayasanRiwayat() {
 
         <div className="yys-pagination-row">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span>Menampilkan 1 - 5 dari 128 riwayat keputusan</span>
-            <select
+            <span>Menampilkan {filteredList.length?(page-1)*pageSize+1:0} - {Math.min(page*pageSize,filteredList.length)} dari {filteredList.length} riwayat keputusan</span>
+            <select value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setCurrentPage(1)}}
               style={{
                 border: '1px solid #cbd5e1',
                 borderRadius: 5,
@@ -490,41 +487,21 @@ export default function YayasanRiwayat() {
                 color: '#334155',
               }}
             >
-              <option>5 per halaman</option>
-              <option>10 per halaman</option>
-              <option>25 per halaman</option>
+              <option value={5}>5 per halaman</option>
+              <option value={10}>10 per halaman</option>
+              <option value={25}>25 per halaman</option>
             </select>
           </div>
 
-          <div className="yys-pagination-btns">
-            <button type="button" className="yys-page-btn">
-              &lt;
-            </button>
-            <button type="button" className="yys-page-btn active">
-              1
-            </button>
-            <button type="button" className="yys-page-btn">
-              2
-            </button>
-            <button type="button" className="yys-page-btn">
-              3
-            </button>
-            <span style={{ padding: '0 0.2rem' }}>...</span>
-            <button type="button" className="yys-page-btn">
-              26
-            </button>
-            <button type="button" className="yys-page-btn">
-              &gt;
-            </button>
-          </div>
+          <div className="yys-pagination-btns"><button className="yys-page-btn" disabled={page<=1} onClick={()=>setCurrentPage(page-1)}>&lt;</button><span>{page} / {pageCount}</span><button className="yys-page-btn" disabled={page>=pageCount} onClick={()=>setCurrentPage(page+1)}>&gt;</button></div>
         </div>
       </section>
 
       <footer className="yys-footer-bar">
-        <span>© 2025 Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
+        <span>© {new Date().getFullYear()} Yayasan Pendidikan Adzkia • Universitas Adzkia Padang. Hak Cipta Dilindungi.</span>
         <div className="yys-footer-right">
           <span className="yys-footer-badge">
-            <Shield size={14} color="#15803d" /> Audit Trail Keuangan Terverifikasi
+            <Shield size={14} color="#15803d" /> Audit Trail Keuangan Tercatat
           </span>
           <span>v2.4.0-ERP</span>
         </div>
@@ -640,21 +617,7 @@ export default function YayasanRiwayat() {
 
               <div className="yys-bsre-grid">
                 <div className="yys-bsre-qr">
-                  <svg width="78" height="78" viewBox="0 0 100 100" style={{ background: '#ffffff', border: '2px solid #7a0c16', padding: 3, borderRadius: 6 }}>
-                    <rect x="10" y="10" width="25" height="25" fill="#7a0c16" />
-                    <rect x="15" y="15" width="15" height="15" fill="#ffffff" />
-                    <rect x="18" y="18" width="9" height="9" fill="#7a0c16" />
-                    <rect x="65" y="10" width="25" height="25" fill="#7a0c16" />
-                    <rect x="70" y="15" width="15" height="15" fill="#ffffff" />
-                    <rect x="73" y="18" width="9" height="9" fill="#7a0c16" />
-                    <rect x="10" y="65" width="25" height="25" fill="#7a0c16" />
-                    <rect x="15" y="70" width="15" height="15" fill="#ffffff" />
-                    <rect x="18" y="73" width="9" height="9" fill="#7a0c16" />
-                    <rect x="42" y="15" width="8" height="8" fill="#7a0c16" />
-                    <rect x="42" y="42" width="16" height="16" fill="#7a0c16" />
-                    <rect x="65" y="65" width="10" height="10" fill="#7a0c16" />
-                    <rect x="78" y="78" width="12" height="12" fill="#7a0c16" />
-                  </svg>
+                  <span className="u-hint">QR tidak tersedia</span>
                   <span style={{ fontSize: '0.65rem', fontFamily: 'monospace', color: '#64748b' }}>
                     UUID: {selectedItem.uuidBsre}
                   </span>
@@ -662,10 +625,10 @@ export default function YayasanRiwayat() {
 
                 <div style={{ flex: 1 }}>
                   <strong style={{ fontSize: '0.88rem', color: '#0f172a', display: 'block' }}>
-                    {YAYASAN.name}
+                    {selectedItem.otorisator}
                   </strong>
                   <span style={{ fontSize: '0.73rem', color: '#b91c1c', display: 'block', marginBottom: 4 }}>
-                    {YAYASAN.role}
+                    Otorisator Yayasan
                   </span>
 
                   <div className="yys-bsre-hash-box">
@@ -673,7 +636,7 @@ export default function YayasanRiwayat() {
                   </div>
 
                   <span style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                    <Check size={13} /> Sertifikat Digital Sah &amp; Valid
+                    <Check size={13} /> Sertifikat digital tidak tercatat
                   </span>
                 </div>
               </div>

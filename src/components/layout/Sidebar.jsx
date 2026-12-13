@@ -1,14 +1,17 @@
+import {useActivePeriod} from '../reports/useActivePeriod';
 import { NavLink } from 'react-router-dom';
 import { CalendarDays, Landmark, LogOut, X } from 'lucide-react';
 import { UNIT_MENU } from '../../constants/unitMenu';
 import { ROLE_LABELS } from '../../constants/roles';
 import { LOGO_SRC } from '../../config/appConfig';
-import { PERIOD, PROFILE } from '../../data/unitDummy';
+import { unitIdentity } from '../../utils/unitIdentity';
 import { useNotifications } from '../../context/NotificationContext';
 import UserAvatar from '../ui/UserAvatar';
 
 export default function Sidebar({ user, open, onClose, onLogout }) {
+  const period = useActivePeriod();
   const { unreadCount } = useNotifications();
+  const identity = unitIdentity(user);
 
   console.log('UNIT_MENU length:', UNIT_MENU?.length);
   console.log('UNIT_MENU content:', UNIT_MENU);
@@ -36,8 +39,7 @@ export default function Sidebar({ user, open, onClose, onLogout }) {
 
         <div className="period-badge">
           <CalendarDays size={15} />
-          <span>{PERIOD.label}</span>
-          <em>{PERIOD.status}</em>
+          <span>{period?.label || 'Tidak ada periode aktif'}</span>{period&&<em>Aktif</em>}
         </div>
 
         <nav className="sidebar-nav">
@@ -69,10 +71,10 @@ export default function Sidebar({ user, open, onClose, onLogout }) {
 
         <div className="sidebar-user">
           <div className="sidebar-user-top">
-            <UserAvatar className="avatar">{(user?.name ?? '?').trim()[0]?.toUpperCase()}</UserAvatar>
+            <UserAvatar className="avatar">{identity.initial}</UserAvatar>
             <div>
-              <strong>{user?.name}</strong>
-              <span>{PROFILE.position}</span>
+              <strong>{identity.name}</strong>
+              <span>{identity.unitLabel}</span>
             </div>
           </div>
           <div className="sidebar-user-bottom">

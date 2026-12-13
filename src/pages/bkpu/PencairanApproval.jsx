@@ -24,7 +24,7 @@ export default function PencairanApproval() {
   }
 
   async function decide(decision) {
-    if (!window.confirm(decision === 'approve' ? 'Setujui dan teruskan ke Yayasan sesuai kategori?' : 'Tolak pengajuan pencairan ini?')) return;
+    if (!window.confirm(decision === 'approve' ? 'Setujui dan teruskan ke Yayasan sesuai kategori?' : decision === 'revisi' ? 'Kembalikan pengajuan ini untuk revisi unit?' : 'Tolak pengajuan pencairan ini?')) return;
     setBusy(true);
     setMessage('');
     try {
@@ -95,6 +95,7 @@ export default function PencairanApproval() {
           {message && <p className="u-err">{message}</p>}
           <div className="u-actions">
             <button className="u-btn u-btn-outline" disabled={busy || !note.trim()} onClick={() => decide('reject')}>Tolak</button>
+            <button className="u-btn u-btn-soft" disabled={busy || !note.trim()} onClick={() => decide('revisi')}>Minta Revisi</button>
             <button className="u-btn u-btn-primary" disabled={busy} onClick={() => decide('approve')}>Setujui & Teruskan ke Yayasan ({category})</button>
           </div>
         </section>

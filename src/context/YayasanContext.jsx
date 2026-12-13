@@ -1,13 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, useMemo } from 'react';
 import {
-  INITIAL_PENDING,
-  INITIAL_LOGS,
   INITIAL_SUMMARY,
   CATEGORIES_3_PILAR,
   CHART_DATA,
   REKENING_KAS,
   YAYASAN,
 } from '../data/yayasanData';
+import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { formatShortDate } from '../services/unitService';
 import {
@@ -44,8 +43,11 @@ function mapYayasanNotification(n, i) {
 }
 
 export function YayasanProvider({ children }) {
-  const [pending, setPending] = useState(INITIAL_PENDING);
-  const [logs, setLogs] = useState(INITIAL_LOGS);
+  const { pathname } = useLocation();
+  const [pending, setPending] = useState([]);
+  const [pendingError,setPendingError]=useState('');
+  const [pendingLoading,setPendingLoading]=useState(true);
+  const [logs, setLogs] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
@@ -68,7 +70,9 @@ export function YayasanProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    api.get('/disbursements')
+    setPendingLoading(true);
+    setPendingError('');
+    api.get('/disbursements?size=1000000')
       .then((res) => {
         if (!active || !Array.isArray(res?.disbursements)) return;
         const dbPending = res.disbursements
@@ -77,24 +81,35 @@ export function YayasanProvider({ children }) {
             id: d.code,
             ref: d.ref || d.code,
             unit: d.unit_name || 'Unit',
-            fakultas: '-',
+            fakultas: d.parent_faculty || '—',
+            faculty: d.parent_faculty || '—',
             pilar: d.yayasan_category || '-',
             kategoriPilar: d.yayasan_category || d.submission_category || '-',
             program: d.activity || 'Kegiatan RKAT',
-            pic: 'Kaprodi / PIC Unit',
-            paguTotal: Number(d.approved_amount || d.amount || 0),
+            pic: d.activity_pic || '—',
+            skWr2: d.submission_sk || '—',
+            rsk: d.ref || '—',
+            paguDisetujui: Number(d.approved || 0),
+            pencairanLalu: Number(d.paid_amount || 0),
+            pencairanLaluLabel: 'Rp '+Number(d.paid_amount || 0).toLocaleString('id-ID'),
+            sisaPagu: Math.max(0,Number(d.approved||0)-Number(d.paid_amount||0)-Number(d.amount||0)),
+            paguTotal: Number(d.approved || 0),
             nilaiDiminta: Number(d.amount || 0),
             termin: d.termin || 'Termin 1',
-            rekening: `${d.bank_name || 'BSI VA'} (${d.bank_account || '8871092831'})`,
+            rekening: `${d.bank_name || '—'} (${d.bank_account || '—'})`,
             tglMasuk: formatShortDate(d.requested_at || d.created_at),
+            date: formatShortDate(d.requested_at || d.created_at),
+            time: d.requested_at ? String(d.requested_at).replace('T',' ').slice(11,16) : '—',
+            rekeningTujuan: `${d.bank_name || '—'} (${d.bank_account || '—'})`,
             prioritas: 'Normal',
             status: 'Menunggu ACC Yayasan',
           }));
         setPending(dbPending);
       })
-      .catch(() => {});
+      .catch(e => {if(active){setPending([]);setPendingError(e.message);}})
+      .finally(()=>{if(active)setPendingLoading(false);});
     return () => { active = false; };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -186,6 +201,73 @@ export function YayasanProvider({ children }) {
     return true;
   };
 
+  // Minta Revisi — wajib catatan; unit dapat memperbaiki & mengirim ulang
+  const reviseRequest = async (id, note = '') => {
+    const item = pending.find((p) => p.id === id);
+    if (!item || !String(note).trim()) return false;
+
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'revisi',
+        note: note.trim(),
+      });
+    } catch {
+      return false;
+    }
+
+    setPending((prev) => prev.filter((p) => p.id !== id));
+    setLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        status: 'Perlu Revisi',
+        tone: 'amber',
+        time: 'Baru saja',
+        title: item.program,
+        ref: item.ref,
+        nominal: item.nilaiDiminta,
+        note: note.trim(),
+      },
+      ...prev,
+    ]);
+    setSummary((prev) => ({
+      ...prev,
+      menungguPersetujuan: Math.max(0, prev.menungguPersetujuan - 1),
+      totalNilaiMenunggu: Math.max(0, prev.totalNilaiMenunggu - item.nilaiDiminta),
+    }));
+    return true;
+  };
+
+  // Tunda/Klarifikasi — wajib catatan; status tetap menunggu_yayasan,
+  // item TIDAK keluar dari antrean karena Yayasan masih harus memutuskan.
+  const clarifyRequest = async (id, note = '') => {
+    const item = pending.find((p) => p.id === id);
+    if (!item || !String(note).trim()) return false;
+
+    try {
+      await api.post(`/disbursements/${encodeURIComponent(id)}/process`, {
+        decision: 'klarifikasi',
+        note: note.trim(),
+      });
+    } catch {
+      return false;
+    }
+
+    setLogs((prev) => [
+      {
+        id: `log-${Date.now()}`,
+        status: 'Klarifikasi',
+        tone: 'amber',
+        time: 'Baru saja',
+        title: item.program,
+        ref: item.ref,
+        nominal: item.nilaiDiminta,
+        note: note.trim(),
+      },
+      ...prev,
+    ]);
+    return true;
+  };
+
   const markNotificationRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);
     setNotifs((prev) =>
@@ -215,6 +297,7 @@ export function YayasanProvider({ children }) {
     categories,
     chartData: CHART_DATA,
     pending,
+    pendingError, pendingLoading,
     logs,
     notifs,
     notifsLoading,
@@ -225,6 +308,8 @@ export function YayasanProvider({ children }) {
     setSelectedItem,
     approveRequest,
     rejectRequest,
+    reviseRequest,
+    clarifyRequest,
     markNotificationRead,
     markAllNotificationsRead,
     removeNotification,
