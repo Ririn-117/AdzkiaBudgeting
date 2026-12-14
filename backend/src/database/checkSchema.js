@@ -1,4 +1,4 @@
-// Optional read-only audit: no startup/seed, no automatic CREATE DATABASE, no DDL/DML.
+
 import fs from 'node:fs';
 import mysql from 'mysql2/promise';
 import { env } from '../config/env.js';

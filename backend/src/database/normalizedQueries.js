@@ -1,5 +1,5 @@
-// Compatibility boundary: legacy API projections are read from normalized tables.
-// SQL strings come only from application code; values remain bound parameters.
+
+
 const removed = {
  units:['pagu_allocated'],users:['role','yayasan_category'],user_roles:['id','role','created_at'],role_permissions:['id','role'],budget_periods:['mandatory_total_percent','mandatory_total_amount','distributable_amount'],period_mandatory_expenses:['amount'],period_unit_allocations:['id','amount','created_at'],budget_categories:['name'],submissions:['category','source','total_amount','status','locked','phase','position_label','revision_note','completeness','completeness_note'],submission_items:['subtotal'],disbursements:['unit_id','funding_source','status_label','status_note','created_at','bkpu_note','bkpu_by','bkpu_at','yayasan_category','yayasan_by','yayasan_at','bendahara_actor'],lpjs:['disbursement_id','unit_id','title','extra_label','realisasi_belanja','silpa_amount','docs_summary','progress','doc_warn','itemized'],substitution_credits:['unit_id','period_id','amount'],excel_imports:['submission_id','total_rows','valid_rows','error_rows','warning_rows','total_valid_amount','parsed_rows_json'],notifications:['actions_json'],password_resets:['email']
 };
@@ -9,7 +9,7 @@ export function projectRead(sql){return sql.replace(viewPattern,(_,op,t)=>`${op}
 const q=async (conn,sql,p=[]) => (await conn.query(sql,p))[0];
 const first=async (conn,sql,p=[]) => (await q(conn,sql,p))[0];
 const ident=s=>'`'+s.replaceAll('`','``')+'`';
-// Split comma-separated static expressions, honoring nested calls and quotes.
+
 export function splitExpressions(s){let result=[],start=0,depth=0,quote=null;for(let i=0;i<s.length;i++){let c=s[i];if(quote){if(c==='\\'){i++;continue;}if(c===quote){if(s[i+1]===quote){i++;continue;}quote=null;}continue;}if(["'",'"','`'].includes(c)){quote=c;continue;}if(c==='(')depth++;else if(c===')')depth--;else if(c===','&&depth===0){result.push(s.slice(start,i).trim());start=i+1;}}result.push(s.slice(start).trim());return result;}
 function bindExpressions(expressions,params){let offset=0;const out=expressions.map(expr=>{const count=(expr.match(/\?/g)||[]).length;const args=params.slice(offset,offset+count);offset+=count;return {expr,args};});return {out,rest:params.slice(offset)};}
 function literal(e){if(!e)return undefined;if(e.expr==='?')return e.args[0];if(/^COALESCE\(\?,\s*\w+\)$/i.test(e.expr))return e.args[0];if(/^NULL$/i.test(e.expr))return null;if(/^'.*'$/s.test(e.expr))return e.expr.slice(1,-1).replaceAll("''", "'");if(/^[-\d.]+$/.test(e.expr))return Number(e.expr);if(/^NOW\(\)$/i.test(e.expr))return new Date().toISOString().slice(0,19).replace('T',' ');throw new Error(`Unsupported derived expression: ${e.expr}`);}
@@ -79,7 +79,7 @@ async function update(conn,sql,params){
 }
 export async function normalizedQuery(conn,sql,params=[]){
  if(/^\s*SELECT\b/i.test(sql)){
-  // Lock the base rows, not a view with scalar aggregates. All current locks use simple predicates.
+
   if(/FOR UPDATE\s*$/i.test(sql)){const lock=sql.match(/\bFROM\s+(units|budget_periods|disbursements|excel_imports|submissions)\s+([\s\S]+?)\s+FOR UPDATE\s*$/i);if(lock)await q(conn,`SELECT id FROM ${lock[1]} ${lock[2]} FOR UPDATE`,params);sql=sql.replace(/\s+FOR UPDATE\s*$/i,'');}
   const rows=await q(conn,projectRead(sql),params);
   if(/^\s*SELECT\s+\*\s+FROM\s+excel_imports\b/i.test(sql))return Promise.all(rows.map(row=>loadImport(conn,row)));

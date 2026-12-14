@@ -1,5 +1,5 @@
-// E2E test 18 butir bug — database uji terisolasi, tidak menyentuh DB utama.
-// Jalankan: node --no-warnings tests/e2e18.test.mjs  (dari folder backend)
+
+
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,7 +67,7 @@ async function main() {
   server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   base = `http://127.0.0.1:${server.address().port}/api`;
 
-  // ---------- LOGIN SEMUA ROLE ----------
+
   const T = {};
   for (const [k, id, role] of [
     ['admin', 'admin', 'administrator'], ['unit', 'unit', 'unit_prodi'], ['bkpu', 'bkpu', 'bkpu'],
@@ -82,8 +82,8 @@ async function main() {
   const units = (await api('/master/units', { token: T.admin })).data.units;
   const unitRow = units.find((u) => u.id === unitId);
 
-  // ---------- PERIODE UJI ----------
-  // Periode aktif baru dengan pagu besar & jadwal luas (via API Admin — sekaligus uji item 10/16)
+
+
   const today = new Date().toISOString().slice(0, 10);
   const y = today.slice(0, 4);
   const per = await api('/master/periods', { method: 'POST', token: T.admin, body: {
@@ -119,7 +119,7 @@ async function main() {
       return r.data.message;
     });
 
-  // Periode PAGU-TEST: pagu unit kecil untuk uji ceiling (status draf, period_id eksplisit)
+
   const perPagu = await api('/master/periods', { method: 'POST', token: T.admin, body: {
     code: 'E2E-PAGU', academic_year: `${y}/${Number(y) + 1}`, semester: 'Genap', label: 'Periode Pagu Uji',
     status: 'draf', start_date: `${y}-01-01`, end_date: `${Number(y) + 1}-12-31`, total_pagu: 1_000_000,
@@ -129,7 +129,7 @@ async function main() {
   }});
   const paguPeriodId = perPagu.data?.period?.id;
 
-  // Periode SCHED: jendela pengajuan di masa lalu
+
   const perSched = await api('/master/periods', { method: 'POST', token: T.admin, body: {
     code: 'E2E-SCHED', academic_year: `${y}/${Number(y) + 1}`, semester: 'Genap', label: 'Periode Jadwal Tertutup',
     status: 'draf', start_date: '2020-01-01', end_date: '2020-12-31', total_pagu: 10_000_000,
@@ -139,7 +139,7 @@ async function main() {
   }});
   const schedPeriodId = perSched.data?.period?.id;
 
-  // ---------- ITEM 16: VALIDASI INPUT ----------
+
   await t('TC-I16a', 16, 'unit', 'POST /submissions item qty=0', 'HTTP 400', async () => {
     const r = await api('/submissions', { method: 'POST', token: T.unit, body: subBody('Uji Qty 0', [item('X', 0, 100_000)], { period_id: paguPeriodId }) });
     expectStatus(r, 400); return r.data.message;
@@ -152,7 +152,7 @@ async function main() {
     const r = await api('/submissions', { method: 'POST', token: T.unit, body: subBody('Uji Kosong', [], { period_id: paguPeriodId }) });
     expect([400, 201, 200].includes(r.status), `status ${r.status}`);
     if (r.status === 400) return r.data.message;
-    // bila draft kosong terbuat, submit harus ditolak
+
     const sid = r.data?.submission?.id;
     if (sid) {
       const s = await api(`/submissions/${sid}/submit`, { method: 'POST', token: T.unit, body: {} });
@@ -162,8 +162,8 @@ async function main() {
     return 'ditolak saat create';
   });
 
-  // ---------- ITEM 1 & 2: SISA PAGU ----------
-  // Periode E2E-PAGU: pagu unit = 1.000.000 (100%)
+
+
   const mkSub = (title, amount, extra = {}) => api('/submissions', { method: 'POST', token: T.unit, body: subBody(title, [item('Item', 1, amount)], { period_id: paguPeriodId, ...extra }) });
   let subA, subB, subC, subF;
   await t('TC-I1a', 1, 'unit', 'Buat draft A 600rb (periode pagu 1jt)', '201 draft', async () => {
@@ -182,7 +182,7 @@ async function main() {
     const r = await mkSub('E2E Draft D', 1_000);
     expectStatus(r, 400); return r.data.message;
   });
-  // Submit C lalu tolak via BKPU -> pagu dibebaskan (item 2: ditolak tidak mengurangi)
+
   await api(`/submissions/${subC.id}/submit`, { method: 'POST', token: T.unit, body: {} });
   await api(`/submissions/${subC.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'reject', note: 'Ditolak uji pagu' } });
   await t('TC-I2a', 2, 'bkpu+unit', 'Submission ditolak -> buat draft E 400rb lagi', '201 (ditolak tidak mengurangi sisa pagu)', async () => {
@@ -190,9 +190,9 @@ async function main() {
     expectStatus(r, 201); subB = r.data.submission; return `draft ${subB.code} berhasil setelah penolakan`;
   });
 
-  // ---------- ITEM 5: EDIT & RESUBMIT PENGAJUAN ----------
+
   await t('TC-I5a', 5, 'unit', 'PUT /submissions/:id ubah item draft A', '200 data lama termuat & tersimpan', async () => {
-    // GET /submissions/:id mengembalikan { submission, items, documents, timelines }
+
     const beforeRes = (await api(`/submissions/${subA.id}`, { token: T.unit })).data;
     const before = beforeRes.submission;
     expect((beforeRes.items || []).length >= 1, 'item lama tidak ada');
@@ -209,7 +209,7 @@ async function main() {
     expectStatus(r, 200); return r.data.message;
   });
 
-  // ---------- ITEM 3 & 4: ALUR WR II ----------
+
   await t('TC-I3a', 3, 'rektor/yayasan/bkpu/admin', 'POST /approve sebelum tahap WR2 / role salah', 'HTTP 403/400 — hanya WR2 boleh', async () => {
     const out = [];
     for (const [k, tok] of [['rektor', T.rektor], ['yaA', T.yaA], ['bkpu', T.bkpu], ['admin', T.admin]]) {
@@ -227,7 +227,7 @@ async function main() {
     const r = await api(`/submissions/${subB.id}/approve`, { method: 'POST', token: T.wr2, body: { decision: 'approve' } });
     expectStatus(r, 400); return r.data.message;
   });
-  // BKPU verify A -> wr2_review
+
   await api(`/submissions/${subA.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve', note: 'Lolos BKPU' } });
   await t('TC-I3d', 3, 'wr2', 'POST /approve pada wr2_review', '200 disetujui + SK', async () => {
     const r = await api(`/submissions/${subA.id}/approve`, { method: 'POST', token: T.wr2, body: { decision: 'approve' } });
@@ -238,9 +238,9 @@ async function main() {
     expectStatus(r, 400); return r.data.message;
   });
 
-  // ---------- ITEM 7: JADWAL ----------
+
   await t('TC-I7a', 7, 'unit', 'POST /submissions di luar jadwal: draft boleh, submit ditolak', 'draft 201 lalu submit 400 jadwal', async () => {
-    // Desain: pembuatan draft tidak dibatasi jadwal; penegakan jadwal saat /submit.
+
     const r = await api('/submissions', { method: 'POST', token: T.unit, body: subBody('Uji Jadwal', [item('X', 1, 100_000)], { period_id: schedPeriodId }) });
     expectStatus(r, 201, 'draft di luar jadwal harus tetap bisa dibuat');
     const sub = r.data.submission;
@@ -249,7 +249,7 @@ async function main() {
     expect(/jadwal/i.test(s.data.message || ''), 'pesan bukan jadwal');
     return `draft ${sub.code} dibuat; submit ditolak: ${s.data.message}`;
   });
-  // Submissions di periode aktif (jadwal luas) tetap bisa
+
   await t('TC-I7b', 7, 'unit', 'POST /submissions periode aktif dalam jadwal', '201', async () => {
     const r = await api('/submissions', { method: 'POST', token: T.unit, body: subBody('E2E Alur Utama', [item('Kegiatan Uji', 1, 1_000_000), item('Item 2', 1, 500_000)], { category: 'Akademik' }) });
     expectStatus(r, 201); subF = r.data.submission; return `submission ${subF.code} total ${subF.total_amount}`;
@@ -257,7 +257,7 @@ async function main() {
   await api(`/submissions/${subF.id}/submit`, { method: 'POST', token: T.unit, body: {} });
   await api(`/submissions/${subF.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve' } });
   await api(`/submissions/${subF.id}/approve`, { method: 'POST', token: T.wr2, body: { decision: 'approve' } });
-  // Uji jadwal pencairan: tutup jendela disbursement pada periode aktif lalu kembalikan
+
   const perAktif = db.prepare("SELECT * FROM budget_periods WHERE status='aktif' ORDER BY id DESC LIMIT 1").get();
   db.prepare('UPDATE budget_periods SET disbursement_end_date=? WHERE id=?').run('2020-01-01', perAktif.id);
   await t('TC-I7c', 7, 'unit', 'POST /disbursements saat jendela pencairan ditutup', 'HTTP 400 di luar jadwal', async () => {
@@ -266,9 +266,9 @@ async function main() {
   });
   db.prepare('UPDATE budget_periods SET disbursement_end_date=? WHERE id=?').run('2099-12-31', perAktif.id);
 
-  // ---------- ITEM 8: REVISI (submission level) ----------
+
   await t('TC-I8a', 8, 'bkpu', 'BKPU verify revisi TANPA catatan', 'HTTP 400 catatan wajib', async () => {
-    // subB masih draft -> submit dulu
+
     await api(`/submissions/${subB.id}/submit`, { method: 'POST', token: T.unit, body: {} });
     const r = await api(`/submissions/${subB.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'revisi', note: '' } });
     expectStatus(r, 400); return r.data.message;
@@ -280,14 +280,14 @@ async function main() {
     const s = await api(`/submissions/${subB.id}/submit`, { method: 'POST', token: T.unit, body: {} });
     expectStatus(s, 200);
     expect(s.data.submission.workflow_stage === 'bkpu_review', 'stage bukan bkpu_review');
-    // kembalikan ke alur normal: BKPU approve lalu biarkan (dipakai uji lain? tidak — approve saja)
+
     await api(`/submissions/${subB.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve' } });
     await api(`/submissions/${subB.id}/approve`, { method: 'POST', token: T.wr2, body: { decision: 'approve' } });
     return 'revisi→resubmit→approve OK';
   });
 
-  // ---------- ITEM 6, 8 (pencairan), rantai pagu lengkap ----------
-  // subF disetujui (1.5jt). Ajukan pencairan T1 500rb.
+
+
   const d1 = (await api('/disbursements', { method: 'POST', token: T.unit, body: { submission_id: subF.id, termin: 'Termin 1 - Uang Muka', amount: 500_000 } })).data.disbursement;
   await t('TC-I6a', 6, 'unit', 'POST /disbursements status awal', 'menunggu_bkpu', async () => {
     expect(d1.status === 'menunggu_bkpu', `status ${d1.status}`); return `code=${d1.code} status=${d1.status}`;
@@ -311,7 +311,7 @@ async function main() {
     expectStatus(rs, 200); expect(rs.data.disbursement.status === 'menunggu_bkpu', rs.data.disbursement.status);
     return 'revisi→resubmit OK';
   });
-  // Lanjutkan rantai: BKPU approve kategori Non Akademik (uji override kategori)
+
   await api(`/disbursements/${d1.id}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve', yayasan_category: 'Non Akademik' } });
   await t('TC-I6c', 6, 'yayasan', 'Yayasan Akademik ACC pada kategori Non Akademik', 'HTTP 403', async () => {
     const r = await api(`/disbursements/${d1.id}/process`, { method: 'POST', token: T.yaA, body: { decision: 'cair' } });
@@ -330,7 +330,7 @@ async function main() {
     expect([400, 403].includes(r.status), `status ${r.status}`); return `ditolak ${r.status}`;
   });
 
-  // Uji visibilitas kategori Yayasan pada GET /disbursements
+
   await t('TC-I6g', 6, 'yayasan.*', 'GET /disbursements per kategori akun', 'hanya baris kategori sendiri', async () => {
     const a = (await api('/disbursements?size=10000', { token: T.yaA })).data.disbursements.map((d) => d.code);
     const n = (await api('/disbursements?size=10000', { token: T.yaN })).data.disbursements.map((d) => d.code);
@@ -340,13 +340,13 @@ async function main() {
     return `d1 hanya terlihat oleh Non Akademik (A=${a.length},N=${n.length},I=${i.length} baris)`;
   });
 
-  // Sisa pagu disbursement: total disetujui 1.5jt; cair 500rb; ajukan 1.1jt -> 400
+
   await t('TC-I6h', 1, 'unit', 'Pencairan melebihi sisa pagu kegiatan (500rb+1.1jt>1.5jt)', 'HTTP 400', async () => {
     const r = await api('/disbursements', { method: 'POST', token: T.unit, body: { submission_id: subF.id, termin: 'Termin 2 - Pelunasan', amount: 1_100_000 } });
     expectStatus(r, 400); return r.data.message;
   });
 
-  // ---------- ITEM 13: LPJ DRAF + SUBMIT + BKPU VERIFY ----------
+
   const act = (await api(`/finance/activities/${subF.id}`, { token: T.unit })).data;
   await t('TC-I13a', 13, 'unit', 'Simpan LPJ draf (draft=true)', '201 status draft', async () => {
     const f = new FormData();
@@ -372,10 +372,10 @@ async function main() {
     expect([400, 403, 404, 415].includes(r.status), `status ${r.status}`); return `ditolak ${r.status}`;
   });
 
-  // ---------- ITEM 6/8: SUBSTITUSI (butuh kredit LPJ approved) ----------
-  // Selesaikan pencairan penuh + LPJ final agar muncul substitution_credits.
-  // Sisa pagu kegiatan = 1.5jt - 500rb = 1jt -> cairkan T2 1jt? Batas termin: butuh LPJ T1 sent (done di I13b, status verifikasi->approve? )
-  // Coba T2; bila aturan LPJ final menghalangi, catat apa adanya.
+
+
+
+
   const d2 = await api('/disbursements', { method: 'POST', token: T.unit, body: { submission_id: subF.id, termin: 'Termin 2 - Pelunasan', amount: 1_000_000 } });
   if (d2.status === 201) {
     const dd = d2.data.disbursement;
@@ -388,7 +388,7 @@ async function main() {
   } else {
     rec('TC-I6i', 6, 'rantai', 'Pencairan T2 1jt', '201', `status ${d2.status}: ${JSON.stringify(d2.data).slice(0, 150)}`, 'BLOCKED');
   }
-  // LPJ final untuk menghasilkan kredit substitusi
+
   const act2 = (await api(`/finance/activities/${subF.id}`, { token: T.unit })).data;
   const fFinal = new FormData();
   fFinal.append('realizations', JSON.stringify(act2.items.map((i) => ({ item_id: i.id, amount: Math.floor(Number(act2.paid || 0) / act2.items.length) }))));
@@ -421,7 +421,7 @@ async function main() {
         const r = await api(`/disbursements/${q.id}/process`, { method: 'POST', token: T.bend, body: { decision: 'cair' } });
         expectStatus(r, 200); expect(r.data.disbursement.status === 'cair'); return r.data.disbursement.status;
       });
-      // Yayasan kategori salah tidak boleh lihat substitusi Internal
+
       await t('TC-I6n', 6, 'yayasan.akademik', 'GET /disbursements tidak memuat substitusi Internal', 'tidak ada', async () => {
         const arr = (await api('/disbursements?size=10000', { token: T.yaA })).data.disbursements;
         expect(!arr.some((d) => d.code === subCode), 'kebaca oleh Akademik'); return 'OK';
@@ -433,10 +433,10 @@ async function main() {
     rec('TC-I6k', 6, '-', 'Substitusi end-to-end', 'butuh kredit LPJ', 'available=0 — tidak ada silpa', 'BLOCKED');
   }
 
-  // ---------- ITEM 8 substitusi revisi (bila ada antrean) ----------
-  // (dilewati bila substitusi tidak terbentuk)
 
-  // ---------- ITEM 9: API LAPORAN ----------
+
+
+
   await t('TC-I9a', 9, 'rektor', 'GET /finance/activities (Rektor)', '200 rows', async () => {
     const r = await api('/finance/activities?size=100', { token: T.rektor });
     expectStatus(r, 200); return `${r.data.rows.length} kegiatan`;
@@ -444,13 +444,13 @@ async function main() {
   await t('TC-I9b', 9, 'yayasan.akademik', 'GET /finance/activities scope kategori', 'hanya aktivitas kategori Akademik', async () => {
     const r = await api('/finance/activities?size=100', { token: T.yaA });
     expectStatus(r, 200);
-    // verifikasi tidak ada baris dengan disbursement kategori lain — minimal pastikan 200 & array
+
     return `${r.data.rows.length} baris (scope kategori aktif)`;
   });
   await t('TC-I9c', 9, 'yayasan.*', 'GET /finance/activities/:id scope per kategori disbursement', 'tidak ada baris disbursement lintas kategori; paid ter-scope', async () => {
-    // subF punya disbursement Non Akademik (d1) DAN Akademik (d2) — akses yayasan
-    // dinilai per disbursement, bukan per submission. yaA boleh 200 selama hanya
-    // melihat baris Akademik dan paid = total cair Akademik saja.
+
+
+
     const ra = await api(`/finance/activities/${subF.id}`, { token: T.yaA });
     const rn = await api(`/finance/activities/${subF.id}`, { token: T.yaN });
     const ri = await api(`/finance/activities/${subF.id}`, { token: T.yaI });
@@ -466,7 +466,7 @@ async function main() {
     return `yaA=${ra.status} yaN=${rn.status} yaI=${ri.status} paidA=${ra.data?.paid ?? '-'}`;
   });
 
-  // ---------- ITEM 10: CRUD MASTER ----------
+
   let ujiUnit, catId, sbmId;
   await t('TC-I10a', 10, 'admin', 'CRUD Unit: POST→PUT→DELETE unit baru', '201/200/200', async () => {
     const c = await api('/master/units', { method: 'POST', token: T.admin, body: { code: 'UJI-E2E', name: 'Unit Uji E2E', pagu_allocated: 0 } });
@@ -478,7 +478,7 @@ async function main() {
   });
   await t('TC-I10b', 10, 'admin+bkpu', 'CRUD Kategori & SBB', '201/200/200', async () => {
     const c = await api('/master/categories', { method: 'POST', token: T.admin, body: { code: 'UJI-KAT', name: 'Akademik', pillar: 'Uji', plafon: 0 } });
-    // nama harus salah satu CATEGORIES; 'Akademik' valid
+
     if (c.status === 201) {
       catId = c.data.category.id;
       const u = await api(`/master/categories/${catId}`, { method: 'PUT', token: T.bkpu, body: { status: 'nonaktif' } });
@@ -486,12 +486,12 @@ async function main() {
       const d = await api(`/master/categories/${catId}`, { method: 'DELETE', token: T.admin });
       expectStatus(d, 200);
     } else {
-      // duplikat kode -> pakai PUT/DELETE pada kategori seed
+
       const cats = (await api('/master/categories', { token: T.admin })).data.categories;
       catId = cats[0]?.id;
       if (catId) {
         await api(`/master/categories/${catId}`, { method: 'PUT', token: T.bkpu, body: { pillar: cats[0].pillar } });
-        // jangan hapus kategori seed yang dipakai transaksi — kembalikan status
+
       }
       return `create 409/duplikat, fallback PUT OK (catId=${catId})`;
     }
@@ -504,13 +504,13 @@ async function main() {
     return 'kategori+sbm CRUD OK';
   });
 
-  // ---------- ITEM 11: HAPUS UNIT BERTRANSAKSI ----------
+
   await t('TC-I11', 11, 'admin', 'DELETE unit yang punya submissions/disbursements', 'HTTP 409 + rincian', async () => {
     const r = await api(`/master/units/${unitId}`, { method: 'DELETE', token: T.admin });
     expectStatus(r, 409); expect(/transaksi|tidak dapat dihapus/i.test(r.data.message || ''), 'pesan tidak jelas'); return r.data.message.slice(0, 120);
   });
 
-  // ---------- ITEM 12: MASTER STRATEGIS ----------
+
   await t('TC-I12a', 12, 'admin', 'CRUD rantai goal→strategy→program→target→indicator', '201 semua level', async () => {
     const g = await api('/master/strategic/goals', { method: 'POST', token: T.admin, body: { code: 'G-E2E', name: 'Tujuan Uji' } });
     expectStatus(g, 201); const gid = g.data.item.id;
@@ -525,15 +525,15 @@ async function main() {
     return `ids g${gid}/s${sid}/p${pid}/t${tid}/i${iid}`;
   });
   await t('TC-I12b', 12, 'admin', 'Indikator tidak sesuai program → 400', 'HTTP 400', async () => {
-    // ambil 2 program berbeda
+
     const str = (await api('/master/strategic', { token: T.admin })).data;
     const progs = str.programs || [];
     const inds = str.indicators || [];
     if (progs.length >= 2 && inds.length) {
-      // indicator milik target program A dipakai dengan program B
+
       const other = progs.find((p) => p.id !== progs[0].id);
       const r = await api('/submissions', { method: 'POST', token: T.unit, body: subBody('Uji Indikator', [item('X', 1, 100_000)], { period_id: paguPeriodId, program_id: other.id, indicator_id: inds[0].id }) });
-      // bisa 400 (mismatch) atau 201 bila inds[0] memang di bawah other — cek relasi via GET detail
+
       return `status ${r.status} (verifikasi relasi di UI)`;
     }
     return 'data kurang — hanya 1 program';
@@ -543,7 +543,7 @@ async function main() {
     expectStatus(r, 403); return r.data.message;
   });
 
-  // ---------- ITEM 17: FILE IMPOR TIDAK VALID ----------
+
   await t('TC-I17', 17, 'unit', 'POST /imports/pengajuan/parse file bukan Excel', 'HTTP 400 bukan 500', async () => {
     const fd = new FormData();
     fd.append('file', new Blob(['ini bukan excel, hanya teks'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'bukan.xlsx');
@@ -552,7 +552,7 @@ async function main() {
     return `status ${r.status}: ${String(r.data?.message || JSON.stringify(r.data)).slice(0, 100)}`;
   });
 
-  // ---------- ITEM 18: HAK AKSES MASTER ----------
+
   await t('TC-I18', 18, 'multi-role', 'Role non-admin coba mutasi master', '403', async () => {
     const out = [];
     const checks = [
@@ -570,7 +570,7 @@ async function main() {
     return out.join(' ');
   });
 
-  // ---------- HAK AKSES UMUM ----------
+
   await t('TC-HA1', '-', 'rektor', 'Rektor POST /disbursements & /submissions', '403', async () => {
     const r1 = await api('/disbursements', { method: 'POST', token: T.rektor, body: { submission_id: subF.id, amount: 1 } });
     const r2 = await api('/submissions', { method: 'POST', token: T.rektor, body: subBody('X', [item('X', 1, 1)]) });
@@ -585,13 +585,13 @@ async function main() {
     expectStatus(r, 403); return r.data.message;
   });
 
-  // ---------- ITEM 4: WR2 queue data aktual ----------
+
   await t('TC-I4', 4, 'wr2', 'GET /submissions?status=wr2_review mengembalikan data aktual', '200 + array', async () => {
     const r = await api('/submissions?status=wr2_review&size=100', { token: T.wr2 });
     expectStatus(r, 200); expect(Array.isArray(r.data.submissions), 'bukan array'); return `${r.data.submissions.length} antrian aktual`;
   });
 
-  // ---------- LAPORAN: rekap ----------
+
   const pass = results.filter((r) => r.status === 'PASS').length;
   const fail = results.filter((r) => r.status === 'FAIL').length;
   const blk = results.filter((r) => r.status === 'BLOCKED').length;

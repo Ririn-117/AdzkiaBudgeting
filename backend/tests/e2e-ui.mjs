@@ -1,5 +1,5 @@
-// Uji UI E2E via Playwright — backend :5000, frontend :5173 (dev)
-// Jalankan dari root proyek: node backend/tests/e2e-ui.mjs
+
+
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,7 +37,7 @@ async function shot(page, name) {
 async function bodyText(page) { return (await page.locator('body').innerText()).slice(0, 4000); }
 async function rowCount(page, sel = 'tbody tr') { return page.locator(sel).count(); }
 
-// ---------- LOGIN SEMUA ROLE ----------
+
 const ACCOUNTS = [
   ['admin', 'admin', '/dashboard/administrator'],
   ['unit', 'unit', '/dashboard/unit'],
@@ -62,7 +62,7 @@ for (const [key, user, home] of ACCOUNTS) {
   }
 }
 
-// ---------- ROLE ACCESS: lintas dashboard harus ditolak ----------
+
 if (sessions.unit && sessions.admin) {
   await sessions.unit.page.goto(`${BASE}/dashboard/administrator/periods`, { waitUntil: 'networkidle' });
   await sessions.unit.page.waitForTimeout(800);
@@ -82,11 +82,11 @@ if (sessions.rektor && sessions.unit) {
   rec('UI-ACC-3', 'Rektor akses /dashboard/unit → ditolak', !u.includes('/unit/') ? 'PASS' : 'FAIL', u);
 }
 
-// ---------- YAYASAN: 3 halaman laporan/monitoring ----------
+
 for (const [key, label] of [['yaA', 'Akademik'], ['yaN', 'NonAkademik'], ['yaI', 'Internal']]) {
   const s = sessions[key];
   if (!s) continue;
-  // Semua Permintaan
+
   await s.page.goto(`${BASE}/dashboard/yayasan/permintaan`, { waitUntil: 'networkidle' });
   await s.page.waitForTimeout(1500);
   const rows = await rowCount(s.page);
@@ -95,7 +95,7 @@ for (const [key, label] of [['yaA', 'Akademik'], ['yaN', 'NonAkademik'], ['yaI',
   rec(`UI-YS-SEMUA-${key}`, `Yayasan ${label} /permintaan render`, hasTable > 0 ? 'PASS' : 'FAIL', `${rows} baris, ${txt.length} chars`);
   await shot(s.page, `yayasan-semua-${key}`);
 
-  // Monitoring
+
   await s.page.goto(`${BASE}/dashboard/yayasan/monitoring`, { waitUntil: 'networkidle' });
   await s.page.waitForTimeout(1500);
   const mRows = await rowCount(s.page);
@@ -104,7 +104,7 @@ for (const [key, label] of [['yaA', 'Akademik'], ['yaN', 'NonAkademik'], ['yaI',
   rec(`UI-YS-MON-${key}`, `Yayasan ${label} /monitoring render`, mRows > 0 || !mErr ? 'PASS' : 'FAIL', `${mRows} baris`);
   await shot(s.page, `yayasan-monitoring-${key}`);
 
-  // Laporan
+
   await s.page.goto(`${BASE}/dashboard/yayasan/laporan`, { waitUntil: 'networkidle' });
   await s.page.waitForTimeout(1500);
   const lRows = await rowCount(s.page);
@@ -113,13 +113,13 @@ for (const [key, label] of [['yaA', 'Akademik'], ['yaN', 'NonAkademik'], ['yaI',
   await shot(s.page, `yayasan-laporan-${key}`);
 }
 
-// Filter & pagination YayasanSemua (akun akademik)
+
 if (sessions.yaA) {
   const p = sessions.yaA.page;
   await p.goto(`${BASE}/dashboard/yayasan/permintaan`, { waitUntil: 'networkidle' });
   await p.waitForTimeout(1500);
   const before = await rowCount(p);
-  // ketik pencarian mustahil
+
   const search = p.locator('input[placeholder*="Cari"]').first();
   if (await search.count()) {
     await search.fill('zzz-tidak-ada-xyz');
@@ -128,7 +128,7 @@ if (sessions.yaA) {
     rec('UI-YS-FILTER', 'Filter pencarian YayasanSemua', after === 0 || after < before ? 'PASS' : 'FAIL', `sebelum=${before} sesudah=${after}`);
     await search.fill('');
   } else rec('UI-YS-FILTER', 'Filter pencarian YayasanSemua', 'BLOCKED', 'input tidak ditemukan');
-  // klik tab
+
   const tab = p.locator('button', { hasText: 'Menunggu Otorisasi' }).first();
   if (await tab.count()) {
     await tab.click(); await p.waitForTimeout(400);
@@ -138,7 +138,7 @@ if (sessions.yaA) {
   }
 }
 
-// ---------- REKTOR: halaman laporan ----------
+
 if (sessions.rektor) {
   const p = sessions.rektor.page;
   for (const [path, name] of [
@@ -158,7 +158,7 @@ if (sessions.rektor) {
   }
 }
 
-// ---------- WR2 queue & BKPU pages ----------
+
 if (sessions.wr2) {
   await sessions.wr2.page.goto(`${BASE}/dashboard/wakil-rektor-2/menunggu`, { waitUntil: 'networkidle' });
   await sessions.wr2.page.waitForTimeout(1500);
@@ -177,7 +177,7 @@ if (sessions.bkpu) {
   }
 }
 
-// ---------- ADMIN pages ----------
+
 if (sessions.admin) {
   for (const [path, name] of [['unit-prodi', 'AdminUnits'], ['master-strategis', 'AdminStrategic'], ['tarif-sbb', 'AdminSbm'], ['kategori-anggaran', 'AdminCategories'], ['periode-anggaran', 'AdminPeriods']]) {
     await sessions.admin.page.goto(`${BASE}/dashboard/administrator/${path}`, { waitUntil: 'networkidle' });
@@ -189,7 +189,7 @@ if (sessions.admin) {
   }
 }
 
-// ---------- UNIT pages ----------
+
 if (sessions.unit) {
   for (const [path, name] of [['pengajuan', 'PengajuanList'], ['pencairan', 'Pencairan'], ['substitusi', 'Substitusi'], ['laporan-spj', 'Lpj']]) {
     await sessions.unit.page.goto(`${BASE}/dashboard/unit/${path}`, { waitUntil: 'networkidle' });
@@ -201,7 +201,7 @@ if (sessions.unit) {
   }
 }
 
-// ---------- Bendahara pages ----------
+
 if (sessions.bend) {
   for (const [path, name] of [['acc', 'AccPencairan'], ['rekap', 'Rekap']]) {
     await sessions.bend.page.goto(`${BASE}/dashboard/bendahara/${path}`, { waitUntil: 'networkidle' });
@@ -213,7 +213,7 @@ if (sessions.bend) {
   }
 }
 
-// ---------- Ekspor Excel dari YayasanLaporan ----------
+
 if (sessions.yaA) {
   const p = sessions.yaA.page;
   await p.goto(`${BASE}/dashboard/yayasan/laporan`, { waitUntil: 'networkidle' });

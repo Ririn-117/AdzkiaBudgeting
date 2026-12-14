@@ -198,7 +198,7 @@ export async function saveExistingSubmission(id, form) {
 
 export async function createSubmission(form) {
   const rawFiles = (form.docs || []).filter(d=>typeof File!=='undefined' && d.file instanceof File);
-  // An attachment must be saved while the request is still editable.
+
   const data=await api.post('/submissions',submissionPayload(rawFiles.length?{...form,submit:false}:form));
   const created=data.submission;
   if(rawFiles.length&&created?.code){

@@ -1,5 +1,5 @@
-// Keep JWT verification separate from database/session lookup. A database
-// failure must not be reported as an invalid token or clear the browser session.
+
+
 export function createRequireAuth({ verifyToken, loadSessionUser, logger = console }) {
   return function requireAuth(req, res, next) {
     const header = req.headers.authorization || '';
@@ -12,7 +12,7 @@ export function createRequireAuth({ verifyToken, loadSessionUser, logger = conso
     try {
       payload = verifyToken(token);
     } catch (err) {
-      // Do not log the token or signing secret.
+
       logger.warn('[Auth] JWT ditolak:', err?.name || 'Error');
       return res.status(401).json({ message: 'Token tidak valid atau sudah kedaluwarsa.' });
     }

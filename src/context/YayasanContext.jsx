@@ -201,7 +201,7 @@ export function YayasanProvider({ children }) {
     return true;
   };
 
-  // Minta Revisi — wajib catatan; unit dapat memperbaiki & mengirim ulang
+
   const reviseRequest = async (id, note = '') => {
     const item = pending.find((p) => p.id === id);
     if (!item || !String(note).trim()) return false;
@@ -237,8 +237,8 @@ export function YayasanProvider({ children }) {
     return true;
   };
 
-  // Tunda/Klarifikasi — wajib catatan; status tetap menunggu_yayasan,
-  // item TIDAK keluar dari antrean karena Yayasan masih harus memutuskan.
+
+
   const clarifyRequest = async (id, note = '') => {
     const item = pending.find((p) => p.id === id);
     if (!item || !String(note).trim()) return false;

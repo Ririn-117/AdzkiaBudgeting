@@ -1,5 +1,5 @@
-// Raw values use ASCII digits and an optional decimal point, without grouping.
-// Format strings directly so grouping never rounds or changes the nominal.
+
+
 export function formatRupiahInput(value) {
   if (value === '' || value == null) return '';
   const raw = String(value);
@@ -13,15 +13,15 @@ function canonical(whole, fraction) {
   return (whole || '0').replace(/^0+(?=\d)/, '') + (fraction === undefined ? '' : '.' + fraction);
 }
 
-// An edit can temporarily leave groups incomplete (e.g. backspacing a digit).
+
 export function parseRupiahEdit(text) {
   if (!/^[\d.]*?(?:,\d*)?$/.test(text)) return null;
   const [whole, fraction] = text.split(',');
   return canonical(whole.replace(/\./g, ''), fraction);
 }
 
-// Pasted values must be ungrouped digits or valid Indonesian currency grouping.
-// Never silently turn a foreign decimal such as 1234.50 into 123450.
+
+
 export function parseRupiahPaste(text) {
   const clean = String(text).trim().replace(/^Rp\s*/i, '');
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(clean)) return null;
@@ -47,8 +47,8 @@ export function editRupiah(previous, text, caret, inputType = '') {
   if (raw === null) return { value: String(previous ?? ''), caret: Math.min(caret, oldDisplay.length) };
   let next = raw;
   let count = significantCount(text.slice(0, caret));
-  // Backspace/Delete over a grouping dot removes the adjacent digit rather than
-  // leaving the caret trapped on a separator that would immediately reappear.
+
+
   if (next === String(previous ?? '') && text.length === oldDisplay.length - 1 && /^deleteContent(Backward|Forward)$/.test(inputType)) {
     const removed = caret;
     if (oldDisplay[removed] === '.' && oldDisplay.slice(0, removed) + oldDisplay.slice(removed + 1) === text) {
@@ -66,7 +66,7 @@ export function editRupiah(previous, text, caret, inputType = '') {
 }
 
 export function rupiahValidity(value, { min, max, step } = {}) {
-  if (value === '' || value == null) return ''; // native required handles blank
+  if (value === '' || value == null) return '';
   const raw = String(value), number = Number(raw);
   if (!/^\d+(?:\.\d*)?$/.test(raw) || !Number.isFinite(number)) return 'Masukkan nominal Rupiah yang valid.';
   if (min != null && number < Number(min)) return `Nominal minimal Rp ${formatRupiahInput(min)}.`;

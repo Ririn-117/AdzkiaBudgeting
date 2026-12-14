@@ -1,5 +1,5 @@
-// Offline migration: source is never written; destination must be empty of application data.
-// Stop the old server and back up MySQL and uploads before running.
+
+
 import mysql from 'mysql2/promise';
 import { env } from '../config/env.js';
 import { initSchema } from './schema.js';
@@ -25,13 +25,13 @@ try{
  const data={};for(const t of tables)data[t]=await read(source,`SELECT * FROM ${quote(t)}`);
  if(!data.users.length)throw new Error('Sumber kosong. Jalankan backend versi baru untuk instalasi baru.');
  const sourceColumns=Object.keys(data.users[0]);if(!sourceColumns.includes('role'))throw new Error('Sumber sudah bukan skema lama.');
- // Financial reconciliation before writing any transaction rows.
+
  for(const s of data.submissions){const items=data.submission_items.filter(i=>i.submission_id===s.id);assertClose(`RAB ${s.code}`,s.total_amount,items.reduce((a,i)=>a+Number(i.qty)*Number(i.price),0));for(const i of items)assertClose(`Subtotal item ${i.id}`,i.subtotal,Number(i.qty)*Number(i.price));}
  for(const d of data.disbursements){const s=data.submissions.find(s=>s.id===d.submission_id);if(!s||s.unit_id!==d.unit_id||s.funding_source!==d.funding_source)throw new Error(`Relasi pencairan ${d.code} tidak konsisten.`);}
  for(const l of data.lpjs){const s=data.submissions.find(s=>s.id===l.submission_id);if(!s||l.unit_id!==s.unit_id)throw new Error(`Unit LPJ ${l.code} berbeda dari unit pengajuan.`);const r=data.lpj_item_realizations.filter(r=>r.lpj_id===l.id);if(l.itemized&&!r.length)throw new Error(`LPJ ${l.code} ditandai itemized tetapi tidak memiliki realisasi.`);if(r.length)assertClose(`Realisasi ${l.code}`,l.realisasi_belanja,total(r,'amount'));assertClose(`SILPA ${l.code}`,l.silpa_amount,l.dana_dicairkan-l.realisasi_belanja);}
  for(const c of data.substitution_credits){const l=data.lpjs.find(l=>l.id===c.lpj_id),s=l&&data.submissions.find(s=>s.id===l.submission_id);if(!l||!s||s.unit_id!==c.unit_id||s.period_id!==c.period_id||l.status!=='disetujui'||!l.is_final)throw new Error(`Kredit LPJ ${c.lpj_id} tidak konsisten.`);assertClose(`Kredit LPJ ${c.lpj_id}`,c.amount,l.silpa_amount);}
  const active=data.budget_periods.filter(p=>p.status==='aktif').sort((a,b)=>b.id-a.id)[0];
- // Old demo data had only units.pagu_allocated, without allocations. Reconstruct only that unambiguous case.
+
  if(active&&Number(active.total_pagu)===0&&!data.period_unit_allocations.some(a=>a.period_id===active.id)&&!data.period_mandatory_expenses.some(a=>a.period_id===active.id)){
   const sum=total(data.units,'pagu_allocated');if(sum>0){active.total_pagu=sum;active.distributable_amount=sum;for(const u of data.units)data.period_unit_allocations.push({period_id:active.id,unit_id:u.id,percentage:Number(u.pagu_allocated)*100/sum,amount:u.pagu_allocated});console.log('Alokasi legacy tunggal direkonstruksi dari nominal unit, total:',sum);}
  }
@@ -50,7 +50,7 @@ try{
    if(t==='disbursements'&&r.funding_source==='pagu'&&r.status==='proses')throw new Error(`Pencairan pagu ${r.code} masih berstatus proses lama; selesaikan migrasi alur pada versi lama dahulu.`);
    const cols=Object.keys(r);await normalizedQuery(target,`INSERT INTO ${t} (${cols.map(quote).join(',')}) VALUES (${cols.map(()=>'?').join(',')})`,Object.values(r));
   }console.log(`${t}: ${data[t].length} baris sumber`);}
- // Roles may have been represented only by users.role; never discard primary assignment.
+
  for(const u of data.users){const actual=(await read(target,'SELECT role FROM v_users WHERE id=?',[u.id]))[0];if(actual?.role!==u.role)throw new Error(`Role primer user ${u.id} berubah.`);}
  for(const t of tables.filter(t=>t!=='user_roles')){const n=(await read(target,`SELECT COUNT(*) n FROM ${quote(t)}`))[0].n;if(Number(n)!==data[t].length)throw new Error(`Jumlah baris berbeda: ${t}`);}
  for(const t of ['submissions','lpjs','substitution_credits','period_mandatory_expenses','period_unit_allocations','budget_periods']){const actual=await read(target,`SELECT * FROM v_${t}`);const keys=t==='substitution_credits'?['lpj_id']:t==='period_unit_allocations'?['period_id','unit_id']:['id'];const fields={submissions:['total_amount'],lpjs:['realisasi_belanja','silpa_amount','dana_dicairkan'],substitution_credits:['amount'],period_mandatory_expenses:['amount'],period_unit_allocations:['amount'],budget_periods:['total_pagu','mandatory_total_percent','mandatory_total_amount','distributable_amount']}[t];for(const old of data[t]){const row=actual.find(r=>keys.every(k=>r[k]===old[k]));if(!row)throw new Error(`Baris hilang: ${t} ${keys.map(k=>old[k])}`);for(const f of fields)assertClose(`${t} ${keys.map(k=>old[k])} ${f}`,old[f],row[f]);}}

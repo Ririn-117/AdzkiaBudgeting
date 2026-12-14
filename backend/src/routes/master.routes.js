@@ -94,7 +94,7 @@ function computePeriodAllocation(rawTotalPagu, rawMandatory = [], rawUnitAllocat
   };
 }
 
-// Publik untuk dropdown registrasi, tetapi data sensitif (pagu, rekening) hanya untuk Administrator.
+
 const UNIT_PUBLIC_COLS = 'id, code, name, parent_faculty, type, head_name, status, created_at';
 router.get('/units', optionalAuth, (req, res) => {
   const { q = '', type = '', status = '' } = req.query;
@@ -456,7 +456,7 @@ router.delete('/categories/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, R
   res.json({ message: 'Kategori dihapus.' });
 });
 
-// SBM Tariffs
+
 router.get('/sbm', requireAuth, (_req, res) => {
   const rows = getDb().prepare('SELECT * FROM sbm_tariffs ORDER BY id ASC').all();
   res.json({ tariffs: rows });
@@ -497,7 +497,7 @@ router.delete('/sbm/:id', requireAuth, requireRole(ROLES.ADMINISTRATOR, ROLES.BK
   res.json({ message: 'Tarif SBB dihapus.' });
 });
 
-// Master Tujuan / Strategi / Program / Sasaran / Indikator
+
 const STRATEGIC_LEVELS = {
   goals: { table: 'master_goals', label: 'Tujuan', parent: null },
   strategies: { table: 'master_strategies', label: 'Strategi', parent: 'goal_id' },

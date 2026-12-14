@@ -1,4 +1,4 @@
-// MySQL returns local DATETIME strings; only compare elapsed calendar-time in the browser.
+
 export function elapsedDays(raw, now=Date.now()) {
   if(!raw) return null;
   const value=Date.parse(String(raw).replace(' ','T'));

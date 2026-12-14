@@ -1,4 +1,4 @@
-// Offline, explicit backup first. No secret/dump is written to the repository.
+
 import mysql from 'mysql2/promise';
 import { env } from '../config/env.js';
 import { inspectImportErrors,upgradeImportErrors } from './upgradeImportErrors.js';
@@ -19,7 +19,7 @@ function option(v){return '"'+String(v).replaceAll('\\','\\\\').replaceAll('"','
 async function backup(dir,conn,serverVersion){
  const parent=fs.realpathSync(path.dirname(path.resolve(dir)));dir=path.join(parent,path.basename(path.resolve(dir)));
  if(inside(dir,root)||inside(dir,path.resolve(env.uploadDir)))throw new Error('Backup harus berada di luar repo dan direktori upload.');
- fs.mkdirSync(dir,{mode:0o700}); // fail if target exists
+ fs.mkdirSync(dir,{mode:0o700});
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'adzkia-backup-'));
  const conf=path.join(temp,'client.cnf');
  try{
@@ -35,8 +35,8 @@ async function backup(dir,conn,serverVersion){
   let proc=runDump(true,'wx');
   if(proc.stderr)process.stderr.write(proc.stderr);
   if(!proc.error&&proc.status!==0&&/MariaDB/i.test(serverVersion)&&/1577/.test(proc.stderr||'')&&/event scheduler is disabled/i.test(proc.stderr||'')){
-   // MariaDB may reject SHOW EVENTS and information_schema.EVENTS when the scheduler is disabled.
-   // Only omit events if the underlying catalog can be read and proves this database has none.
+
+
    let eventCount;
    try{const [[row]]=await conn.query('SELECT COUNT(*) AS n FROM mysql.event WHERE db = ?',[env.dbName]);eventCount=Number(row.n);}catch(e){throw new Error('Tidak dapat memverifikasi mysql.event. Backup dihentikan; tidak ada migrasi. '+e.message);}
    if(eventCount!==0)throw new Error('Database memiliki event atau jumlah event tidak dapat dipastikan. Backup tanpa event tidak aman; tidak ada migrasi.');

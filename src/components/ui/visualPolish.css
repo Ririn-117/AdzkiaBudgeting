@@ -1,7 +1,7 @@
-/* Visual-only patch. Keep the original layout, palette, API and business rules. */
+
 .app-content, .upage, .yys-page, .dash, .card, .yys-table-card, .yys-chart-card { min-width: 0; }
 .upage > *, .yys-page > *, .dash > * { min-width: 0; max-width: 100%; }
-/* Real names and currency may be much longer than prototype data. */
+
 .u-scroll, .yys-table-card > div:has(> .yys-table) { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: auto; }
 .u-table td, .yys-table td { overflow-wrap: anywhere; }
 .u-table td.num, .u-table th.num { overflow-wrap: normal; white-space: nowrap; }
@@ -15,11 +15,11 @@
 .u-table td.rk-unit-cell { min-width: 14rem; }
 .u-table td.rk-unit-cell > span { display: block; }
 .u-table td:has(> .u-btn), .yys-table td:has(> .yys-btn-action) { white-space: nowrap; }
-/* Do not squash large report tables into unreadably narrow columns. */
+
 .yys-table-card .yys-table { min-width: 820px; }
 .yys-table .yys-row-unit { min-width: 9rem; }
 .yys-table .yys-row-prog { max-width: 240px; min-width: 9rem; }
-/* Cards/grid children must shrink to their track instead of widening the whole page. */
+
 .rk-grid-2, .rk-grid-main, .bk-two, .bk-two-eq, .wr2-three, .yys-bottom-grid, .yys-pilar-grid,
 .admin-two-col, .admin-profile-grid, .u-sum-grid, .rk-grid-kpi-6, .bk-stat-grid, .stat-grid, .admin-stat-grid,
 .yys-dashboard-kpi-grid, .yys-kpi-grid { min-width: 0; }
@@ -39,7 +39,7 @@
 .yys-pilar-row { flex-wrap: wrap; gap: .25rem .6rem; }
 .yys-pilar-row .value { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
 .bk-stat-foot { flex-wrap: wrap; }
-/* Keep both original budget cards, without one long list creating a huge blank region. */
+
 .rk-budget-charts { align-items: stretch; }
 .rk-budget-charts > .card { display: flex; flex-direction: column; }
 .rk-budget-charts .rk-donut-wrap { flex: 1; align-content: center; }
@@ -48,7 +48,7 @@
 .rk-plafon-row .head strong { flex: 1 1 100%; overflow-wrap: anywhere; }
 .rk-plafon-row .head span { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rk-plafon-hint { margin: .6rem 0 0; }
-/* Grouped chart: plot and labels occupy distinct rows; axis labels never wrap. */
+
 .report-bars { min-width: 0; max-width: 100%; margin-top: .5rem; }
 .report-bars-unit { font-size: .75rem; color: #64748b; font-weight: 600; margin-bottom: .4rem; }
 .report-bars-scroll { max-width: 100%; overflow-x: auto; padding: .8rem 0 .4rem; }
@@ -66,7 +66,7 @@
 .report-chart-note { margin: .35rem 0 0; }
 .report-chart-empty { min-height: 120px; }
 .report-bars-scroll:focus-visible, .rk-plafon:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-/* Preserve desktop column counts where there is space, adapt to actual content width. */
+
 .app-content { container-type: inline-size; }
 @container (max-width: 1050px) {
   .rk-grid-kpi-6, .bk-stat-grid, .yys-dashboard-kpi-grid, .yys-kpi-grid.cols-5, .stat-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }

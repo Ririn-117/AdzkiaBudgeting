@@ -27,3 +27,6 @@ frontend_backend_integration_guide.md
 
 # Dokumen internal tim (tidak dipush)
 docs/
+
+# Salinan kode dan keluaran pengujian lokal
+*_backup_*/

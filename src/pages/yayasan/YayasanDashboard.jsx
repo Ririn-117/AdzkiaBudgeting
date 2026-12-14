@@ -187,7 +187,7 @@ export default function YayasanDashboard() {
         </div>
       </div>
 
-      {/* Ringkasan Anggaran Kategori Yayasan */}
+
       <section className="yys-section">
         <div className="yys-section-head">
           <div className="yys-section-title">

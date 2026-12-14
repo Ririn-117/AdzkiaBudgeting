@@ -396,7 +396,7 @@ export function AdminRoles() {
     try {
       await api.put('/admin/roles', { permissions });
     } catch {
-      /* ignore */
+
     }
   };
 
@@ -1018,7 +1018,7 @@ export function AdminConfig() {
     try {
       await api.put('/admin/configs', { configs });
     } catch {
-      /* ignore */
+
     }
   };
 
@@ -1186,7 +1186,7 @@ const STRATEGIC_LEVELS = [
 export function AdminStrategic() {
   const toast = useToast();
   const [data, setData] = useState({ goals: [], strategies: [], programs: [], targets: [], indicators: [] });
-  const [modal, setModal] = useState(null); // {level, edit}
+  const [modal, setModal] = useState(null);
   const [strategicSearch,setStrategicSearch]=useState('');
   const [form, setForm] = useState({ code: '', name: '', parent_id: '', description: '', unit: '', target_value: '', status: 'aktif' });
 

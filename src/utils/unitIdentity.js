@@ -1,4 +1,4 @@
-// Identity is sourced exclusively from the authenticated account.
+
 const clean = value => typeof value === 'string' ? value.trim() : '';
 
 export function unitIdentity(user) {

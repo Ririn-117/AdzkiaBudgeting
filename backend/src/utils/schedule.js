@@ -6,8 +6,8 @@ function inWindow(date, start, end) {
   return true;
 }
 
-// Tolak bila hari ini di luar jendela tanggal yang dikonfigurasi pada periode.
-// Kolom jadwal opsional: bila kosong, dianggap tanpa batas.
+
+
 export function assertScheduleWindow(period, { startKey, endKey, label }) {
   if (!period) return;
   const start = period[startKey] || '';
@@ -32,15 +32,15 @@ export function validCalendarDate(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 }
 
-// Add one calendar month, clamping to the last day of the destination month.
+
 export function addCalendarMonth(value) {
   const [year, month, day] = value.split('-').map(Number);
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return new Date(Date.UTC(year, month, Math.min(day, last))).toISOString().slice(0,10);
 }
 
-// All windows are inclusive calendar dates in WIB. Termin 2 financial
-// prerequisites (paid Termin 1 and submitted LPJ) are checked by the route.
+
+
 export function disbursementWindow(period, activity, date = today(), termin = 'Termin 1') {
   const start = String(activity?.start_date || '');
   const end = String(activity?.end_date || start);

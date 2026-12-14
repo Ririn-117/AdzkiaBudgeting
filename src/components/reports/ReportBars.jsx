@@ -1,7 +1,7 @@
 import { chartScale, barPercent, chartNumber, compactChartMoney } from './chartLayout.js';
 import { formatRupiah } from '../../utils/format';
 
-// Each category has its own label row below the plot; no absolutely positioned long labels.
+
 export default function ReportBars({groups, series, label, showValues=false, height=220}) {
   if (!groups.length) return <div className="u-empty report-chart-empty"><strong>Belum ada data grafik</strong>Data akan muncul sesuai filter yang dipilih.</div>;
   const scale=chartScale(groups);

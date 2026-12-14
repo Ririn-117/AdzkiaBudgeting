@@ -8,7 +8,7 @@ import { createApp } from '../src/app.js';
 import { today } from '../src/utils/financeRules.js';
 
 test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ substitusi', async (t) => {
-  // Keep the initial disbursement exactly H-15 within the test period.
+
   t.mock.timers.enable({apis:['Date'],now:new Date(`${today().slice(0,4)}-06-10T05:00:00Z`)});
   const original=env.dbName;
   env.dbName=`adzkia_finance_test_${randomUUID().replaceAll('-','').slice(0,10)}`;
@@ -98,10 +98,10 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     const detail=await request(`/disbursements/${row.id}`,bendahara);assert.equal(detail.items.length,2);assert.equal(detail.activity.pic,'PIC substitusi');assert.equal(detail.documents.length,1);
     await request(`/disbursements/${row.id}`,yayasan,undefined,404);
     await request(`/finance/substitusi/${row.id}/decision`,bkpu,{decision:'approve',yayasan_category:'Internal'});
-    // Setelah BKPU, substitusi masuk antrean Yayasan kategori Internal — akun Akademik tidak melihatnya.
+
     assert.equal((await request('/disbursements?size=10000',yayasan)).disbursements.some(r=>r.code===d),false);
     await request(`/disbursements/${row.id}/process`,yayasan,{decision:'cair'},403);
-    // Yayasan Internal memberi ACC -> menunggu ACC akhir Bendahara.
+
     const ySub=await request(`/disbursements/${row.id}/process`,yayasanInternal,{decision:'cair'});
     assert.equal(ySub.disbursement.status,'menunggu_bendahara');
     await pay(row.id);
@@ -110,7 +110,7 @@ test('Alur pagu dua termin, LPJ final, substitusi, ACC BKPU, Bendahara, LPJ subs
     await submitLpj(row.submission_id,[{item_id:activity.items[0].id,amount:70000},{item_id:activity.items[1].id,amount:30000}],true);
     await approve(row.submission_id);
     assert.equal((await request('/finance/substitusi',unit)).available,100000);
-    // Reporting integration: newly committed records must appear, scoped by role.
+
     const rektor=await login('rektor','rektor'),wr2=await login('wr2','wakil_rektor_2');
     for(const token of [unit,bkpu,bendahara,admin,rektor,wr2,yayasan]){
       const report=await request('/reports',token);

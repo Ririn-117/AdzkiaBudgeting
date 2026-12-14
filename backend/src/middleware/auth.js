@@ -19,7 +19,7 @@ function sessionStep(step, fn) {
   catch (err) { err.authStep = step; throw err; }
 }
 
-// Mengembalikan { user } saat valid, atau { reason } ('notfound'|'inactive'|'session') saat ditolak.
+
 function loadSessionUser(payload) {
   const db = getDb();
   const user = sessionStep('loadUser', () => db.prepare(USER_SELECT).get(payload.sub));
@@ -50,7 +50,7 @@ export function optionalAuth(req, res, next) {
         req.user = user;
         req.tokenJti = payload.jti || null;
       }
-    } catch { /* abaikan token tidak valid */ }
+    } catch {                                 }
   }
   next();
 }

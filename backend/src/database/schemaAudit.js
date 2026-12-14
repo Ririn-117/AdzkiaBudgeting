@@ -1,6 +1,6 @@
 import { splitExpressions } from './normalizedQueries.js';
 
-// Parse only the canonical, application-owned DDL format, not arbitrary SQL.
+
 export function expectedSchema(ddl) {
   const tables = new Map();
   const tablePattern = /CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\(([\s\S]*?)\)\s*ENGINE\s*=/gi;

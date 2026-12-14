@@ -1,6 +1,6 @@
 # Sistem Informasi E-Budgeting — Universitas Adzkia Padang
 
-**Integrasi database 3NF (39 tabel, 15 view; termasuk patch Renstra).** Baca [patch jadwal otomatis dan Renstra](PATCH_JADWAL_OTOMATIS_DAN_RENSTRA.md). Baca [panduan merge tim](PATCH_MERGE_TIM.md) dan [finalisasi database](FINALISASI_3NF.md) sebelum menjalankan.
+**Database 3NF (39 tabel, 15 view).** Panduan pemeliharaan, migrasi, dan pemulihan tersedia di [dokumentasi database](documentation/database/FINALISASI_3NF.md).
 
 Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan anggaran (RKAT), verifikasi administrasi, persetujuan berjenjang, pencairan dana, hingga pelaporan pertanggungjawaban (LPJ) di lingkungan **Universitas Adzkia Padang**.
 
@@ -72,7 +72,7 @@ Aplikasi web **Sistem Informasi E-Budgeting** untuk pengelolaan perencanaan angg
 - **Node.js** (22.12+ pada seri LTS yang didukung Vite)
 - **MySQL Server** aktif di `127.0.0.1:3306` (misalnya melalui XAMPP, Laragon, atau MySQL lokal)
 
-> Catatan: Anda tidak perlu membuat database atau tabel secara manual. Saat server backend dijalankan, sistem otomatis membuat database `adzkia_ebudgeting_3nf` (jika belum ada) beserta tabel dan data awal (*seeder*). File [database/adzkia_ebudgeting_3nf.sql](database/adzkia_ebudgeting_3nf.sql) merupakan DDL, bukan dump transaksi. Jangan impor ke database yang sudah berisi transaksi. Jika skema 3NF belum final, jalankan `npm run upgrade:3nf -- --check` dari backend dan ikuti FINALISASI_3NF.md. Pertahankan `.env` aktual.
+> Catatan: Anda tidak perlu membuat database atau tabel secara manual. Saat server backend dijalankan, sistem otomatis membuat database `adzkia_ebudgeting_3nf` (jika belum ada) beserta tabel dan data awal (*seeder*). File [database/adzkia_ebudgeting_3nf.sql](database/adzkia_ebudgeting_3nf.sql) merupakan DDL, bukan dump transaksi. Jangan impor ke database yang sudah berisi transaksi. Jika skema 3NF belum final, jalankan `npm run upgrade:3nf -- --check` dari backend dan ikuti [panduan pemeliharaan database](documentation/database/FINALISASI_3NF.md). Pertahankan `.env` aktual.
 
 ### 2. Setup & Jalankan Backend
 Masuk ke folder `backend/`, salin `.env.example` menjadi `.env`, sesuaikan kredensial MySQL bila perlu, lalu install dependensi dan jalankan server:

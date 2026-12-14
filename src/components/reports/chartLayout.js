@@ -1,4 +1,4 @@
-// Presentation-only: use a single unit on the monetary axis and keep exact values for tooltips.
+
 export const chartNumber = value => { const n=Number(value); return Number.isFinite(n)&&n>0?n:0; };
 const fmt = (n, digits=2) => n.toLocaleString('id-ID',{maximumFractionDigits:digits});
 export function chartScale(groups) {

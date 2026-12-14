@@ -195,9 +195,9 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
   res.json({ message: 'Keputusan verifikasi BKPU tersimpan.', disbursement: result });
 });
 
-// Rantai substitusi: Unit → BKPU (menentukan kategori Yayasan) → Yayasan
-// kategori ACC → Bendahara Kampus ACC akhir → cair. Status 'proses' diperlakukan
-// sebagai alias 'menunggu_bendahara' untuk data lama yang sudah lolos BKPU.
+
+
+
 function processSubstitution(req,res) {
  const row=financeTransaction(db=>{
   let r=find(db,req.params.idOrCode);own(req,r);lock(db,r.unit_id);r=find(db,r.id);
@@ -207,7 +207,7 @@ function processSubstitution(req,res) {
   if(!['cair','ditolak','revisi','klarifikasi'].includes(decision))fail('Keputusan tidak valid.');
   if(['ditolak','revisi','klarifikasi'].includes(decision)&&!note.trim())fail(decision==='ditolak'?'Alasan penolakan wajib diisi.':decision==='klarifikasi'?'Catatan klarifikasi wajib diisi.':'Catatan revisi wajib diisi.');
 
-  // Tahap 1: ACC Yayasan sesuai kategori
+
   if(r.status==='menunggu_yayasan'){
    const allowed=(req.user.role===ROLES.YAYASAN&&r.yayasan_category&&r.yayasan_category===req.user.yayasan_category)||req.user.role===ROLES.ADMINISTRATOR;
    if(!allowed)fail(`Hanya akun Yayasan kategori ${r.yayasan_category||'-'} yang dapat memproses pengajuan ini.`,403);
@@ -237,7 +237,7 @@ function processSubstitution(req,res) {
    return find(db,r.id);
   }
 
-  // Tahap 2: ACC akhir Bendahara Kampus
+
   if(r.status!=='menunggu_bendahara'&&r.status!=='proses')fail('Transaksi tidak dalam tahap yang dapat diproses.',400);
   if(![ROLES.BENDAHARA_KAMPUS,ROLES.ADMINISTRATOR].includes(req.user.role))fail('Hanya Bendahara Kampus yang dapat memberi ACC akhir.',403);
   if(!r.bkpu_by)fail('Persetujuan BKPU belum ada.',403);
@@ -334,9 +334,9 @@ router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.
         });
         logAudit({ userId: req.user.id, userName: req.user.name, userRole: req.user.role, module: 'Pencairan', action: 'yayasan-revisi', title: `Revisi Yayasan ${r.code}`, ipAddress: req.ip });
       } else if (decision === 'klarifikasi') {
-        // Tunda/Klarifikasi: status TETAP menunggu_yayasan — tidak ada
-        // penerusan ke Bendahara. Catatan disimpan untuk ditindaklanjuti
-        // Unit dan BKPU; Yayasan dapat tetap ACC setelah klarifikasi.
+
+
+
         db.prepare(`
           UPDATE disbursements
           SET status_note = ?, klarifikasi_note = ?, klarifikasi_by = ?, klarifikasi_at = NOW()
@@ -458,8 +458,8 @@ router.post('/:idOrCode/process', requireAuth, requireRole(ROLES.YAYASAN, ROLES.
 
   res.json({ message: 'Status pencairan diperbarui.', disbursement: row });
 });
-// POST /api/disbursements/:idOrCode/resubmit — Unit mengirim ulang permohonan
-// yang berstatus 'revisi' kembali ke antrean verifikasi BKPU.
+
+
 router.post('/:idOrCode/resubmit', requireAuth, requireRole(ROLES.UNIT_PRODI), (req, res) => {
   const result = financeTransaction((db) => {
     let r = find(db, req.params.idOrCode);

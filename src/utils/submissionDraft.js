@@ -1,4 +1,4 @@
-// Keep the edit form tied to the original database record, not the browser's new-draft cache.
+
 export function draftForm(submission) {
   return {
     name: submission.title || '', category: submission.category || '', pic: submission.pic || '',

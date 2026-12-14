@@ -34,11 +34,11 @@ export const uploadPdf = multer({
   },
 });
 
-// Deteksi format Excel dari magic bytes: .xlsx = ZIP (PK), .xls = OLE2 (D0 CF 11 E0).
-// Mencegah file teks/format lain yang hanya mengganti ekstensi .xlsx diterima.
+
+
 export function isExcelBuffer(buf) {
   if (!buf || buf.length < 4) return false;
-  if (buf[0] === 0x50 && buf[1] === 0x4b) return true; // PK zip
+  if (buf[0] === 0x50 && buf[1] === 0x4b) return true;
   return buf.length >= 8 && buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
 }
 

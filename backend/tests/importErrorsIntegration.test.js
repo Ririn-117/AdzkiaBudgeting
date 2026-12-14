@@ -1,5 +1,5 @@
-// Requires an actual MySQL >=8.0.16 or MariaDB with CHECK enforcement.
-// Creates and drops ONLY a unique temporary database. Never uses env.dbName.
+
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -36,7 +36,7 @@ test('real SQL: upgrade old import error data, preserve projection and reject in
   await assert.rejects(()=>c.query("INSERT INTO import_errors(import_id,group_id,severity,message) VALUES (1,3,'error','two parents')"));
   await assert.rejects(()=>c.query("INSERT INTO import_errors(item_id,severity,message) VALUES (99999,'error','orphan')"));
   const [loaded]=await normalizedQuery(c,'SELECT * FROM excel_imports WHERE id=?',[1]);const batch=JSON.parse(loaded.parsed_rows_json);assert.deepEqual(batch.globalErrors,['Global']);assert.deepEqual(batch.groups[0].items[0].errors,['Item']);
-  // Save updated preview; error deletion must not touch a separate import.
+
   batch.globalErrors=[];batch.groups[0].errors=[];batch.groups[0].items[0].errors=[];
   await c.beginTransaction();await normalizedQuery(c,'UPDATE excel_imports SET parsed_rows_json=? WHERE id=?',[JSON.stringify(batch),1]);await c.commit();
   assert.equal((await read(c,'SELECT COUNT(*) n FROM v_import_errors WHERE import_id=1'))[0].n,0);

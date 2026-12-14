@@ -1,4 +1,4 @@
-// Only used offline. MySQL DDL commits implicitly; the old table remains until verification.
+
 import fs from 'node:fs';
 const schema=fs.readFileSync(new URL('./schema3nf.sql',import.meta.url),'utf8');
 const ddl=schema.split('\n').find(s=>s.startsWith('CREATE TABLE IF NOT EXISTS import_errors '));
@@ -10,7 +10,7 @@ const next='import_errors_3nf_next', prev='import_errors_3nf_previous';
 export async function inspectImportErrors(c){
  const tables=await read(c,"SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'");
  const names=tables.map(t=>t.name);
- if(names.includes(next)||names.includes(prev))throw new Error('Tabel staging/previous ditemukan. Ikuti pemulihan FINALISASI_3NF.md; jangan hapus otomatis.');
+ if(names.includes(next)||names.includes(prev))throw new Error('Tabel staging/previous ditemukan. Ikuti pemulihan documentation/database/FINALISASI_3NF.md; jangan hapus otomatis.');
  if((![37,39].includes(names.length)||(names.length===39&&!['submission_indicators','renstra_import_versions'].every(t=>names.includes(t))))||!['import_errors','import_groups','import_items','excel_imports'].every(t=>names.includes(t)))throw new Error('Target bukan database 3NF 37/39 tabel yang diharapkan.');
  const cols=await read(c,"SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='import_errors'");
  const colnames=cols.map(r=>r.name);
@@ -33,12 +33,12 @@ export async function inspectImportErrors(c){
 export async function upgradeImportErrors(c){
  const state=await inspectImportErrors(c);
  if(state.already){await c.query(view);return state;}
- // No other app/DDL writer may operate while this script runs.
+
  let staged=false,swapped=false;
  try{
   const [meta]=await read(c,"SELECT AUTO_INCREMENT AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='import_errors'");
   await c.query(ddl.replace('IF NOT EXISTS import_errors ',`${next} `));staged=true;
-  // A real constraint test prevents a server silently ignoring CHECK from being accepted.
+
   let enforced=false;
   try{await c.query(`INSERT INTO ${next}(id,severity,message) VALUES (-1,'error','constraint probe')`);}catch(err){if([3819,4025].includes(Number(err.errno)))enforced=true;else throw err;}
   if(!enforced)throw new Error('Server tidak menegakkan CHECK constraint. Upgrade dibatalkan.');
@@ -51,7 +51,7 @@ export async function upgradeImportErrors(c){
   if(n!==state.rows||n!==await count(c,'SELECT COUNT(*) n FROM import_errors'))throw new Error('Jumlah error berubah selama migrasi.');
   const bad=await count(c,`SELECT COUNT(*) n FROM import_errors o LEFT JOIN (${newSelect}) p ON p.id=o.id WHERE p.id IS NULL OR NOT(o.import_id <=> p.import_id) OR NOT(o.group_id <=> p.group_id) OR NOT(o.item_id <=> p.item_id) OR NOT(BINARY o.sheet_name <=> BINARY p.sheet_name) OR NOT(o.row_no <=> p.row_no) OR NOT(BINARY o.severity <=> BINARY p.severity) OR NOT(BINARY o.message <=> BINARY p.message)`);
   if(bad)throw new Error('Proyeksi baru berbeda dari data asli.');
-  // Atomic table swap; old table remains available if view creation fails.
+
   await c.query(`RENAME TABLE import_errors TO ${prev}, ${next} TO import_errors`);swapped=true;
   await c.query(view);
   if(await count(c,'SELECT COUNT(*) n FROM v_import_errors')!==n)throw new Error('Verifikasi view gagal.');

@@ -84,7 +84,7 @@ function PengajuanForm({ draftId }) {
     api.get('/master/strategic').then(setStrategic).catch(e=>setStrategicError(e.message || 'Gagal memuat indikator Renstra.')).finally(()=>setStrategicLoading(false));
   }, []);
 
-  // Mode edit (?edit=): muat data pengajuan lama dari database
+
   useEffect(() => {
     if (!editId) return;
     let active = true;
@@ -122,7 +122,7 @@ function PengajuanForm({ draftId }) {
     return () => { active = false; };
   }, [editId, user?.name]);
 
-  // Mode draft (?draft=): muat draft tersimpan dari database
+
   useEffect(() => {
     if (!draftId) return;
     let active = true;
@@ -148,7 +148,7 @@ function PengajuanForm({ draftId }) {
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ form, items, selProgram, selIndicators }));
         setSavedAt(new Date());
       } catch {
-        /* abaikan jika penyimpanan tidak tersedia */
+
       }
     }, 600);
     return () => clearTimeout(t);
@@ -252,7 +252,7 @@ function PengajuanForm({ draftId }) {
         ? await saveExistingSubmission(draftId, payload)
         : await createSubmission(payload);
       if (!draftId) {
-        try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch {               }
       }
       toast.push(send ? `Pengajuan ${created.id} berhasil dikirim ke BKPU dan tersimpan di database.` : `Draft ${created.id} berhasil disimpan ke database.`);
       navigate(`${BASE}/pengajuan`);
@@ -283,7 +283,7 @@ function PengajuanForm({ draftId }) {
       } else {
         toast.push(`Draft ${editing.id} berhasil diperbarui.`);
       }
-      try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch {               }
       navigate(`${BASE}/pengajuan`);
     } catch (err) {
       toast.push(err?.message || 'Gagal menyimpan pengajuan ke server.', 'error');
@@ -312,7 +312,7 @@ function PengajuanForm({ draftId }) {
       />
 
       {loadError && <div className="u-note" role="alert"><div><b>{loadError}</b></div></div>}
-      {/* Bagian 1 */}
+
       <section className="card u-section u-section-navy">
         <div className="u-section-head">
           <span className="u-section-icon navy"><ClipboardList size={20} /></span>

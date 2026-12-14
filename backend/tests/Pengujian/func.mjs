@@ -1,11 +1,11 @@
 /* eslint-disable */
-// tests/Pengujian/func.mjs
-// Pengujian fungsional black-box berbasis skenario untuk kebutuhan FR-01 s.d. FR-07 (dokumen A2).
-// Menjalankan backend pada database uji terpisah, menyiapkan data uji (seed_uji.mjs),
-// mengeksekusi seluruh kasus uji lewat REST API, lalu menulis laporan ke folder hasil/.
-//
-// Jalankan dari folder backend:   npm.cmd run test:fungsional
-// Syarat: MySQL berjalan (konfigurasi koneksi dari backend/.env). Database utama TIDAK disentuh.
+
+
+
+
+
+
+
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,15 +35,15 @@ const GRUP = {
   H: 'H. Validasi Komprehensif LPJ — kebutuhan A2: FR-07',
 };
 
-// ---------------------------------------------------------------------------
-// Utilitas
-// ---------------------------------------------------------------------------
+
+
+
 let baseUrl = '';
 const hasil = [];
 const bukti = [];
 let tcAktif = null;
-const T = {}; // token per akun
-const S = {}; // data yang dibuat selama pengujian
+const T = {};
+const S = {};
 
 const rp = (n) => `Rp ${Number(n).toLocaleString('id-ID')}`;
 const pesan = (r) => `HTTP ${r.status}${r.data && r.data.message ? `: "${r.data.message}"` : ''}`;
@@ -107,9 +107,9 @@ async function uji(meta, fn) {
 
 const itemTunggal = (total) => [{ account_code: '5.2.9.01', name: 'Item Uji Pagu', spend_category: 'Lain-lain', qty: 1, unit: 'Paket', price: total }];
 
-// ---------------------------------------------------------------------------
-// A. FR-01 Otentikasi & Hak Akses
-// ---------------------------------------------------------------------------
+
+
+
 async function grupA() {
   const g = GRUP.A;
   const peran = [['unit', 'unit_prodi'], ['bkpu', 'bkpu'], ['wr2', 'wakil_rektor_2'], ['yayasan.akademik', 'yayasan'], ['rektor', 'rektor'], ['admin', 'administrator']];
@@ -241,7 +241,7 @@ async function grupA() {
     };
   });
 
-  // Data korban untuk uji isolasi: draft milik Unit PGMI
+
   tcAktif = 'TC-AUTH-10';
   const korban = await api('/api/submissions', { method: 'POST', token: T.unit, body: { title: 'UJI-RAB-KORBAN (draft milik PGMI)', category: 'Akademik', pic: 'Kaprodi PGMI', items: RAB_UTAMA } });
   S.kodeKorban = korban.data?.submission?.code;
@@ -281,9 +281,9 @@ async function grupA() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// B. FR-02 Pengelolaan Data Master
-// ---------------------------------------------------------------------------
+
+
+
 async function grupB() {
   const g = GRUP.B;
 
@@ -409,13 +409,13 @@ async function grupB() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// C. FR-03 Pengalokasian Pagu
-// ---------------------------------------------------------------------------
+
+
+
 async function grupC() {
   const g = GRUP.C;
-  // TC-MST-06 mengaktifkan periode uji baru yang belum punya alokasi unit.
-  // Salin alokasi dari periode pertama yang memiliki alokasi agar pagu unit terbaca.
+
+
   try {
     const pr = await api('/api/master/periods', { token: T.admin });
     const periods = pr.data?.periods || [];
@@ -432,7 +432,7 @@ async function grupC() {
         },
       });
     }
-  } catch { /* biarkan kasus uji melaporkan kondisinya sendiri */ }
+  } catch {                                                       }
   await uji({
     id: 'TC-PAG-01', grup: g, judul: 'Pagu tersedia untuk setiap unit',
     langkah: ['Admin membuka daftar unit (GET /api/master/units) dan memeriksa nilai pagu.'],
@@ -454,9 +454,9 @@ async function grupC() {
   }));
 }
 
-// ---------------------------------------------------------------------------
-// D. FR-04 Pengajuan Anggaran & Persetujuan Berjenjang
-// ---------------------------------------------------------------------------
+
+
+
 async function grupD() {
   const g = GRUP.D;
   const dasar = { category: 'Akademik', pic: 'Kaprodi PGMI' };
@@ -645,9 +645,9 @@ async function grupD() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// E. FR-04 Import Excel
-// ---------------------------------------------------------------------------
+
+
+
 async function grupE() {
   const g = GRUP.E;
   const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -729,9 +729,9 @@ async function grupE() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// F. FR-05 Validasi Ceiling Pagu & Urutan Transaksi
-// ---------------------------------------------------------------------------
+
+
+
 async function grupF() {
   const g = GRUP.F;
   const body = (title, total, submit = true) => ({ title, category: 'Akademik', pic: 'Operator Uji', items: itemTunggal(total), submit });
@@ -790,9 +790,9 @@ async function grupF() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// G. FR-06 Pengajuan Pencairan
-// ---------------------------------------------------------------------------
+
+
+
 async function grupG() {
   const g = GRUP.G;
 
@@ -905,20 +905,20 @@ async function grupG() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// H. FR-07 Validasi Komprehensif LPJ
-// ---------------------------------------------------------------------------
+
+
+
 async function grupH() {
   const g = GRUP.H;
-  // LPJ kini per kegiatan: POST /api/finance/activities/:id/lpj (multipart)
-  // dan verifikasi BKPU via POST /api/finance/activities/:id/verify.
+
+
   const ACT = `/api/finance/activities/${S.kodeUtama}`;
   const act = () => api(ACT, { token: T.unit });
   const lpjPost = (form, token = T.unit) => api(`${ACT}/lpj`, { method: 'POST', token, formData: form });
   const lpjVerify = (body, token = T.bkpu) => api(`${ACT}/verify`, { method: 'POST', token, body });
   const pdfBlob = () => new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' });
 
-  // Susun FormData LPJ: realisasi wajib mencakup SELURUH item RAB.
+
   const buildForm = async (total, { final = false, confirmed = false, draft = false, files = null, dropItem = false } = {}) => {
     const items = (await act()).data.items;
     let sum = 0;
@@ -1089,7 +1089,7 @@ async function grupH() {
     return { lulus: r.status === 201, aktual: `HTTP ${r.status}; kode ${S.pc2 || '-'}, status ${r.data?.disbursement?.status || '-'}${r.data?.message ? `; "${r.data.message}"` : ''}.` };
   });
 
-  // Rantai pencairan Termin 2 hingga cair (persiapan LPJ final).
+
   if (S.pc2) {
     await api(`/api/disbursements/${S.pc2}/verify`, { method: 'POST', token: T.bkpu, body: { decision: 'approve', yayasan_category: 'Akademik' } });
     await api(`/api/disbursements/${S.pc2}/process`, { method: 'POST', token: T.yayasan, body: { decision: 'cair' } });
@@ -1127,9 +1127,9 @@ async function grupH() {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Laporan
-// ---------------------------------------------------------------------------
+
+
+
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function tulisLaporan(mulai) {
@@ -1144,16 +1144,16 @@ function tulisLaporan(mulai) {
     database: env.dbName,
   };
 
-  // CSV (pemisah ; untuk Excel regional Indonesia)
+
   const q = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
   const csv = ['Grup;ID;Skenario;Langkah;Hasil yang diharapkan;Hasil aktual / bukti;Status']
     .concat(hasil.map((h) => [h.grup, h.id, h.judul, h.langkah.map((l, i) => `${i + 1}. ${l}`).join('\n'), h.harapan, h.aktual, h.status].map(q).join(';')));
   fs.writeFileSync(path.join(DIR_HASIL, 'hasil_uji_fungsional.csv'), `﻿${csv.join('\r\n')}`, 'utf8');
 
-  // Bukti request/response
+
   fs.writeFileSync(path.join(DIR_HASIL, 'bukti_request_response.json'), JSON.stringify({ info, bukti }, null, 2), 'utf8');
 
-  // HTML siap salin ke Word
+
   const perFr = Object.values(GRUP).map((gr) => {
     const xs = hasil.filter((h) => h.grup === gr);
     return { gr, n: xs.length, l: xs.filter((h) => h.status === 'Lulus').length, g: xs.filter((h) => h.status === 'Gagal').length, na: xs.filter((h) => h.status === 'Tidak dapat diuji').length };
@@ -1184,9 +1184,9 @@ ${tabel}</table></body></html>`;
   return ringkasan;
 }
 
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
+
+
+
 async function main() {
   const mulai = new Date();
   env.dbName = DB_UJI;

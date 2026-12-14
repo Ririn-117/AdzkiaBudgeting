@@ -276,7 +276,7 @@ router.post('/', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR)
   res.status(201).json({ submission: findSubmission(created) });
 });
 
-// PUT /api/submissions/:idOrCode
+
 router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -345,7 +345,7 @@ router.put('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINI
   res.json({ submission: findSubmission(sub.id) });
 });
 
-// DELETE /api/submissions/:idOrCode
+
 router.delete('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -363,7 +363,7 @@ router.delete('/:idOrCode', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADM
   res.json({ message: `Draft ${sub.code} berhasil dihapus.` });
 });
 
-// POST /api/submissions/:idOrCode/documents
+
 router.post('/:idOrCode/documents', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLES.ADMINISTRATOR), uploadPdf.array('files', 10), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -442,7 +442,7 @@ router.post('/:idOrCode/submit', requireAuth, requireRole(ROLES.UNIT_PRODI, ROLE
 });
 
 
-// POST /api/submissions/:idOrCode/verify (BKPU review)
+
 router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMINISTRATOR), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });
@@ -529,7 +529,7 @@ router.post('/:idOrCode/verify', requireAuth, requireRole(ROLES.BKPU, ROLES.ADMI
   res.json({ message: `Verifikasi (${decision}) berhasil disimpan.`, submission: findSubmission(sub.id) });
 });
 
-// POST /api/submissions/:idOrCode/approve (khusus WR II setelah verifikasi BKPU)
+
 router.post('/:idOrCode/approve', requireAuth, requireRole(ROLES.WAKIL_REKTOR_2), (req, res) => {
   const sub = findSubmission(req.params.idOrCode);
   if (!sub || sub.funding_source === 'substitusi') return res.status(404).json({ message: 'Pengajuan tidak ditemukan.' });

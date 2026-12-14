@@ -155,7 +155,7 @@ async function handleMessage({ action, cfg, sql, params = [] }) {
   }
 
   if (action === 'run') {
-    // Composite writes (role, approvals, import and notifications) are atomic even outside an explicit transaction.
+
     let result;
     if (txConn) result = await normalizedQuery(txConn, finalSql, finalParams);
     else {

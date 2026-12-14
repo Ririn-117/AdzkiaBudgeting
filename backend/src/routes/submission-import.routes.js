@@ -22,7 +22,7 @@ function context(db, user, lock = false) {
   const period = db.prepare(`SELECT id, label FROM budget_periods WHERE status = 'aktif' ORDER BY id DESC LIMIT 1${lock ? ' FOR UPDATE' : ''}`).get();
   if (!period) fail('Belum ada periode anggaran aktif. Hubungi Administrator.');
   const pagu = getUnitPagu(db, unit.id, period.id) ?? Number(unit.pagu_allocated ?? 0);
-  // Konsisten dengan dashboard & buat pengajuan: semua status non-ditolak (termasuk draft) dalam periode aktif.
+
   const used = getCommittedPagu(db, { unitId: unit.id, periodId: period.id });
   return { unit, period, available: Math.max(0, pagu - used) };
 }

@@ -1,5 +1,4 @@
-/* Scoped: hanya halaman detail LPJ Unit/Prodi (LpjActivity dengan prop unit).
-   Tidak memengaruhi halaman Telaah LPJ BKPU atau halaman lain. */
+
 
 .lpj-detail-unit {
   max-width: 1120px;
@@ -23,7 +22,7 @@
   line-height: 1.5;
 }
 
-/* Tabel pencairan & realisasi per item */
+
 .lpj-detail-unit .u-scroll {
   border-radius: 10px;
 }
@@ -56,7 +55,7 @@
   text-align: right;
 }
 
-/* Ringkasan keuangan: 4 card proporsional & responsif */
+
 .lpj-detail-unit .u-sum-grid.cols-4 {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 1rem;
@@ -73,7 +72,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Informasi kegiatan */
+
 .lpj-info-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -109,7 +108,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Bukti realisasi belanja */
+
 .lpj-detail-unit .lpj-bukti > h2 {
   margin-bottom: 1rem;
 }

@@ -8,7 +8,7 @@ export function initSchema({seedRenstra=true}={}){
  const db=getDb();
  if(db.prepare("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='role'").get()) throw new Error('Database lama terdeteksi. Gunakan DB_NAME baru dan script migrate:3nf; database lama tidak diubah.');
  if(db.prepare("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='import_errors' AND COLUMN_NAME='sheet_name'").get()) throw new Error('Skema 3NF lama terdeteksi. Hentikan backend dan jalankan npm run upgrade:3nf -- --backup-dir /path/backup sebelum menjalankan server.');
- if(db.prepare("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('import_errors_3nf_next','import_errors_3nf_previous')").get()) throw new Error('Migrasi import_errors belum selesai. Periksa panduan pemulihan di FINALISASI_3NF.md.');
+ if(db.prepare("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('import_errors_3nf_next','import_errors_3nf_previous')").get()) throw new Error('Migrasi import_errors belum selesai. Periksa panduan pemulihan di documentation/database/FINALISASI_3NF.md.');
  initializeSchemaObjects(db, MYSQL_SCHEMA_DDL);
  if(!db.prepare("SELECT 1 FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='import_errors' AND CONSTRAINT_TYPE='CHECK'").get()) throw new Error('Server database tidak mendukung CHECK constraint import_errors. Gunakan MySQL 8.0.16+ atau MariaDB yang mendukung CHECK.');
  for(const [code,label] of Object.entries(ROLE_LABELS)) db.prepare('INSERT IGNORE INTO roles(code,label) VALUES (?,?)').run(code,label);

@@ -8,7 +8,7 @@ export function normalizeSubstitutionRab(raw, available) {
     const label = `Item ${index + 1}`;
     if (!i || typeof i !== 'object' || Array.isArray(i)) fail(`${label}: rincian tidak valid.`);
     if (typeof i.name !== 'string' || !i.name.trim() || i.name.trim().length > 255 || (i.spec != null && typeof i.spec !== 'string') || (i.spec || '').length > 500) fail(`${label}: isi nama (maks. 255) dan spesifikasi (maks. 500 karakter).`);
-    // Accept older clients that supplied a single package amount. Never trust amount if detailed fields exist.
+
     const legacy = !['qty','unit','price','spend_category'].some(k => Object.hasOwn(i,k));
     const qty = legacy ? 1 : rupiah(i.qty, `${label}: volume`);
     const price = rupiah(legacy ? i.amount : i.price, `${label}: harga satuan`);

@@ -152,7 +152,7 @@ export function Wr2Provider({ children }) {
     return () => { active = false; };
   }, [pathname]);
 
-  // Ambil data pengajuan & log aktual dari API
+
   useEffect(() => {
     loadSubmissions();
     loadLogs();

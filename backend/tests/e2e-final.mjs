@@ -1,6 +1,6 @@
-// Final verification: pagination multi-halaman + filter rekap Bendahara + console errors.
-// Jalankan dari root project: node backend/tests/e2e-final.mjs
-// Prasyarat: backend :5000 dan frontend :5173 berjalan.
+
+
+
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,8 +35,8 @@ async function login(browser, user) {
   return { ctx, p };
 }
 
-// Pager agnostik: .u-pager (Pagination/BigPager) atau .yys-table-foot-banner (Yayasan).
-// Asumsi: button pertama = prev, button terakhir = next, button numerik = nomor halaman.
+
+
 async function pagerInfo(p) {
   const container = p.locator('.u-pager').first();
   const yayasan = p.locator('.yys-table-foot-banner');
@@ -82,13 +82,13 @@ async function testPagination(browser, id, user, path, label) {
     await p.waitForTimeout(600);
     const i2 = await pagerInfo(p);
     const nextChanged = i2.firstCell !== before.firstCell || i2.counter !== before.counter;
-    // nomor halaman 1
+
     const i3 = await pagerInfo(p);
     const okNum = await clickPage(i3, 1);
     await p.waitForTimeout(600);
     const back1 = await pagerInfo(p);
     const backOk = okNum && back1.firstCell === before.firstCell;
-    // next lalu prev
+
     const i4 = await pagerInfo(p);
     await clickNext(i4);
     await p.waitForTimeout(400);
@@ -110,7 +110,7 @@ async function testPagination(browser, id, user, path, label) {
 
 const browser = await chromium.launch({ headless: true });
 
-// ---------- PAGINATION ----------
+
 await testPagination(browser, 'PG-UNIT-Pengajuan', 'unit', '/dashboard/unit/pengajuan', 'Unit PengajuanList');
 await testPagination(browser, 'PG-UNIT-Pencairan', 'unit', '/dashboard/unit/pencairan', 'Unit Pencairan');
 await testPagination(browser, 'PG-BKPU-Verifikasi', 'bkpu', '/dashboard/bkpu/verifikasi', 'BKPU Verifikasi');
@@ -122,7 +122,7 @@ await testPagination(browser, 'PG-WR2-Riwayat', 'wr2', '/dashboard/wakil-rektor-
 await testPagination(browser, 'PG-RK-Monitoring', 'rektor', '/dashboard/rektor/monitoring-anggaran', 'Rektor MonitoringAnggaran');
 await testPagination(browser, 'PG-YS-Permintaan', 'yayasan.akademik', '/dashboard/yayasan/permintaan', 'Yayasan Semua');
 
-// ---------- BENDAHARA REKAP FILTER ----------
+
 {
   const { ctx, p } = await login(browser, 'bendahara');
   try {

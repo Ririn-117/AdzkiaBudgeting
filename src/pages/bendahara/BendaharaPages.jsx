@@ -217,9 +217,9 @@ export function BendaharaAccPencairan() {
   },[selected]);
 
   const load = () => {
-    // Antrean ACC akhir Bendahara: pagu yang sudah di-ACC Yayasan
-    // (menunggu_bendahara) dan substitusi yang sudah di-ACC Yayasan kategori
-    // (menunggu_bendahara; 'proses' untuk data lama yang sudah lolos BKPU).
+
+
+
     api.get('/disbursements?size=10000')
       .then((res) => {
         const all = res?.disbursements || [];

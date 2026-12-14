@@ -5,7 +5,7 @@ const VERSION='renstra-2026-2027-si-v1';
 const PREFIX='R2627SI';
 export function initializeRenstra(){
   runTransaction(db=>{
-    // Move previous single selections without changing the existing submission ID.
+
     db.prepare('INSERT IGNORE INTO submission_indicators(submission_id,indicator_id) SELECT id,indicator_id FROM submissions WHERE indicator_id IS NOT NULL').run();
     db.prepare('UPDATE submissions SET indicator_id=NULL WHERE indicator_id IS NOT NULL').run();
     db.exec("UPDATE budget_periods SET lpj_deadline=end_date, disbursement_start_date='', disbursement_end_date='' WHERE lpj_deadline<>end_date OR disbursement_start_date<>'' OR disbursement_end_date<>''");
