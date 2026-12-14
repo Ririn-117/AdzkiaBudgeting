@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { BASE, INITIAL_LOGS, INITIAL_LPJS, INITIAL_SUBMISSIONS } from '../data/bkpuData';
+import { elapsedDays } from '../utils/reviewSubmission';
 import { useLocation } from 'react-router-dom';
 import { api } from '../services/api';
 import { updateLpj } from '../services/lpjService';
@@ -31,15 +31,6 @@ function mapBkpuNotification(n, i) {
 
 const BkpuContext = createContext(null);
 
-const stamp = () => {
-  const d = new Date();
-  return {
-    date: d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
-    time: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'),
-    month: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-  };
-};
-
 function mapDbSubmissionToBkpu(s) {
   let stage = 'antrean';
   if (['wr2_review','yayasan_review'].includes(s.workflow_stage) || s.status === 'disetujui') stage = 'wr2';
@@ -52,13 +43,21 @@ function mapDbSubmissionToBkpu(s) {
     faculty: s.parent_faculty || '—',
     title: s.title,
     pic: s.pic,
-    category: s.category || 'Non Akademik',
+    category: s.category || '—',
     amount: Number(s.total_amount || 0),
     date: formatShortDate(s.submitted_at || s.created_at),
     time: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
     stage,
-    slaDay: 1,
-    docs: [3, 3],
+    slaDay: elapsedDays(s.bkpu_received_at || s.submitted_at) == null ? null : elapsedDays(s.bkpu_received_at || s.submitted_at)+1,
+    documentCount: Number(s.document_count||0),
+    itemCount: Number(s.item_count||0),
+    resubmit: Number(s.revision_count)>0,
+    period: s.ta,
+    workflow: s.workflow_stage,
+    sk: s.sk_number,
+    actorRole: s.last_actor_role,
+    receivedAt: s.bkpu_received_at||s.submitted_at,
+    review_version:s.review_version,
     note: s.revision_note || s.position_label || '',
   };
 }
@@ -69,7 +68,7 @@ export function BkpuProvider({ children }) {
   const [error, setError] = useState(null);
   const [lpjs, setLpjs] = useState([]);
   const { pathname } = useLocation();
-  const [logs, setLogs] = useState([]);
+  const [logs] = useState([]);
   const [notifs, setNotifs] = useState([]);
   const [notifsLoading, setNotifsLoading] = useState(true);
   const [notifsError, setNotifsError] = useState(null);
@@ -129,56 +128,9 @@ export function BkpuProvider({ children }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [pathname]);
   
 
-  const decideSubmission = useCallback((sub, type, note) => {
-    const stage = { forward: 'wr2', revise: 'perbaikan', reject: 'ditolak' }[type];
-    const result = { forward: 'lolos', revise: 'revisi', reject: 'tolak' }[type];
-    const decisionApi = { forward: 'approve', revise: 'revisi', reject: 'reject' }[type];
-    const t = stamp();
-
-    setLoading(true);
-    api.post(`/submissions/${encodeURIComponent(sub.id)}/verify`, {
-      decision: decisionApi,
-      note: note || '',
-      title: sub.title,
-      unit: sub.unit,
-      pic: sub.pic,
-      category: sub.category,
-      amount: sub.amount,
-    })
-      .then(() => {
-        setError(null);
-        setSubmissions((prev) => prev.map((s) => (s.id === sub.id ? { ...s, stage, decisionNote: note, resubmit: false } : s)));
-        setLogs((prev) => [
-          {
-            id: `USUL-${sub.id}-${Date.now()}`,
-            ref: sub.id,
-            kind: 'ANGGARAN',
-            month: t.month,
-            date: `${t.date} • ${t.time}`,
-            title: sub.title,
-            sub: sub.category,
-            unit: sub.unit,
-            amount: sub.amount,
-            result,
-            note: note || 'Dokumen lengkap dan sesuai SBM. Diteruskan ke Wakil Rektor II.',
-            flag: null,
-            verifier: 'Ahmad Zaky, S.E.',
-            role: 'BKPU Anggaran',
-            to: `${BASE}/pengajuan/${sub.id}`,
-          },
-          ...prev,
-        ]);
-      })
-      .catch((e) => {
-        setError(e);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -224,12 +176,11 @@ export function BkpuProvider({ children }) {
     queue: submissions.filter((s) => s.stage === 'antrean' || s.stage === 'ditelaah'),
     lpjQueue: lpjs.filter((l) => l.stage === 'antrean'),
     unreadCount: notifs.filter((n) => n.unread).length,
-    decideSubmission,
     decideLpj,
     setNotifRead,
     markAllNotifs,
     removeNotif,
-  }), [submissions, lpjs, logs, notifs, notifsLoading, notifsError, refreshNotifs, loading, error, decideSubmission, decideLpj, setNotifRead, markAllNotifs, removeNotif]);
+  }), [submissions, lpjs, logs, notifs, notifsLoading, notifsError, refreshNotifs, loading, error, decideLpj, setNotifRead, markAllNotifs, removeNotif]);
 
   return <BkpuContext.Provider value={value}>{children}</BkpuContext.Provider>;
 }

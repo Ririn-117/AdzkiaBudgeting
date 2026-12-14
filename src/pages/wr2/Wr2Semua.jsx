@@ -4,14 +4,14 @@ import { CheckCircle2, Download, FolderOpen, Gavel, Network, Search, ShieldCheck
 import { useWr2 } from '../../context/Wr2Context';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
-import { BASE, FAC_PAGU, POS } from '../../data/wr2Data';
+import { BASE, POS } from '../../data/wr2Data';
 import { BigPager, fmtJt, sum, uniq } from '../../components/wr2/shared';
 import PageHeader from '../../components/ui/PageHeader';
 import Modal from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
 
 const PAGE = 6;
-const TABS = [['all', 'Semua Pengajuan', null], ['menunggu', 'Menunggu Otorisasi WR II', 'menunggu'], ['disetujui', 'Telah Disetujui', 'disetujui'], ['revisi', 'Perlu Revisi / Dikembalikan', 'revisi'], ['ditolak', 'Ditolak Definitif', 'ditolak']];
+const TABS = [['all', 'Semua Pengajuan', null], ['menunggu', 'Menunggu Otorisasi WR II', 'menunggu'], ['disetujui', 'Telah Disetujui', 'disetujui'], ['revisi', 'Perlu Revisi / Dikembalikan', 'revisi'], ['ditolak', 'Ditolak', 'ditolak']];
 
 export default function Wr2Semua() {
   const toast = useToast();
@@ -63,7 +63,7 @@ export default function Wr2Semua() {
         <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Usulan Masuk</span><FolderOpen size={19} /></div><p className="u-sum-value">{submissions.length} <small>Berkas</small></p><p className="u-sum-sub">Nilai Bruto <b>{formatRupiah(sum(submissions, 'amount'))}</b></p></div>
         <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Menunggu Otorisasi WR II</span><Gavel size={19} /></div><p className="u-sum-value">{count('menunggu')} <small>Berkas Siap Putus</small></p><p className="u-sum-sub">Komitmen Tertunda <b>{formatRupiah(sum(by('menunggu'), 'amount'))}</b></p></div>
         <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Telah Disetujui WR II</span><CheckCircle2 size={19} /></div><p className="u-sum-value">{count('disetujui')} <small>SK Terbit</small></p><p className="u-sum-sub">Alokasi Sah Terbit <b>{formatRupiah(sum(by('disetujui'), 'amount'))}</b></p></div>
-        <div className="u-sum u-sum-rose"><div className="u-sum-top"><span>Proses di Bawah WR II</span><Network size={19} /></div><p className="u-sum-value">{count('revisi') + count('ditolak')} <small>Unit / BKPU</small></p><p className="u-sum-sub">Dalam Verifikasi/Revisi <b>{formatRupiah(sum(by('revisi'), 'amount') + sum(by('ditolak'), 'amount'))}</b></p></div>
+        <div className="u-sum u-sum-rose"><div className="u-sum-top"><span>Revisi / Pemeriksaan Ulang</span><Network size={19} /></div><p className="u-sum-value">{count('revisi')} <small>Unit / BKPU</small></p><p className="u-sum-sub">Dalam Verifikasi/Revisi <b>{formatRupiah(sum(by('revisi'), 'amount'))}</b></p></div>
       </div>
 
       <section className="card">
@@ -91,7 +91,7 @@ export default function Wr2Semua() {
                   <td><span className="bk-unit-tag">{s.unit}</span><span className="u-cell-sub">{s.faculty}</span></td>
                   <td style={{ maxWidth: 320 }}><span className="u-cell-title">{s.title}</span><span className="u-cell-sub"><User size={12} /> {s.pic}</span></td>
                   <td className="num strong" style={s.stage === 'ditolak' ? { textDecoration: 'line-through', color: '#b4121f' } : undefined}>{formatRupiah(s.amount)}<span className="u-cell-sub">{s.fund}</span></td>
-                  <td><span className={`u-badge u-badge-${POS[s.stage].tone}`}>{POS[s.stage].label}</span></td>
+                  <td><span className={`u-badge u-badge-${POS[s.stage].tone}`}>{s.workflow==='bkpu_review'?'Pemeriksaan ulang BKPU':POS[s.stage].label}</span></td>
                 </tr>
               ))}
             </tbody>

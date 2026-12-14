@@ -13,20 +13,16 @@ import { useToast } from '../../components/ui/Toast';
 const ICONS = { timer: Timer, refresh: RefreshCw, receipt: Receipt, inbox: Inbox, stamp: Stamp, megaphone: Megaphone };
 const TONE = { red: '#b4121f', navy: '#161a77', sky: '#2447a3', gray: '#64748b' };
 const PERIODS = [['7', '7 Hari Terakhir'], ['30', '30 Hari Terakhir'], ['all', 'Semua Waktu']];
-const CONTACTS = [['RH', 'Dr. Rahmat Hidayat', 'Kaprodi PGMI • No: PGMI-2025-004'], ['FA', 'Fauzan Akbar, M.Kom', 'Kaprodi TI • No: TI-2025-008'], ['SM', 'Siti Maryam, S.E.', 'Bendahara FEBI • No: MNJ-2025-012']];
+
 
 function Rich({ text }) { return text.split('**').map((p, i) => (i % 2 ? <b key={i}>{p}</b> : <span key={i}>{p}</span>)); }
 
 export default function BkpuNotifikasi() {
   const toast = useToast();
-  const { notifs, notifsLoading, notifsError, refreshNotifs, queue, lpjQueue, setNotifRead, markAllNotifs, removeNotif } = useBkpu();
+  const { submissions, notifs, notifsLoading, notifsError, refreshNotifs, queue, lpjQueue, setNotifRead, markAllNotifs, removeNotif } = useBkpu();
   const [tab, setTab] = useState('all');
   const [period, setPeriod] = useState('7');
   const [sort, setSort] = useState('new');
-  const [dispose, setDispose] = useState(null);
-  const [prefOpen, setPrefOpen] = useState(false);
-  const [channels, setChannels] = useState({ email: true, telegram: true, wa: true });
-  const [prefs, setPrefs] = useState({ sla: true, resubmit: true, lpj: true, info: false });
   const [busy, setBusy] = useState(false);
 
   const unread = notifs.filter((n) => n.unread).length;
@@ -71,13 +67,13 @@ export default function BkpuNotifikasi() {
     <div className="upage">
       <header className="u-ph">
         <div>
-          <p className="u-eyebrow"><span style={{ background: '#7a0c16', color: '#fff' }}>AUDIT & VERIFIKASI</span> Tahun Akademik 2024/2025 Genap</p>
+          <p className="u-eyebrow"><span style={{ background: '#7a0c16', color: '#fff' }}>AUDIT & VERIFIKASI</span> Semua periode</p>
           <h1 style={{ fontSize: '1.7rem' }}>Pusat Notifikasi & Agenda Verifikasi</h1>
           <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}>Pantau usulan anggaran baru masuk, resubmit revisi unit, LPJ yang siap diperiksa, serta peringatan batas waktu SLA verifikasi BKPU.</p>
         </div>
         <div className="u-ph-actions">
           <button type="button" className="u-btn u-btn-outline" disabled={busy || notifs.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
-          <button type="button" className="u-btn u-btn-primary" onClick={() => setPrefOpen(true)}><SlidersHorizontal size={15} /> Pengaturan Notifikasi</button>
+
         </div>
       </header>
 
@@ -127,11 +123,11 @@ export default function BkpuNotifikasi() {
                       <div className="u-notif-actions">
                         <div className="u-actions" style={{ flexWrap: 'wrap' }}>
                           <span className="u-footnote">{(n.meta || []).join(' • ')}</span>
+                      {submissions.find(s=>n.ref===`Ref: ${s.id}`) && <Link className="u-btn u-btn-sm u-btn-outline" onClick={()=>handleSetRead(n.id,true)} to={`/dashboard/bkpu/pengajuan/${encodeURIComponent(submissions.find(s=>n.ref===`Ref: ${s.id}`).id)}`}>Lihat pengajuan</Link>}
                           {(n.actions || []).map((a) => {
                             if (a.to) return <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-navy' : 'u-btn-outline'}`}>{a.label} {a.primary && <ArrowRight size={13} />}</Link>;
-                            if (a.dispose) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => setDispose(a.dispose)}>{a.label}</button>;
-                            if (a.dismiss) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => handleRemove(n.id, 'Notifikasi ditutup.')}>{a.label}</button>;
-                            return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-outline" onClick={() => toast.push(a.toast)}>{a.label}</button>;
+                            if(a.dismiss)return <button key={a.label} className="u-btn u-btn-sm u-btn-outline" onClick={()=>handleRemove(n.id)}>Tutup notifikasi</button>;
+                            return null;
                           })}
                         </div>
                         <div className="u-actions">
@@ -148,13 +144,7 @@ export default function BkpuNotifikasi() {
         </div>
       </div>
 
-      <DisposisiModal open={Boolean(dispose)} onClose={() => setDispose(null)} refs={dispose ? [dispose] : []} />
-      <Modal open={prefOpen} title="Pengaturan Notifikasi" onClose={() => setPrefOpen(false)}
-        footer={<><button type="button" className="u-btn u-btn-outline" onClick={() => setPrefOpen(false)}>Batal</button><button type="button" className="u-btn u-btn-primary" onClick={() => { setPrefOpen(false); toast.push('Pengaturan notifikasi disimpan (simulasi).'); }}>Simpan</button></>}>
-        {[['sla', 'Peringatan SLA 3 hari'], ['resubmit', 'Revisi unit dikirim ulang'], ['lpj', 'LPJ baru siap diperiksa'], ['info', 'Pengumuman sistem']].map(([k, l]) => (
-          <label key={k} className="u-pref-row"><span>{l}</span><Toggle checked={prefs[k]} onChange={(v) => setPrefs({ ...prefs, [k]: v })} label={l} /></label>
-        ))}
-      </Modal>
+
     </div>
   );
 }

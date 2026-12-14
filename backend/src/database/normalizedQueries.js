@@ -80,7 +80,7 @@ async function update(conn,sql,params){
 export async function normalizedQuery(conn,sql,params=[]){
  if(/^\s*SELECT\b/i.test(sql)){
   // Lock the base rows, not a view with scalar aggregates. All current locks use simple predicates.
-  if(/FOR UPDATE\s*$/i.test(sql)){const lock=sql.match(/\bFROM\s+(units|budget_periods|disbursements|excel_imports)\s+([\s\S]+?)\s+FOR UPDATE\s*$/i);if(lock)await q(conn,`SELECT id FROM ${lock[1]} ${lock[2]} FOR UPDATE`,params);sql=sql.replace(/\s+FOR UPDATE\s*$/i,'');}
+  if(/FOR UPDATE\s*$/i.test(sql)){const lock=sql.match(/\bFROM\s+(units|budget_periods|disbursements|excel_imports|submissions)\s+([\s\S]+?)\s+FOR UPDATE\s*$/i);if(lock)await q(conn,`SELECT id FROM ${lock[1]} ${lock[2]} FOR UPDATE`,params);sql=sql.replace(/\s+FOR UPDATE\s*$/i,'');}
   const rows=await q(conn,projectRead(sql),params);
   if(/^\s*SELECT\s+\*\s+FROM\s+excel_imports\b/i.test(sql))return Promise.all(rows.map(row=>loadImport(conn,row)));
   if(/^\s*SELECT\s+\*\s+FROM\s+notifications\b/i.test(sql))return Promise.all(rows.map(async row=>({...row,actions_json:JSON.stringify(await loadActions(conn,row.id))})));

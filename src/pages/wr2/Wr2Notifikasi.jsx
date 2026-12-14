@@ -16,32 +16,12 @@ function Rich({ text }) { return text.split('**').map((p, i) => (i % 2 ? <b key=
 
 export default function Wr2Notifikasi() {
   const toast = useToast();
-  const { notifs, notifsLoading, notifsError, refreshNotifs, setRead, markAll, removeNotif } = useWr2();
+  const { submissions, notifs, notifsLoading, notifsError, refreshNotifs, setRead, markAll, removeNotif } = useWr2();
   const [tab, setTab] = useState('all');
-  const [cmp, setCmp] = useState(false);
-  const [prefOpen, setPrefOpen] = useState(false);
-  const [otpTest, setOtpTest] = useState(false);
-  const [wa, setWa] = useState(true);
-  const [phone, setPhone] = useState('+62 812-6789-XXXX');
-  const [editing, setEditing] = useState(false);
-  const [phoneErr, setPhoneErr] = useState('');
-  const [prefs, setPrefs] = useState({ sla: true, daily: true, info: false });
   const [busy, setBusy] = useState(false);
 
   const count = (k) => (k === 'all' ? notifs.length : notifs.filter((n) => n.cat === k).length);
   const list = useMemo(() => notifs.filter((n) => tab === 'all' || n.cat === tab).sort((a, b) => b.order - a.order), [notifs, tab]);
-
-  const savePhone = async () => {
-    if (!PHONE_RE.test(phone.replace(/X/g, '0'))) { setPhoneErr('Nomor tidak valid.'); return; }
-    setPhoneErr('');
-    try {
-      await updateProfileRequest({ phone: phone.trim(), whatsapp_notif: wa });
-      setEditing(false);
-      toast.push('Nomor resmi pimpinan berhasil diperbarui di database.');
-    } catch (err) {
-      toast.push(err?.message || 'Gagal memperbarui nomor pimpinan.', 'error');
-    }
-  };
 
   const handleMarkAll = async () => {
     if (busy) return;
@@ -83,7 +63,7 @@ export default function Wr2Notifikasi() {
         </div>
         <div className="u-ph-actions">
           <button type="button" className="u-btn u-btn-outline" disabled={busy || notifs.length === 0} onClick={handleMarkAll}><CheckCheck size={15} /> Tandai Semua Dibaca</button>
-          <button type="button" className="u-btn u-btn-navy" onClick={() => setPrefOpen(true)}><SlidersHorizontal size={15} /> Pengaturan Saluran Peringatan</button>
+
         </div>
       </header>
 
@@ -122,10 +102,10 @@ export default function Wr2Notifikasi() {
                   <div className="u-notif-actions">
                     <div className="u-actions" style={{ flexWrap: 'wrap' }}>
                       <span className="u-footnote">{n.foot}</span>
+                      {submissions.find(s=>n.ref===`Ref: ${s.id}`) && <Link className="u-btn u-btn-sm u-btn-outline" onClick={()=>handleSetRead(n.id,true)} to={`/dashboard/wakil-rektor-2/pengajuan/${encodeURIComponent(submissions.find(s=>n.ref===`Ref: ${s.id}`).id)}`}>Lihat pengajuan</Link>}
                       {(n.actions || []).map((a) => {
                         if (a.to) return <Link key={a.label} to={a.to} onClick={() => handleSetRead(n.id, true)} className={`u-btn u-btn-sm ${a.primary ? 'u-btn-primary' : 'u-btn-soft'}`}>{a.label}</Link>;
-                        if (a.compare) return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => { handleSetRead(n.id, true); setCmp(true); }}>{a.label}</button>;
-                        return <button key={a.label} type="button" className="u-btn u-btn-sm u-btn-soft" onClick={() => toast.push(a.toast)}>{a.label}</button>;
+                        return null;
                       })}
                     </div>
                     <div className="u-actions">
@@ -140,17 +120,7 @@ export default function Wr2Notifikasi() {
         </div>
       </div>
 
-      <Modal open={cmp} wide title="Bandingkan Versi: Honorarium Narasumber" onClose={() => setCmp(false)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setCmp(false)}>Tutup</button>}>
-        <table className="u-table" style={{ minWidth: 0 }}>
-          <thead><tr><th>Komponen</th><th className="num">Versi Awal</th><th className="num">Versi Revisi</th></tr></thead>
-          <tbody><tr><td>Honorarium narasumber (2 sesi)</td><td className="num">Rp 4.000.000</td><td className="num">Rp 3.000.000</td></tr><tr><td>Total usulan</td><td className="num">Rp 26.000.000</td><td className="num strong">Rp 25.000.000</td></tr></tbody>
-        </table>
-        <p className="u-hint">Perbandingan contoh. Versi sebenarnya dimuat dari server.</p>
-      </Modal>
-      <Modal open={prefOpen} title="Pengaturan Saluran Peringatan" onClose={() => setPrefOpen(false)} footer={<><button type="button" className="u-btn u-btn-outline" onClick={() => setPrefOpen(false)}>Batal</button><button type="button" className="u-btn u-btn-primary" onClick={() => { setPrefOpen(false); toast.push('Pengaturan disimpan (simulasi).'); }}>Simpan</button></>}>
-        {[['sla', 'Notifikasi darurat SLA'], ['daily', 'Ringkasan harian 08:00 WIB'], ['info', 'Pembaruan sistem anggaran']].map(([k, l]) => (<label key={k} className="u-pref-row"><span>{l}</span><Toggle checked={prefs[k]} onChange={(v) => setPrefs({ ...prefs, [k]: v })} label={l} /></label>))}
-      </Modal>
-      <OtpModal open={otpTest} onClose={() => setOtpTest(false)} onVerified={() => { setOtpTest(false); toast.push('Token otorisasi valid (simulasi).'); }} />
+
     </div>
   );
 }

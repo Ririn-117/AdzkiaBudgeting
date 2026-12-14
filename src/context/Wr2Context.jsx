@@ -1,3 +1,4 @@
+import { elapsedDays, visibleToWr2, wr2Stage, executeReviewBatch } from '../utils/reviewSubmission';
 import {
   createContext,
   useCallback,
@@ -41,19 +42,8 @@ function mapWr2Notification(n, i) {
 const Ctx = createContext(null);
 
 function mapDbSubmissionToWr2(s) {
-  let stage = 'menunggu';
-  let result;
-
-  if (s.status === 'disetujui') {
-    stage = 'disetujui';
-    result = 'setuju';
-  } else if (s.status === 'revisi') {
-    stage = 'revisi';
-    result = 'revisi';
-  } else if (s.status === 'ditolak') {
-    stage = 'ditolak';
-    result = 'tolak';
-  }
+  const stage=wr2Stage(s);
+  const result={disetujui:'setuju',revisi:'revisi',ditolak:'tolak'}[stage];
 
   const dt = formatShortDate(s.submitted_at || s.created_at);
 
@@ -65,22 +55,25 @@ function mapDbSubmissionToWr2(s) {
     title: s.title,
     pic: s.pic,
     amount: Number(s.total_amount || 0),
-    mak: 'MAK: 521211 (Bahan)',
-    fund: s.source || 'Pagu RKAT Prodi',
+    mak: '',
+    fund: s.source || '—',
     date: dt,
     time: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
-    entry: dt,
-    entryTime: s.submitted_at ? String(s.submitted_at).replace('T',' ').slice(11,16) : '—',
-    wait: 1,
-    docs: [3, 3],
-    category: s.category || 'Honor & Bahan',
+    entry: s.wr2_received_at ? formatShortDate(s.wr2_received_at) : '—',
+    entryTime: s.wr2_received_at ? String(s.wr2_received_at).replace('T',' ').slice(11,16) : '—',
+    wait: elapsedDays(s.wr2_received_at),
+    period:s.ta,
+    review_version:s.review_version,
+    workflow:s.workflow_stage,
+    receivedAt:s.wr2_received_at,
+    category: s.category || '—',
     stage,
     result,
     sk: s.sk_number || null,
     decidedAt: s.approved_at
       ? formatShortDate(s.approved_at)
       : undefined,
-    note: s.revision_note || s.position_label || 'Sesuai telaah BKPU.',
+    note: s.last_note || s.revision_note || '',
   };
 }
 
@@ -106,12 +99,12 @@ export function Wr2Provider({ children }) {
 
   const loadSubmissions = useCallback(() => {
     setLoading(true);
-    return api.get('/submissions?size=200')
+    return api.get('/submissions?size=1000000')
       .then((res) => {
         if (!Array.isArray(res?.submissions)) return;
         setSubmissions(
           res.submissions
-            .filter((s) => s.workflow_stage === 'wr2_review' || ['disetujui', 'revisi', 'ditolak'].includes(s.status))
+            .filter(visibleToWr2)
             .map(mapDbSubmissionToWr2)
         );
         setError(null);
@@ -157,7 +150,7 @@ export function Wr2Provider({ children }) {
         if (active) setNotifsLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [pathname]);
 
   // Ambil data pengajuan & log aktual dari API
   useEffect(() => {
@@ -165,52 +158,12 @@ export function Wr2Provider({ children }) {
     loadLogs();
   }, [loadSubmissions, loadLogs, pathname]);
 
-  const decide = useCallback((subs, type, note) => {
-    const approve =
-      type === 'setuju' || type === 'bertahap';
-
-    const decisionApi = approve
-      ? 'approve'
-      : type === 'revisi'
-        ? 'revisi'
-        : 'reject';
-
-    if (
-      !['setuju', 'bertahap', 'revisi', 'tolak'].includes(type)
-    ) {
-      setError(new Error('Jenis keputusan tidak valid.'));
-      return;
-    }
-
-    const ids = subs.map((s) => s.id);
-
-    if (ids.length === 0) return;
-
-    setLoading(true);
-
-    Promise.all(
-      subs.map((s) =>
-        api.post(
-          `/submissions/${encodeURIComponent(s.id)}/approve`,
-          {
-            decision: decisionApi,
-            note: note || '',
-          }
-        )
-      )
-    )
-      .then(() => {
-        setError(null);
-        loadSubmissions();
-        loadLogs();
-      })
-      .catch((e) => {
-        setError(e);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [loadSubmissions, loadLogs]);
+  const decide = useCallback(async (subs,type,note) => {
+    const decision={setuju:'approve',revisi:'revisi',tolak:'reject'}[type];
+    if(!decision)throw new Error('Jenis keputusan tidak valid.');
+    const results=await executeReviewBatch(api,subs,decision,note||'');
+    await loadSubmissions();loadLogs();return results;
+  }, [loadSubmissions,loadLogs]);
 
   const setRead = useCallback(async (id, read = true) => {
     await markNotificationReadRequest(id, read);

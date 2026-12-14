@@ -6,7 +6,7 @@ import {
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
-import { BASE, CATS, STAGE_META, TA } from '../../data/bkpuData';
+import { BASE, STAGE_META } from '../../data/bkpuData';
 import { BigPager, sum, uniq } from '../../components/bkpu/shared';
 import PageHeader from '../../components/ui/PageHeader';
 import { useToast } from '../../components/ui/Toast';
@@ -17,18 +17,18 @@ const TAB_STAGES = { all: null, antrean: ['antrean', 'ditelaah'], wr2: ['wr2'], 
 
 function Position({ s }) {
   if (s.stage === 'antrean' || s.stage === 'ditelaah') {
-    if (s.resubmit) return <><b>Meja BKPU (Revisi Masuk)</b><span className="u-cell-sub">Unit telah memperbarui SBM honor</span></>;
-    if (s.stage === 'ditelaah') return <><b>Sedang Ditelaah (In Progress)</b><span className="u-cell-sub">Oleh: {s.reviewer ?? 'Ahmad Zaky, S.E.'}</span></>;
-    if (s.slaDay >= 3) return <><b className="red">Antrean BKPU (Hari ke-3)</b><span className="u-cell-sub red">Batas SLA tersisa 4 jam kerja</span></>;
-    return <><b>Antrean Masuk Meja BKPU</b><span className="u-cell-sub">Hari ke-{s.slaDay} (Dalam SLA)</span></>;
+    if (s.resubmit) return <><b>Meja BKPU (Revisi Masuk)</b><span className="u-cell-sub">Usulan telah dikirim ulang</span></>;
+    if (s.stage === 'ditelaah') return <><b>Sedang Ditelaah (In Progress)</b><span className="u-cell-sub">Oleh: {s.reviewer ?? '—'}</span></>;
+    if (s.slaDay >= 3) return <><b className="red">Antrean BKPU (Hari ke-{s.slaDay})</b><span className="u-cell-sub red">Perlu perhatian</span></>;
+    return <><b>Antrean Masuk Meja BKPU</b><span className="u-cell-sub">{s.slaDay==null?'Waktu masuk tidak tersedia':`Hari ke-${s.slaDay}`}</span></>;
   }
-  if (s.stage === 'wr2') return <><b>Disetujui WR II</b><span className="u-cell-sub">No. SK: {s.sk ?? '-'}</span></>;
-  if (s.stage === 'perbaikan') return <><b className="red">Dalam Perbaikan Unit</b><span className="u-cell-sub">Catatan: {s.decisionNote || s.note || 'Sesuaikan dengan SBM'}</span></>;
-  return <><b className="red">Ditolak BKPU</b><span className="u-cell-sub">{s.decisionNote || 'Non-RKAT'}</span></>;
+  if (s.stage === 'wr2') return <><b>{s.workflow==='approved'?'Disetujui WR II':'Menunggu WR II'}</b><span className="u-cell-sub">No. SK: {s.sk ?? '-'}</span></>;
+  if (s.stage === 'perbaikan') return <><b className="red">Dalam Perbaikan Unit</b><span className="u-cell-sub">Catatan: {s.decisionNote || s.note || '—'}</span></>;
+  return <><b className="red">Ditolak</b><span className="u-cell-sub">{s.decisionNote || s.note || '—'}</span></>;
 }
 
 function StatusChip({ s }) {
-  if (s.stage === 'wr2') return <span className="u-badge u-badge-sky">Lolos & Disetujui</span>;
+  if (s.stage === 'wr2') return <span className="u-badge u-badge-sky">{s.workflow==='approved'?'Disetujui WR II':'Diteruskan ke WR II'}</span>;
   if (s.stage === 'perbaikan') return <span className="u-badge u-badge-violet"><RefreshCw size={12} /> Menunggu Respon Unit</span>;
   if (s.stage === 'ditolak') return <span className="u-badge u-badge-red">Ditolak</span>;
   if (s.stage === 'ditelaah') return <span className="u-badge u-badge-violet">Sedang Ditelaah</span>;
@@ -91,7 +91,7 @@ export default function SemuaPengajuan() {
   return (
     <div className="upage">
       <PageHeader
-        crumbs={[{ label: 'BKPU Audit Console' }, { label: TA }]}
+        crumbs={[{ label: 'BKPU Audit Console' }, { label: 'Semua periode' }]}
         title="Semua Pengajuan Anggaran Unit & Lembaga"
         subtitle="Monitoring dan penelusuran seluruh siklus usulan belanja unit kerja, fakultas, dan lembaga se-Universitas Adzkia."
         actions={<>
@@ -104,7 +104,7 @@ export default function SemuaPengajuan() {
       <div className="u-sum-grid cols-4">
         <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Total Keseluruhan Usulan</span><FolderOpen size={19} /></div><p className="u-sum-value">{submissions.length} <small>Usulan Berkas</small></p><p className="u-sum-sub">Akumulasi Nilai: <b>{formatRupiah(sum(submissions, 'amount'))}</b></p></div>
         <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Menunggu / Sedang Ditelaah</span><ClipboardList size={19} /></div><p className="u-sum-value">{queue.length} <small>Berkas Antrean</small></p><p className="u-sum-sub">Nominal Aktif: <b style={{ color: '#7a0c16' }}>{formatRupiah(sum(queue, 'amount'))}</b></p></div>
-        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>Disetujui WR II / Selesai</span><FileCheck2 size={19} /></div><p className="u-sum-value">{counts.wr2} <small>SK Otorisasi Terbit</small></p><p className="u-sum-sub">Plafon Otorisasi: <b>{formatRupiah(sum(submissions.filter((s) => s.stage === 'wr2'), 'amount'))}</b></p></div>
+        <div className="u-sum u-sum-blue"><div className="u-sum-top"><span>Lolos BKPU / Diteruskan</span><FileCheck2 size={19} /></div><p className="u-sum-value">{counts.wr2} <small>Berkas</small></p><p className="u-sum-sub">Total usulan: <b>{formatRupiah(sum(submissions.filter((s) => s.stage === 'wr2'), 'amount'))}</b></p></div>
         <div className="u-sum u-sum-rose"><div className="u-sum-top"><span>Dalam Perbaikan Unit</span><RefreshCw size={19} /></div><p className="u-sum-value">{submissions.filter((s) => s.stage === 'perbaikan').length} <small>Revisi SBM / RKA</small></p><p className="u-sum-sub">Pagu Pending: <b>{formatRupiah(sum(submissions.filter((s) => s.stage === 'perbaikan'), 'amount'))}</b></p></div>
       </div>
 
@@ -117,7 +117,7 @@ export default function SemuaPengajuan() {
               </button>
             ))}
           </div>
-          <span className="u-hint"><Info size={13} /> SLA Telaah BKPU: Maks. 3 Hari Kerja per berkas</span>
+          <span className="u-hint"><Info size={13} /> Usia antrean dalam hari kalender</span>
         </div>
         <div className="u-filters" style={{ marginTop: '0.8rem' }}>
           <div className="u-iwrap grow"><Search size={17} className="ic" /><input className="u-input has-ic" placeholder="Cari No. Usulan, nama program kerja, PIC, atau unit..." value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} aria-label="Cari" /></div>
@@ -128,7 +128,7 @@ export default function SemuaPengajuan() {
         </div>
         {adv && (
           <div className="u-filters" style={{ marginTop: '0.6rem' }}>
-            <select className="u-select" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }} aria-label="Kategori belanja"><option value="">Semua Kategori Belanja</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select>
+            <select className="u-select" style={{ width: 'auto' }} value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }} aria-label="Kategori belanja"><option value="">Semua Kategori Belanja</option>{uniq(submissions,'category').map((c) => <option key={c}>{c}</option>)}</select>
           </div>
         )}
       </section>

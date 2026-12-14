@@ -44,11 +44,11 @@ export default function BkpuDashboard() {
   const wr2 = submissions.filter((s) => s.stage === 'wr2');
   const fix = submissions.filter((s) => s.stage === 'perbaikan');
   const lpjFix = lpjs.filter((l) => l.stage === 'revisi');
-  const queueCount = dashStats ? Number(dashStats.antreanVerifikasi || 0) : queue.length;
-  const queueSum = dashStats ? Number(dashStats.nilaiAntrean || 0) : sum(queue, 'amount');
-  const verifiedCount = dashStats ? Number(dashStats.lolosVerifikasi || 0) : wr2.length;
-  const verifiedSum = dashStats ? Number(dashStats.nilaiLolosVerifikasi || 0) : sum(wr2, 'amount');
-  const revisiCount = dashStats ? Number(dashStats.sedangRevisiUnit || 0) : fix.length;
+  const queueCount = queue.length;
+  const queueSum = sum(queue, 'amount');
+  const verifiedCount = wr2.length;
+  const verifiedSum = sum(wr2, 'amount');
+  const revisiCount = fix.length;
   const lpjQueueCount = dashStats ? Number(dashStats.antreanAuditLpj || 0) : lpjQueue.length;
   const nearSla = queue.filter((s) => s.slaDay >= 3).length;
   const passPct = verifiedCount + queueCount ? ((verifiedCount / (verifiedCount + queueCount)) * 100).toFixed(1) : '0';
@@ -68,12 +68,12 @@ export default function BkpuDashboard() {
   const lpjRows = [lpjs.find((l) => l.stage === 'antrean'), lpjs.find((l) => l.stage === 'revisi')].filter(Boolean);
 
   const stats = [
-    { tone: 'maroon', label: 'Menunggu Verifikasi', icon: ClipboardCheck, big: queueCount, unit: 'Berkas', value: <RevealAmount value={queueSum} />, foot: [`${nearSla} Mendekati SLA`, 'Antrean RKAT'] },
-    { tone: 'slate', label: 'Telah Diverifikasi', icon: CheckCircle2, big: verifiedCount, unit: 'Berkas', value: <RevealAmount value={verifiedSum} />, foot: ['Telah diteruskan ke WR2', `${passPct}% Lolos`] },
+    { tone: 'maroon', label: 'Menunggu Verifikasi', icon: ClipboardCheck, big: queueCount, unit: 'Berkas', value: <RevealAmount value={queueSum} />, foot: [`${nearSla} Berusia ≥3 hari`, 'Antrean RKAT'] },
+    { tone: 'slate', label: 'Telah Diverifikasi', icon: CheckCircle2, big: verifiedCount, unit: 'Berkas', value: <RevealAmount value={verifiedSum} />, foot: ['Telah diteruskan ke WR2', 'Status saat ini'] },
     { tone: 'maroon', label: 'Perlu Revisi Unit', icon: ListChecks, big: revisiCount, unit: 'Berkas', value: <RevealAmount value={sum(fix, 'amount')} />, foot: ['Menunggu Pemohon', 'SBM / Rincian'] },
-    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: <RevealAmount value={queueSum} />, sub: `${queueCount} usulan aktif dalam antrean telaah`, foot: ['Fisibilitas Kas', `${(PAGU_UNIVERSITAS?((queueSum / PAGU_UNIVERSITAS)*100).toFixed(1):0)}% Pagu`] },
+    { tone: 'navy', label: 'Nilai Anggaran Telaah', icon: Wallet, value: <RevealAmount value={queueSum} />, sub: `${queueCount} usulan aktif dalam antrean telaah`, foot: ['Proporsi terhadap pagu', `${(PAGU_UNIVERSITAS?((queueSum / PAGU_UNIVERSITAS)*100).toFixed(1):0)}% Pagu`] },
     { tone: 'blue', label: 'LPJ Masuk', icon: FileCheck2, big: lpjQueueCount, unit: 'LPJ', value: <RevealAmount value={sum(lpjQueue, 'real')} />, foot: ['Uji Kuitansi', 'Tahap 1 Audit'] },
-    { tone: 'rose', label: 'LPJ Belum Lengkap', icon: FileText, big: lpjFix.length, unit: 'LPJ', sub: 'Cap basah & faktur pajak', link: [`${BASE}/lpj?tab=revisi`, 'Perlu Komunikasi'] },
+    { tone: 'rose', label: 'LPJ Belum Lengkap', icon: FileText, big: lpjFix.length, unit: 'LPJ', sub: 'Memerlukan perbaikan', link: [`${BASE}/lpj?tab=revisi`, 'Perlu Komunikasi'] },
   ];
 
   return (
@@ -108,12 +108,12 @@ export default function BkpuDashboard() {
         <section className="bk-alert">
           <span className="bk-alert-icon"><BellRing size={22} /></span>
           <div>
-            <p><strong>Perhatian Khusus SLA BKPU:</strong> <span className="u-badge u-badge-maroon">{priority.length} Berkas Prioritas Tinggi</span></p>
-            <p className="bk-alert-text">Terdapat pengajuan yang mendekati batas waktu audit verifikasi (maks 3 hari kerja). Segera lakukan pemeriksaan kelayakan atau terbitkan catatan perbaikan.</p>
+            <p><strong>Prioritas antrean BKPU:</strong> <span className="u-badge u-badge-maroon">{priority.length} Berkas Prioritas Tinggi</span></p>
+            <p className="bk-alert-text">Urutan prioritas berdasarkan usia antrean dan pengajuan yang dikirim ulang.</p>
             <div className="bk-alert-list">
               {priority.map((s) => (
                 <Link key={s.id} to={`${BASE}/pengajuan/${s.id}`}>
-                  <i /> <b>{s.id}</b> ({s.title.length > 28 ? `${s.title.slice(0, 28)}…` : s.title}) <em>• {s.resubmit ? 'Revisi masuk hari ini' : `Antrean Hari ke-${s.slaDay}`}</em>
+                  <i /> <b>{s.id}</b> ({s.title.length > 28 ? `${s.title.slice(0, 28)}…` : s.title}) <em>• {s.resubmit ? 'Revisi dikirim ulang' : `Antrean Hari ke-${s.slaDay}`}</em>
                 </Link>
               ))}
             </div>
@@ -143,8 +143,8 @@ export default function BkpuDashboard() {
                     <tr key={s.id} className={s.slaDay >= 3 || s.resubmit ? 'row-err' : ''}>
                       <td><span className={`u-id ${s.resubmit ? 'maroon' : ''}`}>{s.id}</span><span className="u-cell-sub"><b>{s.unit}</b><br />{s.faculty}</span></td>
                       <td style={{ maxWidth: 240 }}><span className="u-cell-title">{s.title}</span><span className="u-cell-sub">{s.category}</span></td>
-                      <td className="num strong">{formatRupiah(s.amount)}<span className="u-cell-sub">{s.docs[1]} Komponen Biaya</span></td>
-                      <td>{s.date}<br /><SlaChip day={s.resubmit ? 1 : s.slaDay} /></td>
+                      <td className="num strong">{formatRupiah(s.amount)}<span className="u-cell-sub">{s.itemCount} Komponen Biaya</span></td>
+                      <td>{s.date}<br /><SlaChip day={s.slaDay} /></td>
                       <td>
                         {s.resubmit ? <StatusBadge tone="blue">Resubmit Revisi</StatusBadge>
                           : <StatusBadge tone={STAGE_META[s.stage].tone}>{s.slaDay >= 3 ? 'Antrean Verifikasi' : STAGE_META[s.stage].label}</StatusBadge>}
@@ -186,7 +186,7 @@ export default function BkpuDashboard() {
                       <td className="num strong">{formatRupiah(l.real)}<span className="u-cell-sub">{l.silpa ? `Sisa Dana / Substitusi: ${formatRupiah(l.silpa)}` : 'Serap 100%'}</span></td>
                       <td>{l.fiscal.tone === 'warn'
                         ? <><StatusBadge tone="red">Perlu Kelengkapan</StatusBadge><span className="u-cell-sub" style={{ color: '#b4121f' }}>{l.fiscal.note}</span></>
-                        : <><StatusBadge tone="sky" icon={CheckCircle2}>Lengkap 100%</StatusBadge><span className="u-cell-sub">Siap Uji Fisik Bukti</span></>}</td>
+                        : <><StatusBadge tone="sky" icon={CheckCircle2}>Menunggu pemeriksaan</StatusBadge><span className="u-cell-sub">Periksa bukti realisasi</span></>}</td>
                       <td><Link to={`${BASE}/lpj/${l.activityId||l.id}`} className={`u-btn u-btn-sm ${l.stage === 'revisi' ? 'u-btn-soft' : 'u-btn-primary'}`}>{l.stage === 'revisi' ? 'Tinjau Catatan' : 'Periksa LPJ'}</Link></td>
                     </tr>
                   ))}

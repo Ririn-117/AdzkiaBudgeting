@@ -11,7 +11,7 @@
     "test": "node --no-warnings tests/api.test.js",
     "test:fungsional": "node --no-warnings tests/Pengujian/func.mjs",
     "migrate:3nf": "node src/database/migrate3nf.js",
-    "test:unit": "node --test tests/financeRules.test.js tests/submission-import.test.js tests/normalizedQueries.test.js tests/draftResume.test.js tests/reports.test.js tests/originalReportData.test.js tests/chartLayout.test.js tests/importErrors3nf.test.js tests/registrationRole.test.js tests/substitutionRab.test.js tests/scheduleRenstra.test.js",
+    "test:unit": "node --test tests/financeRules.test.js tests/submission-import.test.js tests/normalizedQueries.test.js tests/draftResume.test.js tests/reports.test.js tests/originalReportData.test.js tests/chartLayout.test.js tests/importErrors3nf.test.js tests/registrationRole.test.js tests/substitutionRab.test.js tests/scheduleRenstra.test.js tests/submissionReview.test.js",
     "test:finance": "node --test tests/financeWorkflow.test.js",
     "upgrade:3nf": "node src/database/upgrade3nf.js",
     "test:upgrade": "node --test tests/importErrorsIntegration.test.js"

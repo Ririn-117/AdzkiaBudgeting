@@ -7,8 +7,8 @@ import {
 import { useBkpu } from '../../context/BkpuContext';
 import { formatRupiah } from '../../utils/format';
 import { downloadExcel, downloadPdf } from '../../utils/exportFile';
-import { BASE, TA } from '../../data/bkpuData';
-import { DisposisiModal, DocChip, SlaChip, fmtJt, sum, uniq } from '../../components/bkpu/shared';
+import { BASE } from '../../data/bkpuData';
+import { SlaChip, fmtJt, sum, uniq } from '../../components/bkpu/shared';
 import Pagination from '../../components/ui/Pagination';
 import PageHeader from '../../components/ui/PageHeader';
 import { useToast } from '../../components/ui/Toast';
@@ -19,21 +19,21 @@ const PAGE_SIZE = 10;
 export default function Verifikasi() {
   const toast = useToast();
   const navigate = useNavigate();
-  const { queue, submissions } = useBkpu();
+  const { queue, submissions, loading, error } = useBkpu();
   const [q, setQ] = useState('');
   const [nominal, setNominal] = useState('');
   const [sort, setSort] = useState('sla');
   const [unit, setUnit] = useState('');
   const [selected, setSelected] = useState([]);
   const [page, setPage] = useState(1);
-  const [dispOpen, setDispOpen] = useState(false);
+  const [period,setPeriod]=useState('');
 
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     return queue
-      .filter((s) => (!term || `${s.id} ${s.title} ${s.pic}`.toLowerCase().includes(term)) && NOMINAL[nominal](s.amount) && (!unit || s.unit === unit))
-      .sort((a, b) => (sort === 'sla' ? b.slaDay - a.slaDay : sort === 'nominal' ? b.amount - a.amount : 0));
-  }, [queue, q, nominal, sort, unit]);
+      .filter((s) => (!term || `${s.id} ${s.title} ${s.pic}`.toLowerCase().includes(term)) && NOMINAL[nominal](s.amount) && (!unit || s.unit === unit) && (!period||s.period===period))
+      .sort((a, b) => (sort === 'sla' ? String(a.receivedAt||'').localeCompare(String(b.receivedAt||'')) : sort === 'nominal' ? b.amount - a.amount : String(b.receivedAt||'').localeCompare(String(a.receivedAt||''))));
+  }, [queue, q, nominal, sort, unit, period]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pageCount);
@@ -75,11 +75,12 @@ export default function Verifikasi() {
         crumbs={[{ label: 'Dashboard', to: BASE }, { label: 'Verifikasi Anggaran' }, { label: 'Menunggu Verifikasi' }]}
         title="Verifikasi Pengajuan Anggaran Unit & Program Studi"
         actions={<>
-          <Link to={`${BASE}/panduan-sbm`} className="u-btn u-btn-outline"><BookOpen size={15} /> Panduan SBM 2025</Link>
+          <Link to={`${BASE}/panduan-sbm`} className="u-btn u-btn-outline"><BookOpen size={15} /> Panduan SBM</Link>
           <button type="button" className="u-btn u-btn-navy" onClick={exportPdf}><Download size={15} /> Lembar Telaah (PDF)</button>
         </>}
       />
 
+      {loading&&<p role="status">Memuat pengajuan...</p>}{error&&<p role="alert">{error.message}</p>}
       <div className="u-sum-grid cols-4">
         <div className="u-sum u-sum-maroon">
           <div className="u-sum-top"><span>Antrean Verifikasi</span></div>
@@ -92,9 +93,9 @@ export default function Verifikasi() {
           <p className="u-sum-sub">Kebutuhan alokasi termin</p>
         </div>
         <div className="u-sum u-sum-navy">
-          <div className="u-sum-top"><span>Rata-rata Respon</span></div>
-          <div className="bk-sum-row"><p className="u-sum-value">1,4 Hari</p><span className="bk-ico violet"><Gauge size={22} /></span></div>
-          <p className="u-sum-sub"><CheckCircle2 size={13} /> Sesuai target SLA (≤3 Hari)</p>
+          <div className="u-sum-top"><span>Rata-rata usia antrean</span></div>
+          <div className="bk-sum-row"><p className="u-sum-value">{queue.some(s=>s.slaDay!=null)?(queue.filter(s=>s.slaDay!=null).reduce((n,s)=>n+s.slaDay-1,0)/queue.filter(s=>s.slaDay!=null).length).toLocaleString('id-ID',{maximumFractionDigits:1}):'—'} Hari</p><span className="bk-ico violet"><Gauge size={22} /></span></div>
+          <p className="u-sum-sub">Berdasarkan tanggal masuk aktual</p>
         </div>
         <div className="u-sum u-sum-rose">
           <div className="u-sum-top"><span>Revisi Dikirim Ulang</span></div>
@@ -129,8 +130,8 @@ export default function Verifikasi() {
           <select className="u-select" style={{ width: 'auto' }} value={unit} onChange={(e) => { setUnit(e.target.value); setPage(1); }} aria-label="Unit">
             <option value="">Semua Fakultas & Unit</option>{uniq(queue, 'unit').map((u) => <option key={u}>{u}</option>)}
           </select>
-          <select className="u-select" style={{ width: 'auto' }} aria-label="Tahun akademik" defaultValue={TA}><option>{TA}</option></select>
-          <button type="button" className="u-btn u-btn-soft" onClick={() => { setQ(''); setNominal(''); setUnit(''); setSort('sla'); setPage(1); }}><RefreshCw size={15} /> Reset</button>
+          <select className="u-select" value={period} onChange={e=>{setPeriod(e.target.value);setPage(1);}} aria-label="Periode"><option value="">Semua periode</option>{uniq(queue,'period').filter(Boolean).map(p=><option key={p}>{p}</option>)}</select>
+          <button type="button" className="u-btn u-btn-soft" onClick={() => { setQ(''); setNominal(''); setUnit(''); setSort('sla'); setPeriod(''); setPage(1); }}><RefreshCw size={15} /> Reset</button>
         </div>
       </section>
 
@@ -138,7 +139,7 @@ export default function Verifikasi() {
         <div className="bk-bulk">
           <label><input type="checkbox" className="u-check" checked={allChecked} onChange={() => setSelected(allChecked ? [] : view.map((s) => s.id))} /> Pilih Semua ({rows.length} Antrean)</label>
           <span>{selected.length} terpilih untuk tindakan massal</span>
-          <button type="button" className="u-link" disabled={!selected.length} onClick={() => setDispOpen(true)}><Printer size={14} /> Cetak Disposisi Terpilih</button>
+          <button type="button" className="u-link" disabled={!selected.length} onClick={exportPdf}><Printer size={14} /> Cetak daftar terpilih</button>
         </div>
         <div className="u-scroll">
           <table className="u-table" style={{ minWidth: 1100 }}>
@@ -172,12 +173,12 @@ export default function Verifikasi() {
         </div>
         <div className="u-tfoot-bar">
           <span>Menampilkan <b>{rows.length ? 1 + (current - 1) * PAGE_SIZE : 0}-{Math.min(current * PAGE_SIZE, rows.length)}</b> dari <b>{rows.length}</b> usulan menunggu verifikasi
-            <span className="u-rows-select">Beban kerja harian {Math.min(100, Math.round((queue.length / 6) * 100))}% termuat</span></span>
+            <span className="u-rows-select">{queue.length} usulan dalam antrean</span></span>
           <Pagination page={current} pageCount={pageCount} onChange={setPage} />
         </div>
       </section>
 
-      <DisposisiModal open={dispOpen} onClose={() => setDispOpen(false)} refs={selected} />
+
     </div>
   );
 }

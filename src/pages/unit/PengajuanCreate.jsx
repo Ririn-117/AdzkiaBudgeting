@@ -61,7 +61,7 @@ function PengajuanForm({ draftId }) {
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const baseAvailable=Math.max(0, Number(meta.data?.budget?.sisa ?? user?.pagu_allocated ?? 0));
-  const available=baseAvailable + Number(editing?.total || (existing?.status === 'revisi' ? existing.total : 0) || 0);
+  const available=baseAvailable + Number(editing?.total || (['draft','revisi'].includes(existing?.status) ? existing.total : 0) || 0);
   const toast = useToast();
 
   const [initial] = useState(() => (editId || draftId) ? null : loadDraft());

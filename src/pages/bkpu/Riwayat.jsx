@@ -19,7 +19,7 @@ const PAGE_SIZE = 6;
 export default function Riwayat() {
   const toast = useToast();
   const live=useOriginalReport();
-  const logs=live.report.history.filter(h=>h.role==='bkpu').map(h=>({key:h.key,id:h.code,date:date(h.date),month:date(h.date).slice(0,7),kind:h.kind==='Pengajuan'?'ANGGARAN':h.kind==='LPJ'?'AUDIT LPJ':'PENCAIRAN',title:h.sub.title,unit:h.sub.unit_name,amount:h.amount??Number(h.sub.total_amount),note:h.note||'—',verifier:h.actor||'—',role:'BKPU',result:h.action==='reject'?'tolak':h.action==='revisi'?'revisi':h.kind==='LPJ'?'sah':'lolos'}));
+  const logs=live.report.history.filter(h=>h.role==='bkpu').map(h=>({key:h.key,id:h.code,date:date(h.date),month:date(h.date).slice(0,7),kind:h.kind==='Pengajuan'?'ANGGARAN':h.kind==='LPJ'?'AUDIT LPJ':'PENCAIRAN',title:h.sub.title,unit:h.sub.unit_name,amount:h.amount??Number(h.sub.total_amount),note:h.note||'—',verifier:h.actor||'—',role:'BKPU',to:h.kind==='Pengajuan'?`${BASE}/pengajuan/${encodeURIComponent(h.code)}`:null,result:h.action==='reject'?'tolak':h.action==='revisi'?'revisi':h.kind==='LPJ'?'sah':'lolos'}));
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [result, setResult] = useState('');
@@ -101,11 +101,11 @@ export default function Riwayat() {
                     <td><b>{l.verifier}</b><span className="u-cell-sub">{l.role}</span></td>
                     <td>
                       {l.result === 'tolak'
-                        ? <button type="button" className="u-btn u-btn-danger u-btn-sm" onClick={() => setLetter(l)}><XCircle size={14} /> Surat Penolakan</button>
+                        ? <button type="button" className="u-btn u-btn-danger u-btn-sm" onClick={() => setLetter(l)}><XCircle size={14} /> Catatan Penolakan</button>
                         : l.result === 'sah'
-                          ? <button type="button" className="u-btn u-btn-soft u-btn-sm" onClick={() => toast.push(`Unduh BAP ${l.id} (simulasi, belum ada berkas dari server).`)}><Download size={14} /> Unduh BAP</button>
+                          ? <span className="u-hint">BAP belum tersedia</span>
                           : l.to ? <Link to={l.to} className="u-btn u-btn-soft u-btn-sm">{l.result === 'catatan' ? <><ListChecks size={14} /> Catatan Audit</> : l.kind === 'ANGGARAN' && l.result === 'revisi' ? <><Eye size={14} /> Buka Berkas</> : <><FileText size={14} /> Lembar Telaah</>}</Link>
-                          : <button type="button" className="u-btn u-btn-soft u-btn-sm" onClick={() => toast.push(`Detail ${l.id} (data contoh, tidak ada halaman detail).`)}><Eye size={14} /> Buka Berkas</button>}
+                          : <span className="u-hint">—</span>}
                     </td>
                   </tr>
                 );
@@ -120,24 +120,16 @@ export default function Riwayat() {
         </div>
       </section>
 
-      <section className="card bk-sbm-card">
-        <span className="bk-ico maroon"><Gavel size={24} /></span>
-        <div>
-          <h2>Tingkat Kepatuhan Standar Biaya Masukan (SBM) <span className="u-badge u-badge-sky">Kuartal II 2025</span></h2>
-          <p>Berdasarkan Peraturan Rektor No. 14/2024 tentang Standarisasi Biaya Operasional dan Honorarium Universitas Adzkia. Seluruh berkas yang diteruskan ke WR II wajib memenuhi ketentuan ambang batas tarif resmi.</p>
-        </div>
-        <div className="bk-comp"><Donut percent={98.2} size={64} stroke={8} color="#7a0c16"><b>98%</b></Donut><div><strong>98.2%</strong><small>Kepatuhan Anggaran</small></div></div>
-        <Link to={`${BASE}/panduan-sbm`} className="u-link">Lihat Matriks Regulasi SBM <ArrowRight size={13} /></Link>
-      </section>
+      <section className="card bk-sbm-card"><div><h2>Referensi SBM</h2><p>Persentase kepatuhan otomatis belum tersedia; hasil telaah manual tercatat pada riwayat pengajuan.</p></div><Link to={`${BASE}/panduan-sbm`} className="u-link">Lihat master SBM <ArrowRight size={13}/></Link></section>
 
-      <Modal open={Boolean(letter)} title="Surat Penolakan Usulan" onClose={() => setLetter(null)}
-        footer={<><button type="button" className="u-btn u-btn-outline" onClick={() => setLetter(null)}>Tutup</button><button type="button" className="u-btn u-btn-primary" onClick={() => { toast.push('Unduh surat penolakan (simulasi).'); setLetter(null); }}><Download size={15} /> Unduh Surat</button></>}>
+      <Modal open={Boolean(letter)} title="Catatan Penolakan Usulan" onClose={() => setLetter(null)}
+        footer={<><button type="button" className="u-btn u-btn-outline" onClick={() => setLetter(null)}>Tutup</button></>}>
         {letter && (
           <>
             <p className="u-hint">No. Berkas: <b>{letter.id}</b> • {letter.date}</p>
-            <p><b>Perihal:</b> Penolakan usulan "{letter.title}" ({letter.unit}) senilai {formatRupiah(letter.amount)}.</p>
+            <p><b>Perihal:</b> Penolakan usulan "{letter.title}" ({letter.unit}) (nominal usulan saat ini {formatRupiah(letter.amount)}).</p>
             <p>{letter.note}</p>
-            <p className="u-hint"><Scale size={12} /> Ditandatangani: {letter.verifier} ({letter.role}). Data contoh.</p>
+            <p className="u-hint"><Scale size={12} /> Pemeriksa tercatat: {letter.verifier} ({letter.role}).</p>
           </>
         )}
       </Modal>

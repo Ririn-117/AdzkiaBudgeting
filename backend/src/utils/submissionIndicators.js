@@ -1,6 +1,6 @@
 import { fail } from './financeRules.js';
 export function selectedIndicators(db, submissionId){
-  return db.prepare(`SELECT i.*,t.program_id FROM submission_indicators si JOIN master_indicators i ON i.id=si.indicator_id JOIN master_targets t ON t.id=i.target_id WHERE si.submission_id=? ORDER BY i.code,i.id`).all(submissionId);
+  return db.prepare(`SELECT i.*,t.program_id,t.name AS target_name,t.code AS target_code FROM submission_indicators si JOIN master_indicators i ON i.id=si.indicator_id JOIN master_targets t ON t.id=i.target_id WHERE si.submission_id=? ORDER BY i.code,i.id`).all(submissionId);
 }
 export function validateIndicators(db, raw, programId=null, previous=[]){
   if(!Array.isArray(raw)||raw.some(x=>!['number','string'].includes(typeof x)||!/^\d+$/.test(String(x))||!Number.isSafeInteger(Number(x))||Number(x)<=0))fail('Pilihan indikator tidak valid.');

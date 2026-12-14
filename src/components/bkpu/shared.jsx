@@ -9,8 +9,8 @@ export const sum = (list, key) => list.reduce((a, x) => a + x[key], 0);
 export const uniq = (list, key) => [...new Set(list.map((x) => x[key]))];
 
 export function SlaChip({ day }) {
-  const m = SLA_META[day] ?? SLA_META[1];
-  return <span className={`bk-sla ${m.tone}`}>{day >= 3 && <Timer size={13} />}{m.label}</span>;
+  if(day==null)return <span className="bk-sla">Waktu tidak tersedia</span>;
+  return <span className={`bk-sla ${day>=3?'red':day===2?'amber':'green'}`}>{day>=3&&<Timer size={13}/>} Hari ke-{day}</span>;
 }
 
 export function DocChip({ docs, missing = 'KAK' }) {

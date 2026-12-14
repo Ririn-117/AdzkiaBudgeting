@@ -53,7 +53,7 @@ export default function Wr2Riwayat() {
         <div>
           <p className="u-hint" style={{ margin: 0 }}>Riwayat & Laporan › <b style={{ color: '#7a0c16' }}>Riwayat Keputusan</b></p>
           <h1 style={{ fontSize: '1.7rem' }}>Riwayat Keputusan & Otorisasi Anggaran WR II</h1>
-          <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}><span className="u-badge u-badge-sky">AUDIT TRAIL SAH</span> Rekam jejak resmi keputusan pengesahan SK otorisasi belanja, disposisi revisi, dan penolakan anggaran Universitas Adzkia Padang berbasis tata kelola kepatuhan RKAT.</p>
+          <p style={{ margin: '0.4rem 0 0', color: '#475569', maxWidth: 560, fontSize: '0.92rem' }}><span className="u-badge u-badge-sky">RIWAYAT KEPUTUSAN</span> Rekam jejak resmi keputusan pengesahan SK otorisasi belanja, disposisi revisi, dan penolakan anggaran Universitas Adzkia Padang berbasis tata kelola kepatuhan RKAT.</p>
         </div>
         <div className="u-ph-actions">
           <button type="button" className="u-btn u-btn-soft" onClick={exportPdf}><BookOpen size={15} /> Ekspor PDF</button>
@@ -62,7 +62,7 @@ export default function Wr2Riwayat() {
       </header>
 
       <div className="u-sum-grid">
-        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Keputusan Terbit</span><Gavel size={19} /></div><p className="u-sum-value">{decided.length} <small>Berkas SK</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> Keputusan tercatat</p></div>
+        <div className="u-sum u-sum-slate"><div className="u-sum-top"><span>Total Keputusan Terbit</span><Gavel size={19} /></div><p className="u-sum-value">{decided.length} <small>Keputusan</small></p><p className="u-sum-sub"><CheckCircle2 size={13} /> Keputusan tercatat</p></div>
         <div className="u-sum u-sum-navy"><div className="u-sum-top"><span>Disetujui (Terbit SK)</span><CheckCircle2 size={19} /></div><p className="u-sum-value">{ok.length} <small>Berkas ({decided.length ? ((ok.length / decided.length) * 100).toFixed(1) : 0}%)</small></p><p className="u-sum-sub"><b style={{ color: '#161a77' }}>{formatRupiah(sum(ok, 'amount'))}</b> teralokasi</p></div>
         <div className="u-sum u-sum-rose"><div className="u-sum-top"><span>Perlu Revisi Dokumen</span><RotateCcw size={19} /></div><p className="u-sum-value">{count('revisi')} <small>Pengembalian</small></p><p className="u-sum-sub">Plafon SBM & rincian RAB</p></div>
         <div className="u-sum u-sum-maroon"><div className="u-sum-top"><span>Ditolak / Non-RKAT</span><Ban size={19} /></div><p className="u-sum-value">{count('ditolak')} <small>Berkas</small></p><p className="u-sum-sub" style={{ color: '#b4121f' }}>Keputusan penolakan tercatat</p></div>
@@ -82,10 +82,10 @@ export default function Wr2Riwayat() {
       </section>
 
       <section className="card">
-        <div className="bk-ledger-head"><span><b>Buku Register Ketetapan Anggaran WR II</b> <span className="u-badge u-badge-sky">{view.length} Data Ditampilkan</span></span><span className="u-hint">Persetujuan Sah Ber-QR • Tersinkronisasi SIKEU-Adzkia</span></div>
+        <div className="bk-ledger-head"><span><b>Buku Register Ketetapan Anggaran WR II</b> <span className="u-badge u-badge-sky">{view.length} Data Ditampilkan</span></span><span className="u-hint">Riwayat keputusan dari database</span></div>
         <div className="u-scroll">
           <table className="u-table" style={{ minWidth: 1100 }}>
-            <thead><tr><th>No. Usulan & No. SK</th><th>Unit Pemohon</th><th>Nama Kegiatan & Ringkasan</th><th className="num">Nilai Anggaran</th><th>Hasil Keputusan</th><th>Waktu Putusan</th><th>Catatan Otorisator WR II</th><th>Verifikasi</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>No. Usulan & No. SK</th><th>Unit Pemohon</th><th>Nama Kegiatan & Ringkasan</th><th className="num">Nominal usulan saat ini</th><th>Hasil Keputusan</th><th>Waktu Putusan</th><th>Catatan Otorisator WR II</th><th>Verifikasi</th><th>Aksi</th></tr></thead>
             <tbody>
               {view.map((s) => (
                 <tr key={s.key}>
@@ -96,12 +96,12 @@ export default function Wr2Riwayat() {
                   <td><span className={`u-badge u-badge-${RESULT[s.result].tone}`}>{RESULT[s.result].label}</span></td>
                   <td>{s.decidedAt}</td>
                   <td style={{ maxWidth: 260, fontStyle: 'italic', color: s.stage === 'ditolak' ? '#b4121f' : '#334155' }}>"{s.note}"</td>
-                  <td>{s.sk ? <><QrCode size={20} style={{ color: '#3b4a8f' }} /><span className="u-cell-sub">TTE WR2</span></> : <span className="u-cell-sub">{s.stage === 'ditolak' ? 'BATAL' : 'TERKUNCI'}</span>}</td>
+                  <td>{s.sk ? 'Nomor SK tercatat' : '—'}</td>
                   <td>
                     <div className="u-actions">
-                      {s.stage === 'disetujui' && <><Link to={`${BASE}/pengajuan/${s.id}`} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link><button type="button" className="u-iconbtn" aria-label="Cetak SK" onClick={() => toast.push(`Cetak SK ${s.sk} (simulasi).`)}><Printer size={17} /></button></>}
+                      {s.stage === 'disetujui' && <><Link to={`${BASE}/pengajuan/${s.id}`} className="u-iconbtn" aria-label={`Lihat ${s.id}`}><Eye size={17} /></Link></>}
                       {s.stage === 'revisi' && <Link to={`${BASE}/pengajuan/${s.id}`} className="u-btn u-btn-soft u-btn-sm">Buka Revisi</Link>}
-                      {s.stage === 'ditolak' && <button type="button" className="u-btn u-btn-soft u-btn-sm" onClick={() => setLetter(s)}>BAP Penolakan</button>}
+                      {s.stage === 'ditolak' && <button type="button" className="u-btn u-btn-soft u-btn-sm" onClick={() => setLetter(s)}>Catatan Penolakan</button>}
                     </div>
                   </td>
                 </tr>
@@ -113,8 +113,8 @@ export default function Wr2Riwayat() {
         <div className="u-tfoot-bar"><span>Menampilkan <b>{rows.length ? 1 + (cur - 1) * PAGE : 0} - {Math.min(cur * PAGE, rows.length)}</b> dari total <b>{rows.length}</b> keputusan definitif WR2</span><BigPager page={cur} pageCount={pageCount} onChange={setPage} /></div>
       </section>
 
-      <Modal open={Boolean(letter)} title="Berita Acara Penolakan" onClose={() => setLetter(null)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setLetter(null)}>Tutup</button>}>
-        {letter && (<><p className="u-hint">{letter.id} • {letter.decidedAt}</p><p><b>{letter.title}</b> ({letter.unit}) senilai {formatRupiah(letter.amount)} ditolak.</p><p>{letter.note}</p></>)}
+      <Modal open={Boolean(letter)} title="Catatan Penolakan" onClose={() => setLetter(null)} footer={<button type="button" className="u-btn u-btn-primary" onClick={() => setLetter(null)}>Tutup</button>}>
+        {letter && (<><p className="u-hint">{letter.id} • {letter.decidedAt}</p><p><b>{letter.title}</b> ({letter.unit}) ditolak. Nominal usulan saat ini: {formatRupiah(letter.amount)}.</p><p>{letter.note}</p></>)}
       </Modal>
     </div>
   );

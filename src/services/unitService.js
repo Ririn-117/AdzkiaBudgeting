@@ -197,18 +197,17 @@ export async function saveExistingSubmission(id, form) {
 }
 
 export async function createSubmission(form) {
-  const { docs = [] } = form;
-  const data = await api.post('/submissions', submissionPayload(form));
-  const created = data.submission;
-  const rawFiles = docs.filter((d) => d.file instanceof File);
-  if (rawFiles.length > 0 && created?.code) {
-    const fd = new FormData();
-    rawFiles.forEach((d) => fd.append('files', d.file));
-    fd.append('doc_types', JSON.stringify(rawFiles.map((d) => d.type)));
-    try {
-      await api.post(`/submissions/${encodeURIComponent(created.code)}/documents`, fd);
-    } catch (e) {
-    }
+  const rawFiles = (form.docs || []).filter(d=>typeof File!=='undefined' && d.file instanceof File);
+  // An attachment must be saved while the request is still editable.
+  const data=await api.post('/submissions',submissionPayload(rawFiles.length?{...form,submit:false}:form));
+  const created=data.submission;
+  if(rawFiles.length&&created?.code){
+    const fd=new FormData();
+    rawFiles.forEach(d=>{fd.append('files',d.file);fd.append('doc_types',d.type||'Lainnya');});
+    try{
+      await api.post(`/submissions/${encodeURIComponent(created.code)}/documents`,fd);
+      if(form.submit)return await submitSubmission(created.code);
+    }catch(e){throw new Error(`Draft ${created.code} tersimpan, tetapi dokumen atau pengiriman gagal: ${e.message}`);}
   }
   return mapSubmissionRow(created);
 }
